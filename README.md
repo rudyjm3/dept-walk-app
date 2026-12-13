@@ -22,7 +22,7 @@ Every table has row-level security, so an account only ever sees its own data. D
 ## Stages
 
 - [x] 1. Sign-in, departments, aisles, associates, assignments, aisle walk form
-- [ ] 2. Bay view, clip strips, wing stacks and aisle map
+- [x] 2. Bay view, clip strips, wing stacks and aisle map
 - [ ] 3. Open items, follow-up checks and dashboard
 - [ ] 4. Associate stats (assists and packdowns) and bear tag overhead audit
 - [ ] 5. Sales review

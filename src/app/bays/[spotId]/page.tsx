@@ -1,0 +1,86 @@
+import Link from "next/link";
+import { Back } from "@/components/Back";
+import { BayDiagram } from "@/components/BayDiagram";
+import { Notice } from "@/components/Notice";
+import { loadBay } from "@/lib/bay-data";
+import { FLAG_COLUMNS, stripLabel, type Flag } from "@/lib/fixtures";
+import { issuesFor, levelName, ZONES } from "@/lib/issues";
+import { formatSku } from "@/lib/sku";
+import { spotCode } from "@/lib/spots";
+import { requireUser } from "@/lib/supabase/server";
+import { fixFlag, saveFlag } from "../actions";
+
+export default async function BayView({ params, searchParams }: PageProps<"/bays/[spotId]">) {
+  const { spotId } = await params;
+  const supabase = await requireUser();
+  const { spot, strips, stack, types, mappedColor } = await loadBay(supabase, spotId);
+  const { data, error: loadError } = await supabase.from("flags").select(FLAG_COLUMNS)
+    .eq("spot_id", spotId).is("fixed_at", null).order("created_at");
+  if (loadError) throw new Error(loadError.message);
+  const flags = (data ?? []) as Flag[];
+  const { place: raw, error } = await searchParams;
+  const place = typeof raw === "string" ? raw : "";
+
+  const describe = (p: string): { where: string; info: string } | null => {
+    const [kind, a, b] = p.split(":");
+    if (kind === "shelf" && ZONES[Number(b)]) return { where: `${levelName(a)}, ${ZONES[Number(b)].toLowerCase()}`, info: "" };
+    if (kind === "strip") {
+      const s = strips.find((x) => x.id === a);
+      return s ? { where: `Clip strip ${stripLabel(s)}, ${s.post} post`, info: [s.item, formatSku(s.sku)].filter(Boolean).join(" · ") } : null;
+    }
+    if (kind === "stack" && stack?.id === a) {
+      return { where: "Wing stack", info: stack.wing_stack_skus.map((k) => [k.description, formatSku(k.sku)].filter(Boolean).join(" ")).join(" · ") };
+    }
+    return null;
+  };
+  const selected = describe(place);
+  const current = flags.find((f) => f.place === place);
+  const code = spotCode(spot.aisles.label, spot.kind, spot.num);
+
+  return (
+    <main className="page">
+      <Back href={`/aisles/${spot.aisles.id}`} label={`Aisle ${spot.aisles.label} map`} />
+      <div>
+        <h1>{code}</h1>
+        <p className="muted">Tap a shelf spot, clip strip or wing stack.</p>
+      </div>
+      <Notice error={error} />
+      <BayDiagram spot={spot} strips={strips} stack={stack} types={types} flags={flags} mappedColor={mappedColor} selected={place} />
+
+      {selected && (
+        <form key={`${place}:${current?.id}`} action={saveFlag} className="card !border-2 !border-[#17212b]">
+          <h2>{selected.where}</h2>
+          {selected.info && <p className="muted">{selected.info}</p>}
+          <input type="hidden" name="spot" value={spot.id} />
+          <input type="hidden" name="place" value={place} />
+          <input type="hidden" name="id" value={current?.id ?? ""} />
+          <div className="grid grid-cols-2 gap-1">
+            {issuesFor(place).map((issue) => (
+              <label key={issue} className="chip pick text-center">
+                <input type="checkbox" name="issue" value={issue} defaultChecked={current?.issues.includes(issue)} />{issue}
+              </label>
+            ))}
+          </div>
+          <label className="field">SKU<input className="input" name="sku" inputMode="numeric" defaultValue={formatSku(current?.sku ?? "")} /></label>
+          <label className="field">Note<textarea className="input py-2" name="note" rows={2} maxLength={1000} defaultValue={current?.note} /></label>
+          <button className="btn">Save flag</button>
+          {current && <button className="btn-light" formAction={fixFlag}>Fixed</button>}
+        </form>
+      )}
+
+      {flags.length > 0 && (
+        <section className="card">
+          <h2>Still open here</h2>
+          {flags.map((f) => (
+            <Link key={f.id} scroll={false} href={`/bays/${spot.id}?place=${encodeURIComponent(f.place)}`} className="border-t border-[#d9ddd6] pt-2">
+              <strong>{describe(f.place)?.where ?? "Removed item"}</strong>
+              <br />{f.issues.join(", ")}
+              {f.note && <span className="muted"> · {f.note}</span>}
+            </Link>
+          ))}
+        </section>
+      )}
+      <Link href={`/bays/${spot.id}/setup`} className="btn-light">Set up shelves, clip strips and wing stack</Link>
+    </main>
+  );
+}

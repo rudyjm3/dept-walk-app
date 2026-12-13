@@ -1,0 +1,106 @@
+import Link from "next/link";
+import type { Flag, Stack, Strip, WingType } from "@/lib/fixtures";
+import { columns, type AisleShape } from "@/lib/layout";
+import { spotCode, type Spot } from "@/lib/spots";
+import { StackMark, StripMark } from "./Marks";
+
+type Props = {
+  aisle: AisleShape & { label: string };
+  spots: Spot[];
+  strips: Strip[];
+  stacks: Stack[];
+  types: WingType[];
+  flags: Pick<Flag, "spot_id" | "place">[];
+  mappedColor: string;
+};
+
+/** Drawn as you walk it: bay 1 is at the bottom, odd bays on the right. */
+export function AisleMap({ aisle, spots, strips, stacks, types, flags, mappedColor }: Props) {
+  const find = (kind: Spot["kind"], num: number) => spots.find((s) => s.kind === kind && s.num === num);
+  const flagged = (place: string) => flags.some((f) => f.place === place);
+  const count = (id: string) => flags.filter((f) => f.spot_id === id).length;
+
+  const tile = (spot: Spot, className: string) => {
+    const n = count(spot.id);
+    return (
+      <Link key={spot.id} href={`/bays/${spot.id}`}
+        className={`flex min-h-11 items-center justify-center gap-1 rounded-lg border text-sm font-bold ${n ? "!border-2 !border-[#9a3412]" : "border-[#d9ddd6]"} ${className}`}>
+        {spotCode(aisle.label, spot.kind, spot.num)}
+        {n > 0 && <span className="rounded bg-[#9a3412] px-1 text-[10px] text-white">{n}</span>}
+      </Link>
+    );
+  };
+
+  const bay = (num: number) => {
+    const spot = find("bay", num);
+    if (!spot) return null;
+    const stack = stacks.find((s) => s.spot_id === spot.id);
+    const mine = strips.filter((s) => s.spot_id === spot.id);
+    // Facing a bay, its left post is toward higher numbers on the odd side and lower on the even side.
+    const up = (post: Strip["post"]) => (num % 2 === 1 || aisle.layout === "one_run") === (post === "left");
+    const edge = (top: boolean) => (top ? "-top-3.5" : "-bottom-3.5");
+    // A strip sharing the post with a wing stack moves inward so both stay readable.
+    const side = num % 2 === 0 && aisle.layout === "odd_even" ? "right-1" : "left-1";
+    return (
+      <div key={num} className="relative grid">
+        {tile(spot, "bg-white")}
+        {mine.map((s) => (
+          <span key={s.id} className={`pointer-events-none absolute z-10 ${stack && s.post === "left" ? (side === "right-1" ? "right-8" : "left-8") : side} ${edge(up(s.post))}`}>
+            <StripMark strip={s} color={mappedColor} flagged={flagged(`strip:${s.id}`)} />
+          </span>
+        ))}
+        {stack && (
+          <span className={`pointer-events-none absolute z-10 ${side === "right-1" ? "-right-3" : "-left-3"} ${edge(up("left"))}`}>
+            <StackMark type={types.find((t) => t.id === stack.type_id)} code={stack.map_code}
+              department={stack.wing_stack_skus.find((k) => k.other_department)?.other_department ?? ""}
+              flagged={flagged(`stack:${stack.id}`)} />
+          </span>
+        )}
+      </div>
+    );
+  };
+
+  const endCap = (num: number, sideRight?: number, sideLeft?: number) => {
+    const cap = find("end_cap", num);
+    const left = sideLeft ? find("side_cap", sideLeft) : undefined;
+    const right = sideRight ? find("side_cap", sideRight) : undefined;
+    if (!cap && !left && !right) return null;
+    return (
+      <div className="grid grid-cols-[4.5rem_1fr_4.5rem] gap-1">
+        {left ? tile(left, "bg-white !text-xs") : <span />}
+        {cap ? tile(cap, "bg-[#17212b] text-white !border-[#17212b]") : <span />}
+        {right ? tile(right, "bg-white !text-xs") : <span />}
+      </div>
+    );
+  };
+
+  const cols = columns(aisle);
+  const walkThrough = <p className="border-y-2 border-dashed border-[#4f5b66] py-2 text-center text-xs font-bold text-[#4f5b66]">Walk-through</p>;
+
+  return (
+    <div className="card !gap-3">
+      {endCap(spots.filter((s) => s.kind === "end_cap").length > 2 ? 4 : 2, 3, 4)}
+      <div className="flex justify-between text-sm font-bold">{cols.map((c) => <span key={c.title}>{c.title}</span>)}</div>
+      <div className={`grid gap-x-10 ${cols.length === 2 ? "grid-cols-2" : "grid-cols-1"}`}>
+        {cols.map((c) => (
+          <div key={c.side} className="flex flex-col-reverse justify-start gap-5 py-2">
+            {c.sections.map((section, i) => (
+              <div key={i} className="flex flex-col-reverse gap-5">
+                {i > 0 && (
+                  <div className="flex flex-col-reverse gap-2">
+                    {c.side !== "even" && find("end_cap", 2) && tile(find("end_cap", 2)!, "bg-[#17212b] text-white")}
+                    {walkThrough}
+                    {c.side !== "even" && find("end_cap", 3) && tile(find("end_cap", 3)!, "bg-[#17212b] text-white")}
+                  </div>
+                )}
+                {section.map(bay)}
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+      {endCap(1, 1, 2)}
+      <p className="text-center text-sm font-bold">▲ Start here, walk up</p>
+    </div>
+  );
+}

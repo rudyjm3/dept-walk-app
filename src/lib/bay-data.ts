@@ -1,0 +1,30 @@
+import { notFound } from "next/navigation";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { STACK_COLUMNS, STRIP_COLUMNS, type Stack, type Strip, type WingType } from "./fixtures";
+import type { AisleShape } from "./layout";
+import type { Spot } from "./spots";
+
+export type BaySpot = Spot & { aisles: AisleShape & { id: string; label: string; has_clip_strips: boolean } };
+
+/** One bay or cap with what hangs on it. */
+export async function loadBay(supabase: SupabaseClient, spotId: string) {
+  const { data: spot } = await supabase.from("spots")
+    .select("id, kind, num, overhead_shelves, selling_shelves, aisles(id, label, bay_count, layout, walkthrough_side, walkthrough_after, has_clip_strips)")
+    .eq("id", spotId).eq("active", true).maybeSingle();
+  if (!spot) notFound();
+  const [strips, stacks, types] = await Promise.all([
+    supabase.from("clip_strips").select(STRIP_COLUMNS).eq("spot_id", spotId).eq("active", true),
+    supabase.from("wing_stacks").select(STACK_COLUMNS).eq("spot_id", spotId).eq("active", true).maybeSingle(),
+    supabase.from("wing_stack_types").select("id, name, color").order("name"),
+  ]);
+  const failed = strips.error ?? stacks.error ?? types.error;
+  if (failed) throw new Error(failed.message);
+  const wingTypes = (types.data ?? []) as WingType[];
+  return {
+    spot: spot as unknown as BaySpot,
+    strips: (strips.data ?? []) as Strip[],
+    stack: (stacks.data ?? undefined) as Stack | undefined,
+    types: wingTypes,
+    mappedColor: wingTypes.find((t) => t.name.startsWith("CMAP"))?.color ?? "#1d4ed8",
+  };
+}

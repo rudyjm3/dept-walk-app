@@ -61,7 +61,10 @@ export default async function Home() {
                   <Link href={`/walk/${a.id}`}>
                     <strong>Aisle {a.label}</strong> · {main?.associates.name ?? "No main"}
                   </Link>
-                  {last ? <Link href={`/walks/${last.id}`} className="muted underline">{shortDate(last.walked_on)}</Link> : <span className="muted">Not walked</span>}
+                  <span className="flex items-center gap-3">
+                    {last ? <Link href={`/walks/${last.id}`} className="muted underline">{shortDate(last.walked_on)}</Link> : <span className="muted">Not walked</span>}
+                    <Link href={`/aisles/${a.id}`} className="btn-light !min-h-9 text-sm">Map</Link>
+                  </span>
                 </div>
               );
             })}
@@ -79,6 +82,7 @@ export default async function Home() {
         <Link href="/setup/associates" className="btn-light">Associates</Link>
         <Link href="/setup/aisles" className="btn-light">Aisles</Link>
         <Link href="/setup" className="btn-light">Departments</Link>
+        <Link href="/setup/wing-types" className="btn-light">Wing stack types</Link>
         <Link href="/settings" className="btn-light">Sign-in and PIN</Link>
       </nav>
       {hasPin && <form action={lockNow}><button className="btn-light w-full">Lock</button></form>}

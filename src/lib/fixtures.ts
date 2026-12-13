@@ -1,0 +1,33 @@
+export type WingType = { id: string; name: string; color: string };
+export type Strip = {
+  id: string; spot_id: string; post: "left" | "right"; mapped: boolean; cs_number: number | null;
+  sku: string; item: string; other_department: string;
+};
+export type StackSku = { sku: string; description: string; other_department: string };
+export type Stack = {
+  id: string; spot_id: string; type_id: string; map_code: number | null;
+  location: "home" | "secondary" | "none"; start_date: string | null; end_date: string | null;
+  wing_stack_skus: StackSku[];
+};
+export type Flag = { id: string; spot_id: string; place: string; issues: string[]; sku: string; note: string; created_at: string };
+
+export const DEFAULT_TYPES = [
+  { name: "Regional", color: "#c2410c" },
+  { name: "CMAP (quarterly)", color: "#1d4ed8" },
+  { name: "Divisional buy", color: "#facc15" },
+  { name: "Middle racetrack", color: "#7e22ce" },
+  { name: "Our choice", color: "#ffffff" },
+];
+
+export const STRIP_COLUMNS = "id, spot_id, post, mapped, cs_number, sku, item, other_department";
+export const STACK_COLUMNS = "id, spot_id, type_id, map_code, location, start_date, end_date, wing_stack_skus(sku, description, other_department)";
+export const FLAG_COLUMNS = "id, spot_id, place, issues, sku, note, created_at";
+
+export const stripLabel = (s: Pick<Strip, "mapped" | "cs_number">) =>
+  s.mapped && s.cs_number ? `CS-${s.cs_number}` : "CS";
+
+/** Black or white, whichever reads better on the given colour. */
+export function textOn(hex: string): string {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return r * 0.299 + g * 0.587 + b * 0.114 > 150 ? "#17212b" : "#ffffff";
+}

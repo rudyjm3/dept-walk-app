@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Back } from "@/components/Back";
 import { Notice } from "@/components/Notice";
@@ -31,6 +32,7 @@ export default async function Walk({ params, searchParams }: PageProps<"/walk/[a
         <p className="muted">Main: {names("main")} · Support: {names("support")}</p>
       </div>
       <Notice error={error} />
+      <Link href={`/aisles/${aisle.id}`} className="btn-light">Aisle map and bay view</Link>
       <WalkForm
         aisle={{ id: aisle.id, label: aisle.label, oneRun: aisle.layout === "one_run" }}
         checks={checksFor(spots, aisle.has_clip_strips).map((c) => ({ key: c.key, label: c.label, spots: spots.filter(c.applies) }))}

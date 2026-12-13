@@ -1,0 +1,127 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { today } from "@/lib/dates";
+import { DEFAULT_TYPES } from "@/lib/fixtures";
+import { fail, text } from "@/lib/form";
+import { issuesFor } from "@/lib/issues";
+import { rightPostFree, type AisleShape } from "@/lib/layout";
+import { parseSku } from "@/lib/sku";
+import { requireUser } from "@/lib/supabase/server";
+
+const DUPLICATE = "23505";
+
+export async function saveFlag(form: FormData) {
+  const supabase = await requireUser();
+  const spot = text(form, "spot");
+  const place = text(form, "place");
+  const path = `/bays/${spot}`;
+  const issues = form.getAll("issue").map(String).filter((i) => issuesFor(place).includes(i));
+  const sku = parseSku(text(form, "sku"));
+  if (!issues.length) fail(path, "Pick at least one problem, or tap Fixed.");
+  if (sku === null) fail(path, "A SKU is 6 or 10 digits.");
+  const row = { issues, sku, note: text(form, "note").slice(0, 1000) };
+  const id = text(form, "id");
+  const { error } = id
+    ? await supabase.from("flags").update(row).eq("id", id)
+    : await supabase.from("flags").insert({ ...row, spot_id: spot, place });
+  if (error) fail(path, "The flag did not save. Try again.");
+  redirect(path);
+}
+
+export async function fixFlag(form: FormData) {
+  const supabase = await requireUser();
+  const path = `/bays/${text(form, "spot")}`;
+  const { error } = await supabase.from("flags").update({ fixed_at: new Date().toISOString() }).eq("id", text(form, "id"));
+  if (error) fail(path, "Could not mark it fixed.");
+  redirect(path);
+}
+
+export async function addStrip(form: FormData) {
+  const supabase = await requireUser();
+  const spot = text(form, "spot");
+  const path = `/bays/${spot}/setup`;
+  const post = text(form, "post") === "right" ? "right" : "left";
+  const sku = parseSku(text(form, "sku"));
+  if (sku === null) fail(path, "A SKU is 6 or 10 digits.");
+  if (post === "right") {
+    const { data } = await supabase.from("spots")
+      .select("num, aisles(bay_count, layout, walkthrough_side, walkthrough_after)").eq("id", spot).single();
+    const row = data as unknown as { num: number; aisles: AisleShape } | null;
+    if (!row || !rightPostFree(row.aisles, row.num)) fail(path, "That right post is another bay's left post.");
+  }
+  const mapped = text(form, "kind") === "mapped";
+  const { error } = await supabase.from("clip_strips").insert({
+    spot_id: spot, post, mapped, sku,
+    cs_number: mapped ? Number(text(form, "cs_number")) || null : null,
+    item: text(form, "item").slice(0, 120),
+    other_department: text(form, "department").slice(0, 6),
+  });
+  if (error) fail(path, error.code === DUPLICATE ? "That post already has a clip strip." : "Could not add the clip strip.");
+  redirect(path);
+}
+
+/** Removing keeps the history, and closes anything still open on it. */
+export async function removeFixture(form: FormData) {
+  const supabase = await requireUser();
+  const path = `/bays/${text(form, "spot")}/setup`;
+  const id = text(form, "id");
+  const strip = text(form, "kind") === "strip";
+  const { error } = await supabase.from(strip ? "clip_strips" : "wing_stacks").update({ active: false }).eq("id", id);
+  if (error) fail(path, "Could not remove it.");
+  await supabase.from("flags").update({ fixed_at: new Date().toISOString() })
+    .eq("place", `${strip ? "strip" : "stack"}:${id}`).is("fixed_at", null);
+  redirect(path);
+}
+
+export async function saveStack(form: FormData) {
+  const supabase = await requireUser();
+  const spot = text(form, "spot");
+  const path = `/bays/${spot}/setup`;
+  const skus = form.getAll("sku").map((value, i) => ({
+    sku: parseSku(String(value)),
+    description: String(form.getAll("description")[i] ?? "").trim().slice(0, 120),
+    other_department: String(form.getAll("department")[i] ?? "").trim().slice(0, 6),
+  })).filter((s) => s.sku !== "");
+  if (skus.some((s) => s.sku === null)) fail(path, "A SKU is 6 or 10 digits.");
+  const start = text(form, "start") || null;
+  const end = text(form, "end") || null;
+  if (start && end && end < start) fail(path, "The end date is before the start date.");
+  const { error } = await supabase.rpc("save_wing_stack", {
+    p_spot: spot, p_type: text(form, "type"), p_code: Number(text(form, "code")) || null,
+    p_location: text(form, "location"), p_start: start, p_end: end, p_skus: skus,
+  });
+  if (error) fail(path, "Could not save the wing stack.");
+  redirect(path);
+}
+
+export async function saveBayShelves(form: FormData) {
+  const supabase = await requireUser();
+  const spot = text(form, "spot");
+  const path = `/bays/${spot}/setup`;
+  const { error } = await supabase.from("spots").update({
+    ...(form.has("overhead") ? { overhead_shelves: Number(text(form, "overhead")) } : {}),
+    selling_shelves: Number(text(form, "selling")),
+  }).eq("id", spot);
+  if (error) fail(path, "Check the shelf counts.");
+  redirect(path);
+}
+
+export async function addDefaultTypes() {
+  const supabase = await requireUser();
+  const { error } = await supabase.from("wing_stack_types")
+    .upsert(DEFAULT_TYPES, { onConflict: "owner_id,name", ignoreDuplicates: true });
+  if (error) fail("/setup/wing-types", "Could not add the standard types.");
+  redirect("/setup/wing-types");
+}
+
+export async function saveType(form: FormData) {
+  const supabase = await requireUser();
+  const id = text(form, "id");
+  const row = { name: text(form, "name"), color: text(form, "color") };
+  const { error } = id
+    ? await supabase.from("wing_stack_types").update(row).eq("id", id)
+    : await supabase.from("wing_stack_types").insert(row);
+  if (error) fail("/setup/wing-types", error.code === DUPLICATE ? "That type name is already used." : "Could not save the type.");
+  redirect(`/setup/wing-types?saved=${today()}`);
+}
