@@ -1,0 +1,26 @@
+export type SpotKind = "bay" | "end_cap" | "side_cap";
+
+export type Spot = {
+  id: string;
+  kind: SpotKind;
+  num: number;
+  overhead_shelves: number;
+  selling_shelves: number;
+};
+
+/** 13-004 is aisle 13 bay 4, 12-EC3 an end cap, 10-SC3 a side cap. */
+export function spotCode(aisle: string, kind: SpotKind, num: number): string {
+  if (kind === "bay") return `${aisle}-${String(num).padStart(3, "0")}`;
+  return `${aisle}-${kind === "end_cap" ? "EC" : "SC"}${num}`;
+}
+
+const KIND_ORDER: Record<SpotKind, number> = { bay: 0, end_cap: 1, side_cap: 2 };
+
+export function sortSpots<T extends { kind: SpotKind; num: number }>(spots: T[]): T[] {
+  return [...spots].sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.num - b.num);
+}
+
+/** Aisle 9 before 10 before 28/27. */
+export function sortAisles<T extends { label: string }>(aisles: T[]): T[] {
+  return [...aisles].sort((a, b) => parseInt(a.label, 10) - parseInt(b.label, 10));
+}

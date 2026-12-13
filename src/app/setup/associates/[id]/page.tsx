@@ -1,0 +1,95 @@
+import { notFound } from "next/navigation";
+import { AssignForm } from "@/components/AssignForm";
+import { Back } from "@/components/Back";
+import { ConfirmButton } from "@/components/ConfirmButton";
+import { Notice } from "@/components/Notice";
+import { getDepartments } from "@/lib/department";
+import { sortAisles } from "@/lib/spots";
+import { requireUser } from "@/lib/supabase/server";
+import { deactivateAssociate, deleteAssociate, endAssignment, reactivateAssociate, renameAssociate } from "../../actions";
+
+type Aisle = {
+  id: string;
+  label: string;
+  department_id: string;
+  assignments: { id: string; associate_id: string; role: string; end_date: string | null; associates: { name: string } }[];
+};
+
+export default async function Associate({ params, searchParams }: PageProps<"/setup/associates/[id]">) {
+  const { id } = await params;
+  const supabase = await requireUser();
+  const { list, current } = await getDepartments(supabase);
+  const { data: person } = await supabase.from("associates").select("id, name, active").eq("id", id).maybeSingle();
+  if (!person) notFound();
+  const { data, error: loadError } = await supabase
+    .from("aisles")
+    .select("id, label, department_id, assignments(id, associate_id, role, end_date, associates(name))")
+    .eq("active", true);
+  if (loadError) throw new Error(loadError.message);
+  const aisles = sortAisles((data ?? []) as unknown as Aisle[]);
+  const { data: others } = await supabase.from("associates").select("id, name").eq("active", true).neq("id", id).order("name");
+  const dept = (deptId: string) => list.find((d) => d.id === deptId)?.number ?? "";
+
+  const mine = aisles.flatMap((a) => a.assignments
+    .filter((x) => x.associate_id === id && !x.end_date)
+    .map((x) => ({ assignment: x.id, role: x.role, aisle: a })));
+  const mains = mine.filter((m) => m.role === "main");
+  const choices = aisles.filter((a) => a.department_id === current?.id).map((a) => ({
+    id: a.id,
+    label: a.label,
+    main: a.assignments.find((x) => x.role === "main" && !x.end_date && x.associate_id !== id)?.associates.name ?? null,
+  }));
+  const { error } = await searchParams;
+
+  return (
+    <main className="page">
+      <Back href="/setup/associates" label="Associates" />
+      <h1>{person.name}</h1>
+      <Notice error={error} />
+
+      <section className="card">
+        <h2>Aisles</h2>
+        {mine.length === 0 && <p className="muted">None yet.</p>}
+        {mine.map((m) => (
+          <form key={m.assignment} action={endAssignment} className="flex items-center justify-between gap-2">
+            <input type="hidden" name="id" value={id} />
+            <input type="hidden" name="assignment" value={m.assignment} />
+            <span>Aisle {m.aisle.label} · {m.role === "main" ? "Main" : "Support"} <span className="muted">(dept {dept(m.aisle.department_id)})</span></span>
+            <button className="btn-light">Remove</button>
+          </form>
+        ))}
+      </section>
+
+      {person.active && choices.length > 0 && <AssignForm key={mine.length} associateId={id} aisles={choices} />}
+
+      <form key={person.name} action={renameAssociate} className="card">
+        <input type="hidden" name="id" value={id} />
+        <label className="field">Name<input className="input" name="name" defaultValue={person.name} maxLength={80} required /></label>
+        <button className="btn-light">Save name</button>
+      </form>
+
+      {person.active ? (
+        <form action={deactivateAssociate} className="card">
+          <h2>Deactivate</h2>
+          <input type="hidden" name="id" value={id} />
+          {mains.map((m) => (
+            <label key={m.aisle.id} className="field">Who takes over Aisle {m.aisle.label}?
+              <select className="input" name={`takeover_${m.aisle.id}`}>
+                <option value="">No one yet</option>
+                {(others ?? []).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+              </select>
+            </label>
+          ))}
+          <ConfirmButton message={`Deactivate ${person.name}?`} className="btn-light">Deactivate {person.name}</ConfirmButton>
+        </form>
+      ) : (
+        <form action={reactivateAssociate}><input type="hidden" name="id" value={id} /><button className="btn w-full">Reactivate</button></form>
+      )}
+
+      <form action={deleteAssociate}>
+        <input type="hidden" name="id" value={id} />
+        <ConfirmButton message={`Delete ${person.name}? This only works if they have no history.`} className="btn-light w-full">Delete</ConfirmButton>
+      </form>
+    </main>
+  );
+}

@@ -1,0 +1,60 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Back } from "@/components/Back";
+import { ClearDraft } from "@/components/ClearDraft";
+import { CHECKS, STATUS_LABEL, type Status } from "@/lib/checks";
+import { shortDate } from "@/lib/dates";
+import { sortSpots, spotCode, type SpotKind } from "@/lib/spots";
+import { requireUser } from "@/lib/supabase/server";
+
+type WalkRow = {
+  walked_on: string;
+  aisles: { id: string; label: string };
+  walk_checks: {
+    check_key: string;
+    status: Status;
+    note: string;
+    walk_check_spots: { spots: { kind: SpotKind; num: number } }[];
+  }[];
+};
+
+export default async function WalkSummary({ params, searchParams }: PageProps<"/walks/[id]">) {
+  const { id } = await params;
+  const supabase = await requireUser();
+  const { data } = await supabase
+    .from("walks")
+    .select("walked_on, aisles(id, label), walk_checks(check_key, status, note, walk_check_spots(spots(kind, num)))")
+    .eq("id", id)
+    .maybeSingle();
+  if (!data) notFound();
+  const walk = data as unknown as WalkRow;
+  const { saved } = await searchParams;
+  const found = CHECKS.flatMap((c) => {
+    const row = walk.walk_checks.find((r) => r.check_key === c.key);
+    return row ? [{ ...row, label: c.label }] : [];
+  });
+
+  return (
+    <main className="page">
+      <Back />
+      {saved && <><ClearDraft aisleId={String(saved)} /><p role="status" className="card">Walk saved.</p></>}
+      <div>
+        <h1>Aisle {walk.aisles.label}</h1>
+        <p className="muted">Walked {shortDate(walk.walked_on)}</p>
+      </div>
+      {found.map((r) => (
+        <section key={r.check_key} className="card">
+          <div className="flex justify-between gap-2">
+            <h2>{r.label}</h2>
+            <strong className={r.status === "needs_work" ? "text-[#9a3412]" : "muted"}>{STATUS_LABEL[r.status]}</strong>
+          </div>
+          {r.walk_check_spots.length > 0 && (
+            <p>{sortSpots(r.walk_check_spots.map((s) => s.spots)).map((s) => spotCode(walk.aisles.label, s.kind, s.num)).join(", ")}</p>
+          )}
+          {r.note && <p className="muted">{r.note}</p>}
+        </section>
+      ))}
+      <Link href="/walk" className="btn">Walk another aisle</Link>
+    </main>
+  );
+}

@@ -1,0 +1,112 @@
+import { notFound } from "next/navigation";
+import { Back } from "@/components/Back";
+import { ConfirmButton } from "@/components/ConfirmButton";
+import { Notice } from "@/components/Notice";
+import { sortSpots, spotCode, type Spot } from "@/lib/spots";
+import { requireUser } from "@/lib/supabase/server";
+import { deleteAisle, saveAisle, saveShelves, setAisleActive } from "../../actions";
+
+const SIDE_CAPS = ["front right", "front left", "far right", "far left"];
+
+export default async function EditAisle({ params, searchParams }: PageProps<"/setup/aisles/[id]">) {
+  const { id } = await params;
+  const supabase = await requireUser();
+  const { data: aisle } = await supabase.from("aisles").select("*").eq("id", id).maybeSingle();
+  if (!aisle) notFound();
+  const { data } = await supabase.from("spots").select("id, kind, num, overhead_shelves, selling_shelves").eq("aisle_id", id).eq("active", true);
+  const spots = sortSpots((data ?? []) as Spot[]);
+  const has = (kind: string, num: number) => spots.some((s) => s.kind === kind && s.num === num);
+  const { error, saved } = await searchParams;
+
+  return (
+    <main className="page">
+      <Back href="/setup/aisles" label="Aisles" />
+      <h1>Aisle {aisle.label}</h1>
+      <Notice error={error} />
+      {saved && <p role="status" className="card">Saved.</p>}
+
+      {/* The key resets the fields to the saved values after each save. */}
+      <form key={JSON.stringify([aisle, spots.map((s) => s.id)])} action={saveAisle} className="card">
+        <input type="hidden" name="id" value={aisle.id} />
+        <input type="hidden" name="department" value={aisle.department_id} />
+        <div className="grid grid-cols-2 gap-2">
+          <label className="field">Aisle number<input className="input" name="label" defaultValue={aisle.label} required /></label>
+          <label className="field">Number of bays<input className="input" name="bay_count" type="number" min={1} max={20} defaultValue={aisle.bay_count} required /></label>
+        </div>
+        <label className="field">Note<input className="input" name="note" defaultValue={aisle.note} /></label>
+        <label className="field">Bay layout
+          <select className="input" name="layout" defaultValue={aisle.layout}>
+            <option value="odd_even">Odd right, even left</option>
+            <option value="one_run">One run</option>
+          </select>
+        </label>
+        <fieldset>
+          <legend className="muted mb-1">End caps (more than 2 means a walk-through)</legend>
+          <div className="grid grid-cols-4 gap-1">
+            {[1, 2, 3, 4].map((n) => (
+              <label key={n} className="chip pick"><input type="checkbox" name="end_cap" value={n} defaultChecked={has("end_cap", n)} />EC{n}</label>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend className="muted mb-1">Side caps</legend>
+          <div className="grid grid-cols-2 gap-1">
+            {SIDE_CAPS.map((where, i) => (
+              <label key={where} className="chip pick"><input type="checkbox" name="side_cap" value={i + 1} defaultChecked={has("side_cap", i + 1)} />SC{i + 1} · {where}</label>
+            ))}
+          </div>
+        </fieldset>
+        <div className="grid grid-cols-2 gap-2">
+          <label className="field">Walk-through cuts
+            <select className="input" name="walk_side" defaultValue={aisle.walkthrough_side ?? ""}>
+              <option value="">No walk-through</option>
+              <option value="odd">Odd side only</option>
+              <option value="even">Even side only</option>
+              <option value="both">Both sides</option>
+            </select>
+          </label>
+          <label className="field">After bay
+            <select className="input" name="walk_after" defaultValue={aisle.walkthrough_after ?? ""}>
+              <option value="">Select</option>
+              {Array.from({ length: 20 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{String(n).padStart(3, "0")}</option>)}
+            </select>
+          </label>
+        </div>
+        <label className="chip pick"><input type="checkbox" name="clip" defaultChecked={aisle.has_clip_strips} />Has clip strips</label>
+        <button className="btn">Save aisle</button>
+      </form>
+
+      <form key={JSON.stringify(spots)} action={saveShelves} className="card">
+        <h2>Shelves</h2>
+        <p className="muted">0 overhead shelves means no usable overhead, so overhead checks skip that spot.</p>
+        <input type="hidden" name="aisle" value={aisle.id} />
+        <div className="grid grid-cols-[1fr_5rem_5rem] items-center gap-1">
+          <span className="muted">Spot</span><span className="muted">Overhead</span><span className="muted">Selling</span>
+          {spots.map((s) => {
+            const code = spotCode(aisle.label, s.kind, s.num);
+            return (
+              <div key={s.id} className="contents">
+                <span><input type="hidden" name="spot" value={s.id} />{code}</span>
+                {s.kind === "side_cap" ? <span className="muted">none</span> : (
+                  <input className="input" type="number" name={`oh_${s.id}`} min={0} max={6} defaultValue={s.overhead_shelves} aria-label={`${code} overhead shelves`} required />
+                )}
+                <input className="input" type="number" name={`sell_${s.id}`} min={0} max={12} defaultValue={s.selling_shelves} aria-label={`${code} selling shelves`} required />
+              </div>
+            );
+          })}
+        </div>
+        <button className="btn-light">Save shelves</button>
+      </form>
+
+      <form action={setAisleActive}>
+        <input type="hidden" name="id" value={aisle.id} />
+        <input type="hidden" name="active" value={String(!aisle.active)} />
+        <button className="btn-light w-full">{aisle.active ? "Deactivate aisle" : "Reactivate aisle"}</button>
+      </form>
+      <form action={deleteAisle}>
+        <input type="hidden" name="id" value={aisle.id} />
+        <ConfirmButton message={`Delete Aisle ${aisle.label}?`} className="btn-light w-full">Delete aisle</ConfirmButton>
+      </form>
+    </main>
+  );
+}

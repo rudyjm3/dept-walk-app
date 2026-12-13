@@ -1,0 +1,67 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Back } from "@/components/Back";
+import { DepartmentSwitcher } from "@/components/DepartmentSwitcher";
+import { Notice } from "@/components/Notice";
+import { getDepartments } from "@/lib/department";
+import { sortAisles } from "@/lib/spots";
+import { requireUser } from "@/lib/supabase/server";
+import { addAssociate } from "../actions";
+
+type Person = {
+  id: string;
+  name: string;
+  active: boolean;
+  department_associates: { department_id: string }[];
+  assignments: { role: string; end_date: string | null; aisles: { label: string; department_id: string } }[];
+};
+
+export default async function Associates({ searchParams }: PageProps<"/setup/associates">) {
+  const supabase = await requireUser();
+  const { list, current } = await getDepartments(supabase);
+  if (!current) redirect("/setup");
+  const { data, error: loadError } = await supabase
+    .from("associates")
+    .select("id, name, active, department_associates(department_id), assignments(role, end_date, aisles(label, department_id))")
+    .order("name");
+  if (loadError) throw new Error(loadError.message);
+  const people = (data ?? []) as unknown as Person[];
+  const inDept = (p: Person) => p.department_associates.some((d) => d.department_id === current.id);
+  const others = people.filter((p) => !inDept(p) && p.active);
+  const { error } = await searchParams;
+
+  const aisles = (p: Person, role: string) =>
+    sortAisles(p.assignments.filter((a) => !a.end_date && a.role === role && a.aisles.department_id === current.id).map((a) => a.aisles))
+      .map((a) => a.label).join(", ");
+
+  return (
+    <main className="page">
+      <Back />
+      <h1>Associates, department {current.number}</h1>
+      <DepartmentSwitcher list={list} currentId={current.id} back="/setup/associates" />
+      <Notice error={error} />
+      {people.filter(inDept).map((p) => (
+        <Link key={p.id} href={`/setup/associates/${p.id}`} className="card">
+          <strong>{p.name}{p.active ? "" : " (deactivated)"}</strong>
+          <span className="muted">Main: {aisles(p, "main") || "none"} · Support: {aisles(p, "support") || "none"}</span>
+        </Link>
+      ))}
+      <form key={people.length} action={addAssociate} className="card">
+        <h2>Add an associate</h2>
+        <input type="hidden" name="department" value={current.id} />
+        <label className="field">Name<input className="input" name="name" maxLength={80} required /></label>
+        <button className="btn">Add</button>
+      </form>
+      {others.length > 0 && (
+        <form action={addAssociate} className="card">
+          <h2>From another department</h2>
+          <input type="hidden" name="department" value={current.id} />
+          <select className="input" name="existing" aria-label="Associate">
+            {others.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+          <button className="btn-light">Add to this department</button>
+        </form>
+      )}
+    </main>
+  );
+}
