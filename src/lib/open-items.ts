@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { allRows } from "./all-rows";
 import { CHECKS } from "./checks";
+import { addDays, today } from "./dates";
 import { levelName, ZONES } from "./issues";
 import { sortAisles, spotCode, type SpotKind } from "./spots";
 
@@ -83,6 +85,19 @@ export async function loadAuditItems(supabase: SupabaseClient, department: strin
   const { data, error } = await flagQuery(supabase, { department }).eq("place", AUDIT_PLACE);
   if (error) throw new Error(error.message);
   return sortItems(((data ?? []) as unknown as FlagRow[]).map(fromFlag));
+}
+
+/** What was marked in bay view in an aisle on one day (store time), done or not. */
+export async function loadBayViewItems(supabase: SupabaseClient, aisle: string, day: string) {
+  // Only bay view places, a day either side; read in pages so a long list is not cut off.
+  const rows = await allRows((from, to) => supabase.from("flags")
+    .select("id, place, issues, note, created_at, fixed_at, spots!inner(id, kind, num, active, aisles!inner(id, label, department_id))")
+    .eq("spots.aisles.id", aisle).or("place.like.shelf:*,place.like.strip:*,place.like.stack:*")
+    .gte("created_at", `${addDays(day, -1)}T00:00:00Z`).lt("created_at", `${addDays(day, 2)}T00:00:00Z`)
+    .order("created_at").order("id").range(from, to));
+  return (rows as unknown as (FlagRow & { created_at: string; fixed_at: string | null })[])
+    .filter((f) => today(new Date(f.created_at)) === day)
+    .map((f) => ({ ...fromFlag(f), done: !!f.fixed_at }));
 }
 
 /** Everything from aisle walks still open in a department, or in one aisle. */
