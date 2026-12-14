@@ -30,3 +30,9 @@ export const totalsOver = (weeks: DeptWeek[]) => ({
   completed: sum(weeks.map((w) => w.completed)),
   expired: sum(weeks.map((w) => w.expired)),
 });
+
+/** A percentage of scans, using only the weeks where both numbers were entered. */
+export function rateOver(weeks: DeptWeek[], key: "claimed" | "completed") {
+  const both = weeks.filter((w) => w.scanned !== null && w[key] !== null);
+  return pct(sum(both.map((w) => w[key])), sum(both.map((w) => w.scanned)));
+}

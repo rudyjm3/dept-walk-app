@@ -4,6 +4,7 @@ import { AssistCard } from "@/components/AssistCard";
 import { DepartmentSwitcher } from "@/components/DepartmentSwitcher";
 import { shortDate, today, workWeek, addDays, lastMonth, monthName } from "@/lib/dates";
 import { getDepartments } from "@/lib/department";
+import { allRows } from "@/lib/all-rows";
 import { loadAudit } from "@/lib/audit-data";
 import { loadOpenItems, type OpenItem } from "@/lib/open-items";
 import { sortAisles } from "@/lib/spots";
@@ -35,6 +36,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
   const names = new Map<string, string>();
   let reviewed = new Set<string>();
   if (current) {
+    const department = current.id;
     const [aisleRows, walkRows, openItems] = await Promise.all([
       supabase.from("aisles")
         .select("id, label, assignments(role, end_date, associates(name)), walks(id, walked_on)")
@@ -42,15 +44,15 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
         .order("walked_on", { referencedTable: "walks", ascending: false })
         .order("created_at", { referencedTable: "walks", ascending: false })
         .limit(1, { referencedTable: "walks" }),
-      supabase.from("walks")
+      allRows((from, to) => supabase.from("walks")
         .select("walked_on, aisles!inner(label, department_id), walk_checks(check_key, status, walk_check_spots(spots(kind, num)))")
-        .eq("aisles.department_id", current.id).gte("walked_on", range.previous.from),
+        .eq("aisles.department_id", department).gte("walked_on", range.previous.from)
+        .order("id").range(from, to)),
       loadOpenItems(supabase, { department: current.id }),
     ]);
-    const failed = aisleRows.error ?? walkRows.error;
-    if (failed) throw new Error(failed.message);
+    if (aisleRows.error) throw new Error(aisleRows.error.message);
     aisles = sortAisles((aisleRows.data ?? []) as unknown as Row[]);
-    history = (walkRows.data ?? []) as unknown as TrendWalk[];
+    history = walkRows as unknown as TrendWalk[];
     items = openItems;
 
     // Far enough back for the chart as well as the period.
@@ -58,19 +60,19 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
     const since = range.from < eightWeeks ? range.from : eightWeeks;
     const [marks, totals, rows, people, reviews] = await Promise.all([
       loadAudit(supabase, current.id, workWeek(now).start),
-      supabase.from("dept_assist_weeks").select("week_start, scanned, claimed, completed, expired")
-        .eq("department_id", current.id).gte("week_start", since),
-      supabase.from("associate_weeks").select("week_start, associate_id, assists, packdowns")
-        .eq("department_id", current.id).gte("week_start", since),
+      allRows((from, to) => supabase.from("dept_assist_weeks").select("week_start, scanned, claimed, completed, expired")
+        .eq("department_id", department).gte("week_start", since).order("week_start").range(from, to)),
+      allRows((from, to) => supabase.from("associate_weeks").select("week_start, associate_id, assists, packdowns")
+        .eq("department_id", department).gte("week_start", since).order("week_start").order("associate_id").range(from, to)),
       supabase.from("associates").select("id, name"),
       supabase.from("sales_reviews").select("aisle_id").eq("kind", "monthly").eq("period_start", lastMonth(now)),
     ]);
-    const missing = totals.error ?? rows.error ?? people.error ?? reviews.error;
+    const missing = people.error ?? reviews.error;
     if (missing) throw new Error(missing.message);
     audit = marks;
     reviewed = new Set((reviews.data ?? []).map((r) => r.aisle_id as string));
-    deptWeeks = (totals.data ?? []) as DeptWeek[];
-    assocWeeks = (rows.data ?? []) as AssocWeek[];
+    deptWeeks = totals as DeptWeek[];
+    assocWeeks = rows as AssocWeek[];
     for (const p of people.data ?? []) names.set(p.id, p.name);
   }
 

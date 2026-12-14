@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { period, PERIODS } from "./periods";
-import { totalsOver } from "./week-stats";
+import { rateOver, totalsOver } from "./week-stats";
 
 it("works out each period from a Monday in December", () => {
   const got = Object.fromEntries(PERIODS.map((p) => { const r = period(p.key, "2026-12-14"); return [p.key, `${r.from} ${r.to}`]; }));
@@ -24,4 +24,9 @@ it("handles January, defaults to last week and compares equal lengths", () => {
 it("leaves a total blank only when nothing was entered", () => {
   const week = (claimed: number | null) => ({ week_start: "w", scanned: 10, claimed, completed: null, expired: null });
   expect(totalsOver([week(null), week(4)])).toEqual({ scanned: 20, claimed: 4, completed: null, expired: null });
+});
+
+it("leaves half-entered weeks out of the percentage", () => {
+  const week = (scanned: number | null, completed: number) => ({ week_start: "w", scanned, claimed: null, completed, expired: null });
+  expect(rateOver([week(100, 50), week(null, 80)], "completed")).toBe(50);
 });

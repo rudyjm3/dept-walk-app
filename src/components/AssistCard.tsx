@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { inPeriod } from "@/lib/periods";
-import { byWeek, GOAL, pct, sum, totalsOver, type AssocWeek, type DeptWeek } from "@/lib/week-stats";
+import { byWeek, GOAL, rateOver, sum, totalsOver, type AssocWeek, type DeptWeek } from "@/lib/week-stats";
 import { AssistChart } from "./AssistChart";
 
 /** In-Aisle Assistance and packdowns for the period picked on the dashboard. */
@@ -16,8 +16,9 @@ export function AssistCard({ range, depts, rows, names }: {
   const split = trend.filter((t) => inPeriod(t.week, range));
   // A single week makes no line, so short periods show the weeks leading up to them.
   const charted = split.length > 1 ? split : trend.filter((t) => t.week <= range.to).slice(-8);
-  const rate = (label: string, part: number | null) => {
-    const p = pct(part, totals?.scanned ?? null);
+  const rate = (label: string, key: "claimed" | "completed") => {
+    const part = totals?.[key] ?? null;
+    const p = rateOver(weeks, key);
     return (
       <div className="flex justify-between gap-2">
         <span>{label} (goal {GOAL}%)</span>
@@ -39,8 +40,8 @@ export function AssistCard({ range, depts, rows, names }: {
       {totals && (
         <>
           {line("QR scans", totals.scanned ?? "–")}
-          {rate("Claimed", totals.claimed)}
-          {rate("Completed", totals.completed)}
+          {rate("Claimed", "claimed")}
+          {rate("Completed", "completed")}
           {line("Expired", totals.expired ?? "–")}
         </>
       )}
