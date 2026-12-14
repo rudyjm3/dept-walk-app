@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Back } from "@/components/Back";
 import { BayDiagram } from "@/components/BayDiagram";
 import { Notice } from "@/components/Notice";
+import { finishItem } from "@/app/open/actions";
 import { loadBay } from "@/lib/bay-data";
 import { FLAG_COLUMNS, stripLabel, type Flag } from "@/lib/fixtures";
 import { issuesFor, levelName, ZONES } from "@/lib/issues";
@@ -31,9 +32,9 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
     if (kind === "stack" && stack?.id === a) {
       return { where: "Wing stack", info: stack.wing_stack_skus.map((k) => [k.description, formatSku(k.sku)].filter(Boolean).join(" ")).join(" · ") };
     }
-    return null;
+    return kind === "walk" ? { where: "From walk", info: "" } : null;
   };
-  const selected = describe(place);
+  const selected = place.startsWith("walk:") ? null : describe(place);
   const current = flags.find((f) => f.place === place);
   const code = spotCode(spot.aisles.label, spot.kind, spot.num);
 
@@ -72,11 +73,19 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
         <section className="card">
           <h2>Still open here</h2>
           {flags.map((f) => (
-            <Link key={f.id} scroll={false} href={`/bays/${spot.id}?place=${encodeURIComponent(f.place)}`} className="border-t border-[#d9ddd6] pt-2">
-              <strong>{describe(f.place)?.where ?? "Removed item"}</strong>
-              <br />{f.issues.join(", ")}
-              {f.note && <span className="muted"> · {f.note}</span>}
-            </Link>
+            <div key={f.id} className="flex flex-col gap-1 border-t border-[#d9ddd6] pt-2">
+              <Link scroll={false} href={`/bays/${spot.id}?place=${encodeURIComponent(f.place)}`}>
+                <strong>{describe(f.place)?.where ?? "Removed item"}</strong>
+                <br />{f.issues.join(", ")}
+                {f.note && <span className="muted"> · {f.note}</span>}
+              </Link>
+              <form action={finishItem} className="grid grid-cols-2 gap-1">
+                <input type="hidden" name="id" value={f.id} />
+                <input type="hidden" name="back" value={`/bays/${spot.id}`} />
+                <button name="by" value="associate" className="chip">Associate did it</button>
+                <button name="by" value="me" className="chip">I did it</button>
+              </form>
+            </div>
           ))}
         </section>
       )}

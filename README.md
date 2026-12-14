@@ -23,7 +23,7 @@ Every table has row-level security, so an account only ever sees its own data. D
 
 - [x] 1. Sign-in, departments, aisles, associates, assignments, aisle walk form
 - [x] 2. Bay view, clip strips, wing stacks and aisle map
-- [ ] 3. Open items, follow-up checks and dashboard
+- [x] 3. Open items, follow-up and first dashboard
 - [ ] 4. Associate stats (assists and packdowns) and bear tag overhead audit
 - [ ] 5. Sales review
 - [ ] 6. Associate PDF reports, photos and offline use

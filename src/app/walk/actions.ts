@@ -23,7 +23,7 @@ export async function saveWalk(form: FormData) {
     const e = entries[c.key] ?? {};
     const status: Status = STATUSES.find((s) => s === e.status) ?? "not_checked";
     return {
-      key: c.key, status,
+      key: c.key, label: c.label, status,
       note: String(e.note ?? "").slice(0, 1000),
       spots: status === "needs_work" ? (e.spots ?? []) : [],
     };

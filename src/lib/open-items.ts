@@ -1,0 +1,86 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { CHECKS } from "./checks";
+import { levelName, ZONES } from "./issues";
+import { sortAisles, spotCode, type SpotKind } from "./spots";
+
+export type OpenItem = {
+  key: string;
+  /** Missing for a walk note that was not tied to a bay. */
+  flagId: string | null;
+  aisleId: string;
+  aisle: string;
+  spotId: string | null;
+  where: string;
+  what: string;
+  note: string;
+  safety: boolean;
+};
+
+type FlagRow = {
+  id: string; place: string; issues: string[]; note: string;
+  spots: { id: string; kind: SpotKind; num: number; active: boolean; aisles: { id: string; label: string } };
+};
+type CheckRow = { check_key: string; status: string; note: string; walk_check_spots: { spot_id: string }[] };
+export type AisleWalks = { id: string; label: string; walks: { walk_checks: CheckRow[] }[] };
+
+const placeName = (place: string) => {
+  const [kind, level, zone] = place.split(":");
+  if (kind === "shelf") return `${levelName(level)}, ${ZONES[Number(zone)].toLowerCase()}`;
+  if (kind === "strip") return "Clip strip";
+  if (kind === "stack") return "Wing stack";
+  return "From walk";
+};
+
+export function fromFlag(f: FlagRow): OpenItem {
+  const { aisles } = f.spots;
+  return {
+    key: f.id, flagId: f.id, aisleId: aisles.id, aisle: aisles.label, spotId: f.spots.id,
+    where: spotCode(aisles.label, f.spots.kind, f.spots.num),
+    what: f.place.startsWith("walk:") ? f.issues.join(", ") : `${f.issues.join(", ")} (${placeName(f.place).toLowerCase()})`,
+    note: f.note,
+    safety: f.place === "walk:safety" || f.issues.includes("Safety issue"),
+  };
+}
+
+/**
+ * "Needs work" answers with no bay picked stay open until a later walk answers that
+ * check again. `walks` must be newest first.
+ */
+export function aisleNotes(aisle: AisleWalks): OpenItem[] {
+  return CHECKS.flatMap((c) => {
+    const latest = aisle.walks
+      .map((w) => w.walk_checks.find((x) => x.check_key === c.key && x.status !== "not_checked"))
+      .find(Boolean);
+    if (latest?.status !== "needs_work" || latest.walk_check_spots.length) return [];
+    return [{
+      key: `${aisle.id}:${c.key}`, flagId: null, aisleId: aisle.id, aisle: aisle.label, spotId: null,
+      where: `Aisle ${aisle.label}`, what: c.label, note: latest.note, safety: c.key === "safety",
+    }];
+  });
+}
+
+export const sortItems = (items: OpenItem[]) =>
+  sortAisles(items.map((i) => ({ ...i, label: i.aisle })))
+    .sort((a, b) => Number(b.safety) - Number(a.safety));
+
+/** Everything still open in a department, or in one aisle. */
+export async function loadOpenItems(supabase: SupabaseClient, where: { department: string } | { aisle: string }) {
+  const column = "aisle" in where ? "id" : "department_id";
+  const value = "aisle" in where ? where.aisle : where.department;
+  const [flags, aisles] = await Promise.all([
+    supabase.from("flags")
+      .select("id, place, issues, note, spots!inner(id, kind, num, active, aisles!inner(id, label, department_id))")
+      .is("fixed_at", null).eq("spots.active", true).eq(`spots.aisles.${column}`, value).order("created_at"),
+    supabase.from("aisles")
+      .select("id, label, walks(walk_checks(check_key, status, note, walk_check_spots(spot_id)))")
+      .eq(column, value).eq("active", true)
+      .order("created_at", { referencedTable: "walks", ascending: false })
+      .limit(12, { referencedTable: "walks" }),
+  ]);
+  const failed = flags.error ?? aisles.error;
+  if (failed) throw new Error(failed.message);
+  return sortItems([
+    ...((flags.data ?? []) as unknown as FlagRow[]).map(fromFlag),
+    ...((aisles.data ?? []) as unknown as AisleWalks[]).flatMap(aisleNotes),
+  ]);
+}

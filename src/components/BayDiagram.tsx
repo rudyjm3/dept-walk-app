@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Fragment } from "react";
 import type { Flag, Stack, Strip, WingType } from "@/lib/fixtures";
 import { levelName, levels, ZONES } from "@/lib/issues";
 import type { Spot } from "@/lib/spots";
@@ -19,17 +20,22 @@ export function BayDiagram({ spot, strips, stack, types, flags, mappedColor, sel
   const open = (place: string) => flags.find((f) => f.place === place);
   const ring = (place: string) => (selected === place ? "outline outline-[3px] outline-offset-2 outline-[#17212b]" : "");
 
-  const post = (which: "left" | "right") => {
-    const strip = strips.find((s) => s.post === which);
+  const rows = levels(spot.overhead_shelves, spot.selling_shelves);
+  // Clip strips hang by the top selling shelf, below the overheads; wing stacks sit at the floor.
+  const stripRow = rows.find((l) => l.startsWith("s")) ?? rows[rows.length - 1];
+  const stackRow = rows[rows.length - 1];
+
+  const post = (which: "left" | "right", level: string) => {
+    const strip = level === stripRow ? strips.find((s) => s.post === which) : undefined;
+    const showStack = level === stackRow && which === "left" && stack;
     return (
-      <div className="flex flex-col items-center justify-center gap-3">
-        <span className="text-xs text-[#4f5b66]">{which === "left" ? "Left" : "Right"}</span>
+      <div className="flex flex-col items-center justify-end gap-1 pb-1">
         {strip && (
           <Link scroll={false} href={href(`strip:${strip.id}`)} aria-label={`Clip strip on the ${which} post`} className={`rounded-full ${ring(`strip:${strip.id}`)}`}>
             <StripMark strip={strip} color={mappedColor} flagged={!!open(`strip:${strip.id}`)} size={40} />
           </Link>
         )}
-        {which === "left" && stack && (
+        {showStack && (
           <Link scroll={false} href={href(`stack:${stack.id}`)} aria-label="Wing stack" className={`rounded ${ring(`stack:${stack.id}`)}`}>
             <StackMark type={types.find((t) => t.id === stack.type_id)} code={stack.map_code}
               department={stack.wing_stack_skus.find((k) => k.other_department)?.other_department ?? ""}
@@ -41,11 +47,14 @@ export function BayDiagram({ spot, strips, stack, types, flags, mappedColor, sel
   };
 
   return (
-    <div className="card !grid !grid-cols-[2.75rem_1fr_2.75rem] !gap-1.5 !px-1.5">
-      {post("left")}
-      <div className="flex min-w-0 flex-col gap-1.5">
-        {levels(spot.overhead_shelves, spot.selling_shelves).map((level) => (
-          <div key={level} className="border-b-[5px] border-[#7c8591] pb-1">
+    <div className="card !grid !grid-cols-[2.75rem_1fr_2.75rem] !gap-x-1.5 !gap-y-1.5 !px-1.5">
+      <span className="text-center text-xs text-[#4f5b66]">Left</span>
+      <span />
+      <span className="text-center text-xs text-[#4f5b66]">Right</span>
+      {rows.map((level) => (
+        <Fragment key={level}>
+          {post("left", level)}
+          <div className="min-w-0 border-b-[5px] border-[#7c8591] pb-1">
             <span className="text-xs text-[#4f5b66]">{levelName(level)}</span>
             <div className="grid grid-cols-4 gap-1">
               {ZONES.map((zone, i) => {
@@ -63,9 +72,9 @@ export function BayDiagram({ spot, strips, stack, types, flags, mappedColor, sel
               })}
             </div>
           </div>
-        ))}
-      </div>
-      {post("right")}
+          {post("right", level)}
+        </Fragment>
+      ))}
     </div>
   );
 }

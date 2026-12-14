@@ -1,0 +1,30 @@
+import Link from "next/link";
+import { finishItem } from "@/app/open/actions";
+import type { OpenItem } from "@/lib/open-items";
+
+/** The one list of what is still open, from walks and bay view alike. */
+export function OpenList({ items, back }: { items: OpenItem[]; back: string }) {
+  return (
+    <>
+      {items.map((i) => (
+        <div key={i.key} className="flex flex-col gap-1 border-t border-[#d9ddd6] pt-2">
+          <Link href={i.spotId ? `/bays/${i.spotId}` : `/walk/${i.aisleId}`}>
+            <strong className={i.safety ? "text-[#b91c1c]" : ""}>{i.safety ? "Safety · " : ""}{i.where}</strong>
+            <br />{i.what}
+            {i.note && <span className="muted"> · {i.note}</span>}
+          </Link>
+          {i.flagId ? (
+            <form action={finishItem} className="grid grid-cols-2 gap-1">
+              <input type="hidden" name="id" value={i.flagId} />
+              <input type="hidden" name="back" value={back} />
+              <button name="by" value="associate" className="chip">Associate did it</button>
+              <button name="by" value="me" className="chip">I did it</button>
+            </form>
+          ) : (
+            <p className="muted">Closes when a walk marks this check OK.</p>
+          )}
+        </div>
+      ))}
+    </>
+  );
+}

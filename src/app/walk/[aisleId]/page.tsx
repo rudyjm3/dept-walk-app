@@ -4,6 +4,7 @@ import { Back } from "@/components/Back";
 import { Notice } from "@/components/Notice";
 import { WalkForm } from "@/components/WalkForm";
 import { checksFor } from "@/lib/checks";
+import { loadOpenItems } from "@/lib/open-items";
 import { sortSpots, type Spot } from "@/lib/spots";
 import { requireUser } from "@/lib/supabase/server";
 
@@ -22,6 +23,7 @@ export default async function Walk({ params, searchParams }: PageProps<"/walk/[a
   const open = (aisle.assignments as unknown as { role: string; end_date: string | null; associates: { name: string } }[])
     .filter((a) => !a.end_date);
   const names = (role: string) => open.filter((a) => a.role === role).map((a) => a.associates.name).join(", ") || "none";
+  const openCount = (await loadOpenItems(supabase, { aisle: aisle.id })).length;
   const { error } = await searchParams;
 
   return (
@@ -32,7 +34,7 @@ export default async function Walk({ params, searchParams }: PageProps<"/walk/[a
         <p className="muted">Main: {names("main")} · Support: {names("support")}</p>
       </div>
       <Notice error={error} />
-      <Link href={`/aisles/${aisle.id}`} className="btn-light">Aisle map and bay view</Link>
+      <Link href={`/aisles/${aisle.id}`} className="btn-light">Aisle map and bay view{openCount ? ` · ${openCount} open` : ""}</Link>
       <WalkForm
         aisle={{ id: aisle.id, label: aisle.label, oneRun: aisle.layout === "one_run" }}
         checks={checksFor(spots, aisle.has_clip_strips).map((c) => ({ key: c.key, label: c.label, spots: spots.filter(c.applies) }))}

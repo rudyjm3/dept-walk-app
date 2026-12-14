@@ -2,15 +2,18 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AisleMap } from "@/components/AisleMap";
 import { Back } from "@/components/Back";
+import { Notice } from "@/components/Notice";
+import { OpenList } from "@/components/OpenList";
 import { STACK_COLUMNS, STRIP_COLUMNS, type Flag, type Stack, type Strip, type WingType } from "@/lib/fixtures";
+import { loadOpenItems } from "@/lib/open-items";
 import { sortSpots, type Spot } from "@/lib/spots";
 import { requireUser } from "@/lib/supabase/server";
 
-export default async function MapPage({ params }: PageProps<"/aisles/[id]">) {
+export default async function MapPage({ params, searchParams }: PageProps<"/aisles/[id]">) {
   const { id } = await params;
   const supabase = await requireUser();
   const { data: aisle } = await supabase.from("aisles")
-    .select("id, label, bay_count, layout, walkthrough_side, walkthrough_after").eq("id", id).eq("active", true).maybeSingle();
+    .select("id, department_id, label, bay_count, layout, walkthrough_side, walkthrough_after").eq("id", id).eq("active", true).maybeSingle();
   if (!aisle) notFound();
   const { data: spotRows, error } = await supabase.from("spots")
     .select("id, kind, num, overhead_shelves, selling_shelves").eq("aisle_id", id).eq("active", true);
@@ -26,6 +29,18 @@ export default async function MapPage({ params }: PageProps<"/aisles/[id]">) {
   const failed = strips.error ?? stacks.error ?? types.error ?? flags.error;
   if (failed) throw new Error(failed.message);
   const wingTypes = (types.data ?? []) as WingType[];
+  const items = await loadOpenItems(supabase, { aisle: aisle.id });
+  const { error: problem } = await searchParams;
+
+  // The left side of an aisle is the next rack over, so its end caps belong to the next aisle.
+  const nextLabel = /^\d+$/.test(aisle.label) ? String(Number(aisle.label) + 1) : null;
+  const next = nextLabel && aisle.layout === "odd_even"
+    ? (await supabase.from("aisles").select("label, spots(id, kind, num, overhead_shelves, selling_shelves, active)")
+        .eq("department_id", aisle.department_id).eq("label", nextLabel).eq("active", true).maybeSingle()).data
+    : null;
+  const nextCaps = next
+    ? (next.spots as (Spot & { active: boolean })[]).filter((s) => s.kind === "end_cap" && s.active)
+    : [];
 
   return (
     <main className="page">
@@ -35,8 +50,14 @@ export default async function MapPage({ params }: PageProps<"/aisles/[id]">) {
         <p className="muted">Tap a bay or cap. Circles are clip strips, squares are wing stacks.</p>
       </div>
       <AisleMap aisle={aisle} spots={spots} strips={(strips.data ?? []) as Strip[]} stacks={(stacks.data ?? []) as Stack[]}
+        nextRack={next ? { label: next.label as string, caps: nextCaps } : null}
         types={wingTypes} flags={(flags.data ?? []) as Pick<Flag, "spot_id" | "place">[]}
         mappedColor={wingTypes.find((t) => t.name.startsWith("CMAP"))?.color ?? "#1d4ed8"} />
+      <Notice error={problem} />
+      <section className="card">
+        <h2>Open items: {items.length}</h2>
+        {items.length ? <OpenList items={items} back={`/aisles/${aisle.id}`} /> : <p className="muted">Nothing open in this aisle.</p>}
+      </section>
       <Link href={`/walk/${aisle.id}`} className="btn">Aisle walk form</Link>
     </main>
   );
