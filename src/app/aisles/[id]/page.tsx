@@ -3,9 +3,10 @@ import { notFound } from "next/navigation";
 import { AisleMap } from "@/components/AisleMap";
 import { Back } from "@/components/Back";
 import { Notice } from "@/components/Notice";
+import { DoneList } from "@/components/DoneList";
 import { OpenList } from "@/components/OpenList";
 import { STACK_COLUMNS, STRIP_COLUMNS, type Flag, type Stack, type Strip, type WingType } from "@/lib/fixtures";
-import { AUDIT_PLACE, loadOpenItems } from "@/lib/open-items";
+import { AUDIT_PLACE, loadDoneItems, loadOpenItems } from "@/lib/open-items";
 import { sortSpots, type Spot } from "@/lib/spots";
 import { requireUser } from "@/lib/supabase/server";
 
@@ -30,6 +31,7 @@ export default async function MapPage({ params, searchParams }: PageProps<"/aisl
   if (failed) throw new Error(failed.message);
   const wingTypes = (types.data ?? []) as WingType[];
   const items = await loadOpenItems(supabase, { aisle: aisle.id });
+  const done = await loadDoneItems(supabase, { aisle: aisle.id });
   const { error: problem } = await searchParams;
 
   // The left side of an aisle is the next rack over, so its end caps belong to the next aisle.
@@ -58,6 +60,7 @@ export default async function MapPage({ params, searchParams }: PageProps<"/aisl
         <h2>Open items: {items.length}</h2>
         {items.length ? <OpenList items={items} back={`/aisles/${aisle.id}`} /> : <p className="muted">Nothing open in this aisle.</p>}
       </section>
+      <DoneList done={done} />
       <Link href={`/walk/${aisle.id}`} className="btn">Aisle walk form</Link>
     </main>
   );

@@ -33,3 +33,11 @@ export function lastMonth(date: string): string {
 
 export const monthName = (date: string) =>
   new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+
+/** A moment at the store, such as "Mon, Dec 14, 2026, 7:24 AM". */
+export function stamp(at: string | Date, timeZone = TIME_ZONE): string {
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone, weekday: "short", month: "short", day: "numeric", year: "numeric",
+    hour: "numeric", minute: "2-digit", hour12: true,
+  }).format(new Date(at));
+}
