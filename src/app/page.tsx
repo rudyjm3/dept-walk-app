@@ -187,6 +187,7 @@ export default async function Dashboard() {
         <Link href="/setup/aisles" className="btn-light">Aisles</Link>
         <Link href="/setup" className="btn-light">Departments</Link>
         <Link href="/setup/wing-types" className="btn-light">Wing stack types</Link>
+        <Link href="/map" className="btn-light">Department map</Link>
         <Link href="/settings" className="btn-light">Sign-in and PIN</Link>
       </nav>
       {hasPin && <form action={lockNow}><button className="btn-light w-full">Lock</button></form>}

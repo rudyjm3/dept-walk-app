@@ -1,0 +1,54 @@
+import { columns, type AisleShape } from "./layout";
+import type { Spot } from "./spots";
+
+export type MapAisle = AisleShape & { id: string; label: string; spots: Spot[] };
+export type Side = "odd" | "even" | "run";
+export type Row = { aisle: MapAisle; side: Side; sections: number[][]; front?: Spot; back?: Spot };
+export type Block =
+  | { type: "walkway"; aisle: MapAisle }
+  | { type: "rack"; label: string; rows: Row[]; caps: MapAisle | null };
+
+const number = (a: MapAisle) => (/^\d+$/.test(a.label) ? Number(a.label) : null);
+
+/** Side caps by position: 1 front right, 2 front left, 3 back right, 4 back left. */
+function row(aisle: MapAisle, side: Side): Row {
+  const found = columns(aisle).find((c) => c.side === side);
+  const cap = (num: number) => aisle.spots.find((s) => s.kind === "side_cap" && s.num === num);
+  const [front, back] = side === "even" ? [2, 4] : [1, 3];
+  return { aisle, side, sections: found?.sections ?? [], front: cap(front), back: cap(back) };
+}
+
+/** A rack's end caps: front, back, and the two beside a walk-through when there are four. */
+export function rackCaps(aisle: MapAisle | null) {
+  const caps = aisle?.spots.filter((s) => s.kind === "end_cap") ?? [];
+  const at = (num: number) => caps.find((s) => s.num === num);
+  const broken = caps.length > 2;
+  return { front: at(1), back: at(broken ? 4 : 2), beforeCut: broken ? at(2) : undefined, afterCut: broken ? at(3) : undefined };
+}
+
+/**
+ * Top to bottom with the highest aisle first and the front of the aisles on the left.
+ * Rack N holds the right (odd) side of aisle N and the left (even) side of aisle N-1,
+ * so the two are drawn back to back.
+ */
+export function departmentMap(aisles: MapAisle[]): Block[] {
+  const sorted = [...aisles].sort((a, b) => parseInt(b.label, 10) - parseInt(a.label, 10));
+  const paired = (a?: MapAisle) => !!a && a.layout === "odd_even" && number(a) !== null;
+  const blocks: Block[] = [];
+  sorted.forEach((aisle, i) => {
+    if (!paired(aisle)) {
+      blocks.push({ type: "walkway", aisle }, { type: "rack", label: aisle.label, rows: [row(aisle, "run")], caps: aisle });
+      return;
+    }
+    const n = number(aisle)!;
+    const above = sorted[i - 1];
+    // The rack above was already drawn if the aisle above is the next number.
+    if (!(paired(above) && number(above!) === n + 1))
+      blocks.push({ type: "rack", label: String(n + 1), rows: [row(aisle, "even")], caps: null });
+    const below = sorted[i + 1];
+    const next = paired(below) && number(below!) === n - 1 ? below! : null;
+    blocks.push({ type: "walkway", aisle });
+    blocks.push({ type: "rack", label: aisle.label, rows: next ? [row(aisle, "odd"), row(next, "even")] : [row(aisle, "odd")], caps: aisle });
+  });
+  return blocks;
+}

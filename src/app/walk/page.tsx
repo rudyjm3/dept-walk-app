@@ -21,6 +21,7 @@ export default async function PickAisle() {
           <Link key={a.id} href={`/walk/${a.id}`} className="btn !min-h-16 text-xl">{a.label}</Link>
         ))}
       </div>
+      <Link href="/map" className="btn-light">Department map</Link>
     </main>
   );
 }
