@@ -1,12 +1,15 @@
 import Link from "next/link";
 import { lockNow } from "@/app/actions";
+import { AssistCard } from "@/components/AssistCard";
 import { DepartmentSwitcher } from "@/components/DepartmentSwitcher";
 import { shortDate, today, workWeek, addDays } from "@/lib/dates";
 import { getDepartments } from "@/lib/department";
+import { loadAudit } from "@/lib/audit-data";
 import { loadOpenItems, type OpenItem } from "@/lib/open-items";
 import { sortAisles } from "@/lib/spots";
 import { requireUser } from "@/lib/supabase/server";
 import { repeatIssues, repeatSpots, type TrendWalk } from "@/lib/trends";
+import type { AssocWeek, DeptWeek } from "@/lib/week-stats";
 
 type Row = {
   id: string;
@@ -24,6 +27,10 @@ export default async function Dashboard() {
   let aisles: Row[] = [];
   let items: OpenItem[] = [];
   let history: TrendWalk[] = [];
+  let audit: Awaited<ReturnType<typeof loadAudit>> = [];
+  let deptWeeks: DeptWeek[] = [];
+  let assocWeeks: AssocWeek[] = [];
+  const names = new Map<string, string>();
   if (current) {
     const [aisleRows, walkRows, openItems] = await Promise.all([
       supabase.from("aisles")
@@ -42,6 +49,22 @@ export default async function Dashboard() {
     aisles = sortAisles((aisleRows.data ?? []) as unknown as Row[]);
     history = (walkRows.data ?? []) as unknown as TrendWalk[];
     items = openItems;
+
+    const since = addDays(workWeek(now).start, -56);
+    const [marks, totals, rows, people] = await Promise.all([
+      loadAudit(supabase, current.id, workWeek(now).start),
+      supabase.from("dept_assist_weeks").select("week_start, scanned, claimed, completed, expired")
+        .eq("department_id", current.id).gte("week_start", since),
+      supabase.from("associate_weeks").select("week_start, associate_id, assists, packdowns")
+        .eq("department_id", current.id).gte("week_start", since),
+      supabase.from("associates").select("id, name"),
+    ]);
+    const missing = totals.error ?? rows.error ?? people.error;
+    if (missing) throw new Error(missing.message);
+    audit = marks;
+    deptWeeks = (totals.data ?? []) as DeptWeek[];
+    assocWeeks = (rows.data ?? []) as AssocWeek[];
+    for (const p of people.data ?? []) names.set(p.id, p.name);
   }
 
   const week = workWeek(now);
@@ -49,6 +72,7 @@ export default async function Dashboard() {
   const safety = items.filter((i) => i.safety);
   const issues = repeatIssues(history, now);
   const spots = repeatSpots(history, now);
+  const audited = audit.filter((a) => a.checked === a.total).length;
 
   return (
     <main className="page">
@@ -77,6 +101,20 @@ export default async function Dashboard() {
             <h2>Open items: {items.length}</h2>
             <Link href="/open" className="btn-light">Follow up</Link>
           </section>
+          {audit.length > 0 && (
+            <section className={`card ${audited < audit.length ? "!border-2 !border-[#9a3412]" : ""}`}>
+              <h2>Bear tag audit{audited < audit.length ? " is due" : " is done"}</h2>
+              <p>{audited} of {audit.length} aisles done this week</p>
+              {audit.some((a) => a.checked > 0 && a.checked < a.total) && (
+                <p className="muted">Started: {audit.filter((a) => a.checked > 0 && a.checked < a.total).map((a) => `${a.label} (${a.checked} of ${a.total})`).join(", ")}</p>
+              )}
+              {audit.some((a) => a.checked === 0) && (
+                <p className="muted">Not started: {audit.filter((a) => a.checked === 0).map((a) => a.label).join(", ")}</p>
+              )}
+              <Link href="/audit" className="btn-light">{audit.some((a) => a.checked > 0) ? "Continue audit" : "Start audit"}</Link>
+            </section>
+          )}
+          <AssistCard week={addDays(week.start, -7)} depts={deptWeeks} rows={assocWeeks} names={names} />
           <section className="card">
             <h2>Aisles</h2>
             {aisles.map((a) => {
@@ -130,6 +168,8 @@ export default async function Dashboard() {
       )}
 
       <nav className="grid grid-cols-2 gap-2">
+        <Link href="/audit" className="btn-light">Bear tag audit</Link>
+        <Link href="/stats" className="btn-light">Associate stats</Link>
         <Link href="/setup/associates" className="btn-light">Associates</Link>
         <Link href="/setup/aisles" className="btn-light">Aisles</Link>
         <Link href="/setup" className="btn-light">Departments</Link>

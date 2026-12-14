@@ -146,6 +146,6 @@ export async function deleteAssociate(form: FormData) {
   const supabase = await requireUser();
   const id = text(form, "id");
   const { error } = await supabase.from("associates").delete().eq("id", id);
-  if (error) fail(`/setup/associates/${id}`, "They have assignment history, so they can only be deactivated.");
+  if (error) fail(`/setup/associates/${id}`, "They have assignment or stats history, so they can only be deactivated.");
   redirect("/setup/associates");
 }

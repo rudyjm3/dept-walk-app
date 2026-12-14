@@ -32,9 +32,10 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
     if (kind === "stack" && stack?.id === a) {
       return { where: "Wing stack", info: stack.wing_stack_skus.map((k) => [k.description, formatSku(k.sku)].filter(Boolean).join(" ")).join(" · ") };
     }
+    if (kind === "audit") return { where: "Bear tag audit", info: "" };
     return kind === "walk" ? { where: "From walk", info: "" } : null;
   };
-  const selected = place.startsWith("walk:") ? null : describe(place);
+  const selected = /^(walk|audit):/.test(place) ? null : describe(place);
   const current = flags.find((f) => f.place === place);
   const code = spotCode(spot.aisles.label, spot.kind, spot.num);
   // Bay 001 is at the front: facing an even (left side) bay it is on your left, otherwise on your right.

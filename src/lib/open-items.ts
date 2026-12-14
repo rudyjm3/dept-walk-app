@@ -28,6 +28,7 @@ const placeName = (place: string) => {
   if (kind === "shelf") return `${levelName(level)}, ${ZONES[Number(zone)].toLowerCase()}`;
   if (kind === "strip") return "Clip strip";
   if (kind === "stack") return "Wing stack";
+  if (kind === "audit") return "Bear tag audit";
   return "From walk";
 };
 
