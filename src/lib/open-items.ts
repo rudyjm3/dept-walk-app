@@ -101,7 +101,8 @@ export async function loadBayViewItems(supabase: SupabaseClient, aisle: string, 
 }
 
 export const DONE_LIMIT = 50;
-export type DoneItems = { total: number; items: (OpenItem & { at: string; by: string | null })[] };
+export type DoneItems = { total: number; /** `retired` marks a bay or cap since taken off the aisle, which has no bay view. */
+  items: (OpenItem & { at: string; by: string | null; retired: boolean })[] };
 
 /** What was completed in a department, an aisle or one bay, newest first. */
 export async function loadDoneItems(
@@ -117,7 +118,7 @@ export async function loadDoneItems(
     .order("fixed_at", { ascending: false }).limit(DONE_LIMIT);
   if (error) throw new Error(error.message);
   const rows = (data ?? []) as unknown as (FlagRow & { fixed_at: string; fixed_by: string | null })[];
-  return { total: count ?? rows.length, items: rows.map((f) => ({ ...fromFlag(f), at: f.fixed_at, by: f.fixed_by })) };
+  return { total: count ?? rows.length, items: rows.map((f) => ({ ...fromFlag(f), at: f.fixed_at, by: f.fixed_by, retired: !f.spots.active })) };
 }
 
 /** Everything from aisle walks still open in a department, or in one aisle. */
