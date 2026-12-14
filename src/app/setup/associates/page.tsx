@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Back } from "@/components/Back";
@@ -50,7 +51,7 @@ export default async function Associates({ searchParams }: PageProps<"/setup/ass
         <h2>Add an associate</h2>
         <input type="hidden" name="department" value={current.id} />
         <label className="field">Name<input className="input" name="name" maxLength={80} required /></label>
-        <button className="btn">Add</button>
+        <SubmitButton className="btn">Add</SubmitButton>
       </form>
       {others.length > 0 && (
         <form action={addAssociate} className="card">
@@ -59,7 +60,7 @@ export default async function Associates({ searchParams }: PageProps<"/setup/ass
           <select className="input" name="existing" aria-label="Associate">
             {others.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
-          <button className="btn-light">Add to this department</button>
+          <SubmitButton className="btn-light">Add to this department</SubmitButton>
         </form>
       )}
     </main>

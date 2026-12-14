@@ -1,6 +1,6 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import { notFound } from "next/navigation";
 import { Back } from "@/components/Back";
-import { ConfirmButton } from "@/components/ConfirmButton";
 import { Notice } from "@/components/Notice";
 import { sortSpots, spotCode, type Spot } from "@/lib/spots";
 import { requireUser } from "@/lib/supabase/server";
@@ -72,7 +72,7 @@ export default async function EditAisle({ params, searchParams }: PageProps<"/se
           </label>
         </div>
         <label className="chip pick"><input type="checkbox" name="clip" defaultChecked={aisle.has_clip_strips} />Has clip strips</label>
-        <button className="btn">Save aisle</button>
+        <SubmitButton className="btn">Save aisle</SubmitButton>
       </form>
 
       <form key={JSON.stringify(spots)} action={saveShelves} className="card">
@@ -94,17 +94,17 @@ export default async function EditAisle({ params, searchParams }: PageProps<"/se
             );
           })}
         </div>
-        <button className="btn-light">Save shelves</button>
+        <SubmitButton className="btn-light">Save shelves</SubmitButton>
       </form>
 
       <form action={setAisleActive}>
         <input type="hidden" name="id" value={aisle.id} />
         <input type="hidden" name="active" value={String(!aisle.active)} />
-        <button className="btn-light w-full">{aisle.active ? "Deactivate aisle" : "Reactivate aisle"}</button>
+        <SubmitButton className="btn-light w-full">{aisle.active ? "Deactivate aisle" : "Reactivate aisle"}</SubmitButton>
       </form>
       <form action={deleteAisle}>
         <input type="hidden" name="id" value={aisle.id} />
-        <ConfirmButton message={`Delete Aisle ${aisle.label}?`} className="btn-light w-full">Delete aisle</ConfirmButton>
+        <SubmitButton busy="Deleting…" confirm={`Delete Aisle ${aisle.label}?`} className="btn-light w-full">Delete aisle</SubmitButton>
       </form>
     </main>
   );

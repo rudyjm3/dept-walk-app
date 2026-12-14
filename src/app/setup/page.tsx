@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import { Back } from "@/components/Back";
 import { Notice } from "@/components/Notice";
 import { getDepartments, type Department } from "@/lib/department";
@@ -13,7 +14,7 @@ function DepartmentForm({ d }: { d?: Department }) {
         <label className="field">Number<input className="input" name="number" inputMode="numeric" defaultValue={d?.number} maxLength={6} required /></label>
         <label className="field">Name<input className="input" name="name" defaultValue={d?.name} maxLength={60} required /></label>
       </div>
-      <button className={d ? "btn-light" : "btn"}>{d ? "Save" : "Add department"}</button>
+      <SubmitButton className={d ? "btn-light" : "btn"}>{d ? "Save" : "Add department"}</SubmitButton>
     </form>
   );
 }

@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import Link from "next/link";
 import { Back } from "@/components/Back";
 import { DepartmentSwitcher } from "@/components/DepartmentSwitcher";
@@ -55,7 +56,7 @@ export default async function Audit({ searchParams }: PageProps<"/audit">) {
               <input type="hidden" name="department" value={current!.id} />
               <input type="hidden" name="aisle" value={aisle.id} />
               <input type="hidden" name="spot" value={spot.id} />
-              <button className="btn" name="what" value="good">All tags correct</button>
+              <SubmitButton className="btn" name="what" value="good">All tags correct</SubmitButton>
               {AUDIT_ISSUES.map((issue) => (
                 <label key={issue} className="chip pick text-center">
                   <input type="checkbox" name="issue" value={issue} defaultChecked={mark?.issues.includes(issue)} />{issue}
@@ -65,8 +66,8 @@ export default async function Audit({ searchParams }: PageProps<"/audit">) {
                 <label className="field">Bear tag number<input className="input" name="tag" maxLength={40} defaultValue={mark?.tag_number} /></label>
                 <label className="field">Note<input className="input" name="note" maxLength={1000} defaultValue={mark?.note} /></label>
               </div>
-              <button className="btn-light" name="what" value="problem">Save problem and go to next</button>
-              {mark && <button className="btn-light" name="what" value="clear">Clear this week&apos;s mark</button>}
+              <SubmitButton className="btn-light" name="what" value="problem">Save problem and go to next</SubmitButton>
+              {mark && <SubmitButton className="btn-light" name="what" value="clear">Clear this week&apos;s mark</SubmitButton>}
             </form>
           </section>
 

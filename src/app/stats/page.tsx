@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import { Back } from "@/components/Back";
 import { DepartmentSwitcher } from "@/components/DepartmentSwitcher";
 import { Notice } from "@/components/Notice";
@@ -82,7 +83,7 @@ export default async function Stats({ searchParams }: PageProps<"/stats">) {
               );
             })}
           </section>
-          <button className="btn">Save stats</button>
+          <SubmitButton className="btn">Save stats</SubmitButton>
         </form>
       )}
     </main>
