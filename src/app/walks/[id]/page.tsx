@@ -68,6 +68,7 @@ export default async function WalkSummary({ params, searchParams }: PageProps<"/
         {items.length > 0 && <OpenList items={items} back={`/walks/${id}`} />}
       </section>
       <h2>What this walk recorded</h2>
+      {found.every((r) => r.status === "not_checked") && <p className="muted">No walk form answers yet.</p>}
       {found.map((r) => (
         <section key={r.check_key} className="card">
           <div className="flex justify-between gap-2">

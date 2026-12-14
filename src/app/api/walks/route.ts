@@ -27,7 +27,8 @@ export async function POST(request: Request) {
   const walked = Date.parse(body.at);
   const at = Date.now() - walked > 2 * 60_000 ? new Date(walked).toISOString() : null;
 
-  const { data, error } = await supabase.rpc("save_walk_once", {
+  // Fills in the walk bay view started that day, if there is one.
+  const { data, error } = await supabase.rpc("save_day_walk", {
     p_client: body.id, p_aisle: body.aisle, p_on: on, p_checks: walkChecks(body.keys, body.entries), p_at: at,
   });
   // Bad data or a rule in the database turns it down; anything else is worth another try.

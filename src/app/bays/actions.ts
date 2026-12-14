@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { today } from "@/lib/dates";
+import { startDayWalk } from "@/lib/day-walk";
 import { DEFAULT_TYPES } from "@/lib/fixtures";
 import { fail, text } from "@/lib/form";
 import { issuesFor } from "@/lib/issues";
@@ -27,6 +28,7 @@ export async function saveFlag(form: FormData) {
     ? await supabase.from("flags").update(row).eq("id", id)
     : await supabase.from("flags").insert({ ...row, spot_id: spot, place });
   if (error) fail(path, "The flag did not save. Try again.");
+  if (!id) await startDayWalk(supabase, spot);
   await flash(id ? "Flag updated." : "Flag saved.");
   redirect(path);
 }

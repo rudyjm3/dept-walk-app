@@ -2,6 +2,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { RemoveItem } from "@/components/RemoveItem";
 import Link from "next/link";
 import { Back } from "@/components/Back";
+import { BackToWalk } from "@/components/BackToWalk";
 import { BayDiagram } from "@/components/BayDiagram";
 import { Notice } from "@/components/Notice";
 import { finishItem } from "@/app/open/actions";
@@ -50,6 +51,7 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
         <h1>{code}</h1>
         <p className="muted">Tap a shelf spot, clip strip or wing stack.</p>
       </div>
+      <BackToWalk aisleId={spot.aisles.id} />
       <Notice error={error} />
       <BayDiagram spot={spot} strips={strips} stack={stack} types={types} flags={flags} mappedColor={mappedColor} selected={place} front={front} />
 
