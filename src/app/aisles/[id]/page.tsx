@@ -5,7 +5,7 @@ import { Back } from "@/components/Back";
 import { Notice } from "@/components/Notice";
 import { OpenList } from "@/components/OpenList";
 import { STACK_COLUMNS, STRIP_COLUMNS, type Flag, type Stack, type Strip, type WingType } from "@/lib/fixtures";
-import { loadOpenItems } from "@/lib/open-items";
+import { AUDIT_PLACE, loadOpenItems } from "@/lib/open-items";
 import { sortSpots, type Spot } from "@/lib/spots";
 import { requireUser } from "@/lib/supabase/server";
 
@@ -24,7 +24,7 @@ export default async function MapPage({ params, searchParams }: PageProps<"/aisl
     supabase.from("clip_strips").select(STRIP_COLUMNS).in("spot_id", ids).eq("active", true),
     supabase.from("wing_stacks").select(STACK_COLUMNS).in("spot_id", ids).eq("active", true),
     supabase.from("wing_stack_types").select("id, name, color"),
-    supabase.from("flags").select("spot_id, place").in("spot_id", ids).is("fixed_at", null),
+    supabase.from("flags").select("spot_id, place").in("spot_id", ids).neq("place", AUDIT_PLACE).is("fixed_at", null),
   ]);
   const failed = strips.error ?? stacks.error ?? types.error ?? flags.error;
   if (failed) throw new Error(failed.message);

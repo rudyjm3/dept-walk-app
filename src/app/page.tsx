@@ -6,7 +6,7 @@ import { shortDate, today, workWeek, addDays, lastMonth, monthName } from "@/lib
 import { getDepartments } from "@/lib/department";
 import { allRows } from "@/lib/all-rows";
 import { loadAudit } from "@/lib/audit-data";
-import { loadOpenItems, type OpenItem } from "@/lib/open-items";
+import { loadAuditItems, loadOpenItems, type OpenItem } from "@/lib/open-items";
 import { sortAisles } from "@/lib/spots";
 import { inPeriod, period, PERIODS } from "@/lib/periods";
 import { requireUser } from "@/lib/supabase/server";
@@ -34,6 +34,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
   let deptWeeks: DeptWeek[] = [];
   let assocWeeks: AssocWeek[] = [];
   const names = new Map<string, string>();
+  let tagProblems = 0;
   let reviewed = new Set<string>();
   if (current) {
     const department = current.id;
@@ -58,8 +59,9 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
     // Far enough back for the chart as well as the period.
     const eightWeeks = addDays(workWeek(now).start, -56);
     const since = range.from < eightWeeks ? range.from : eightWeeks;
-    const [marks, totals, rows, people, reviews] = await Promise.all([
+    const [marks, tags, totals, rows, people, reviews] = await Promise.all([
       loadAudit(supabase, current.id, workWeek(now).start),
+      loadAuditItems(supabase, current.id),
       allRows((from, to) => supabase.from("dept_assist_weeks").select("week_start, scanned, claimed, completed, expired")
         .eq("department_id", department).gte("week_start", since).order("week_start").range(from, to)),
       allRows((from, to) => supabase.from("associate_weeks").select("week_start, associate_id, assists, packdowns")
@@ -70,6 +72,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
     const missing = people.error ?? reviews.error;
     if (missing) throw new Error(missing.message);
     audit = marks;
+    tagProblems = tags.length;
     reviewed = new Set((reviews.data ?? []).map((r) => r.aisle_id as string));
     deptWeeks = totals as DeptWeek[];
     assocWeeks = rows as AssocWeek[];
@@ -116,6 +119,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
             <section className={`card ${audited < audit.length ? "!border-2 !border-[#9a3412]" : ""}`}>
               <h2>Bear tag audit{audited < audit.length ? " is due" : " is done"}</h2>
               <p>{audited} of {audit.length} aisles done this week</p>
+              {tagProblems > 0 && <p>{tagProblems} tag {tagProblems === 1 ? "problem" : "problems"} to fix</p>}
               {audit.some((a) => a.checked > 0 && a.checked < a.total) && (
                 <p className="muted">Started: {audit.filter((a) => a.checked > 0 && a.checked < a.total).map((a) => `${a.label} (${a.checked} of ${a.total})`).join(", ")}</p>
               )}

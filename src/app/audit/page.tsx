@@ -3,10 +3,12 @@ import Link from "next/link";
 import { Back } from "@/components/Back";
 import { DepartmentSwitcher } from "@/components/DepartmentSwitcher";
 import { Notice } from "@/components/Notice";
+import { OpenList } from "@/components/OpenList";
 import { AUDIT_ISSUES } from "@/lib/audit";
 import { loadAudit } from "@/lib/audit-data";
 import { addDays, shortDate, today, workWeek } from "@/lib/dates";
 import { getDepartments } from "@/lib/department";
+import { loadAuditItems } from "@/lib/open-items";
 import { spotCode } from "@/lib/spots";
 import { requireUser } from "@/lib/supabase/server";
 import { markSpot } from "./actions";
@@ -20,6 +22,7 @@ export default async function Audit({ searchParams }: PageProps<"/audit">) {
   const aisle = aisles.find((a) => a.id === aisleId) ?? aisles.find((a) => a.checked < a.total) ?? aisles[0];
   const spot = aisle?.spots.find((s) => s.id === spotId) ?? aisle?.spots.find((s) => !aisle.marks.has(s.id)) ?? aisle?.spots[0];
   const mark = spot && aisle.marks.get(spot.id);
+  const problems = current ? await loadAuditItems(supabase, current.id) : [];
   const done = aisles.filter((a) => a.checked === a.total).length;
 
   return (
@@ -90,6 +93,13 @@ export default async function Audit({ searchParams }: PageProps<"/audit">) {
             <p className="muted">Green is checked, red needs a fix, white is not checked. Bays with no overhead are left out.</p>
           </section>
         </>
+      )}
+
+      {problems.length > 0 && (
+        <section className="card">
+          <h2>Tag problems to fix: {problems.length}</h2>
+          <OpenList items={problems} back="/audit" />
+        </section>
       )}
     </main>
   );

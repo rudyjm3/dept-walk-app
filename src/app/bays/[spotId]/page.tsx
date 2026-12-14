@@ -1,4 +1,5 @@
 import { SubmitButton } from "@/components/SubmitButton";
+import { RemoveItem } from "@/components/RemoveItem";
 import Link from "next/link";
 import { Back } from "@/components/Back";
 import { BayDiagram } from "@/components/BayDiagram";
@@ -7,6 +8,7 @@ import { finishItem } from "@/app/open/actions";
 import { loadBay } from "@/lib/bay-data";
 import { FLAG_COLUMNS, stripLabel, type Flag } from "@/lib/fixtures";
 import { issuesFor, levelName, ZONES } from "@/lib/issues";
+import { AUDIT_PLACE } from "@/lib/open-items";
 import { formatSku } from "@/lib/sku";
 import { spotCode } from "@/lib/spots";
 import { requireUser } from "@/lib/supabase/server";
@@ -17,7 +19,7 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
   const supabase = await requireUser();
   const { spot, strips, stack, types, mappedColor } = await loadBay(supabase, spotId);
   const { data, error: loadError } = await supabase.from("flags").select(FLAG_COLUMNS)
-    .eq("spot_id", spotId).is("fixed_at", null).order("created_at");
+    .eq("spot_id", spotId).neq("place", AUDIT_PLACE).is("fixed_at", null).order("created_at");
   if (loadError) throw new Error(loadError.message);
   const flags = (data ?? []) as Flag[];
   const { place: raw, error } = await searchParams;
@@ -33,10 +35,9 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
     if (kind === "stack" && stack?.id === a) {
       return { where: "Wing stack", info: stack.wing_stack_skus.map((k) => [k.description, formatSku(k.sku)].filter(Boolean).join(" ")).join(" · ") };
     }
-    if (kind === "audit") return { where: "Bear tag audit", info: "" };
     return kind === "walk" ? { where: "From walk", info: "" } : null;
   };
-  const selected = /^(walk|audit):/.test(place) ? null : describe(place);
+  const selected = place.startsWith("walk:") || place === AUDIT_PLACE ? null : describe(place);
   const current = flags.find((f) => f.place === place);
   const code = spotCode(spot.aisles.label, spot.kind, spot.num);
   // Bay 001 is at the front: facing an even (left side) bay it is on your left, otherwise on your right.
@@ -88,6 +89,7 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
                 <input type="hidden" name="back" value={`/bays/${spot.id}`} />
                 <SubmitButton name="by" value="associate" className="chip">Associate did it</SubmitButton>
                 <SubmitButton name="by" value="me" className="chip">I did it</SubmitButton>
+                <RemoveItem />
               </form>
             </div>
           ))}

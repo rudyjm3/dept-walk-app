@@ -1,3 +1,4 @@
+import { AUDIT_PLACE } from "@/lib/open-items";
 import { redirect } from "next/navigation";
 import { Back } from "@/components/Back";
 import { DepartmentMap } from "@/components/DepartmentMap";
@@ -23,7 +24,7 @@ export default async function WideMap() {
     supabase.from("clip_strips").select(STRIP_COLUMNS).in("spot_id", ids).eq("active", true),
     supabase.from("wing_stacks").select(STACK_COLUMNS).in("spot_id", ids).eq("active", true),
     supabase.from("wing_stack_types").select("id, name, color"),
-    supabase.from("flags").select("spot_id").in("spot_id", ids).is("fixed_at", null),
+    supabase.from("flags").select("spot_id").in("spot_id", ids).neq("place", AUDIT_PLACE).is("fixed_at", null),
   ]);
   const failed = strips.error ?? stacks.error ?? types.error ?? flags.error;
   if (failed) throw new Error(failed.message);

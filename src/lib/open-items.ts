@@ -14,6 +14,8 @@ export type OpenItem = {
   what: string;
   note: string;
   safety: boolean;
+  /** Where tapping the item goes, when not its bay. */
+  href?: string;
 };
 
 type FlagRow = {
@@ -39,6 +41,7 @@ export function fromFlag(f: FlagRow): OpenItem {
     where: spotCode(aisles.label, f.spots.kind, f.spots.num),
     what: f.place.startsWith("walk:") ? f.issues.join(", ") : `${f.issues.join(", ")} (${placeName(f.place).toLowerCase()})`,
     note: f.note,
+    ...(f.place === AUDIT_PLACE && { href: `/audit?aisle=${aisles.id}&spot=${f.spots.id}` }),
     safety: f.place === "walk:safety" || f.issues.includes("Safety issue"),
   };
 }
@@ -64,14 +67,30 @@ export const sortItems = (items: OpenItem[]) =>
   sortAisles(items.map((i) => ({ ...i, label: i.aisle })))
     .sort((a, b) => Number(b.safety) - Number(a.safety));
 
-/** Everything still open in a department, or in one aisle. */
+/** The bear tag audit is the supervisor's own list, kept out of everything about aisle walks. */
+export const AUDIT_PLACE = "audit:tags";
+
+const flagQuery = (supabase: SupabaseClient, where: { department: string } | { aisle: string }) => {
+  const column = "aisle" in where ? "id" : "department_id";
+  const value = "aisle" in where ? where.aisle : where.department;
+  return supabase.from("flags")
+    .select("id, place, issues, note, spots!inner(id, kind, num, active, aisles!inner(id, label, department_id))")
+    .is("fixed_at", null).eq("spots.active", true).eq(`spots.aisles.${column}`, value).order("created_at");
+};
+
+/** Tag problems from the audit that still need fixing. */
+export async function loadAuditItems(supabase: SupabaseClient, department: string) {
+  const { data, error } = await flagQuery(supabase, { department }).eq("place", AUDIT_PLACE);
+  if (error) throw new Error(error.message);
+  return sortItems(((data ?? []) as unknown as FlagRow[]).map(fromFlag));
+}
+
+/** Everything from aisle walks still open in a department, or in one aisle. */
 export async function loadOpenItems(supabase: SupabaseClient, where: { department: string } | { aisle: string }) {
   const column = "aisle" in where ? "id" : "department_id";
   const value = "aisle" in where ? where.aisle : where.department;
   const [flags, aisles] = await Promise.all([
-    supabase.from("flags")
-      .select("id, place, issues, note, spots!inner(id, kind, num, active, aisles!inner(id, label, department_id))")
-      .is("fixed_at", null).eq("spots.active", true).eq(`spots.aisles.${column}`, value).order("created_at"),
+    flagQuery(supabase, where).neq("place", AUDIT_PLACE),
     supabase.from("aisles")
       .select("id, label, walks(walk_checks(check_key, status, note, walk_check_spots(spot_id)))")
       .eq(column, value).eq("active", true)
