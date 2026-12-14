@@ -74,7 +74,7 @@ export function WalkForm({ aisle, checks, saved }: {
     setSending(true);
     setProblem("");
     walkId.current ||= crypto.randomUUID();
-    const walk = { id: walkId.current, aisle: aisle.id, label: aisle.label, on: today(), keys: checks.map((c) => c.key), entries };
+    const walk = { id: walkId.current, aisle: aisle.id, label: aisle.label, on: today(), at: new Date().toISOString(), keys: checks.map((c) => c.key), entries };
     try {
       enqueue(walk);
     } catch {

@@ -1,15 +1,13 @@
 import { checksFor } from "@/lib/checks";
 import type { Pack } from "@/lib/offline";
 import { sortAisles, sortSpots, type Spot } from "@/lib/spots";
-import { createClient } from "@/lib/supabase/server";
+import { apiAccess } from "@/lib/supabase/api";
 
 /** Aisles and their spots, for the tablet to keep. */
 export async function GET() {
-  const supabase = await createClient();
-  const { data: claims } = await supabase.auth.getClaims();
-  if (!claims?.claims) return new Response(null, { status: 401 });
-  const { data: locked } = await supabase.rpc("session_locked");
-  if (locked !== false) return new Response(null, { status: 423 });
+  const access = await apiAccess();
+  if (access.status !== 200) return new Response(null, { status: access.status });
+  const { supabase } = access;
 
   const [departments, aisles] = await Promise.all([
     supabase.from("departments").select("id, number, name").order("number"),

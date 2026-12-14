@@ -10,6 +10,8 @@ export type Pack = { savedAt: number; departments: { id: string; number: string;
 export type Entries = Record<string, { status: string; note: string; spots: string[] }>;
 export type QueuedWalk = {
   id: string; aisle: string; label: string; on: string; keys: string[]; entries: Entries;
+  /** When it was walked, so a late send takes its place in order. */
+  at: string;
   /** Set when the server turned it down, so it is not retried on its own. */
   problem?: string;
 };

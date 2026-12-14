@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { flush, type QueuedWalk, type SendResult } from "./offline";
 import { walkChecks } from "./walk-checks";
 
-const walk = (id: string, problem?: string): QueuedWalk => ({ id, aisle: "a", label: "13", on: "2026-12-14", keys: [], entries: {}, problem });
+const walk = (id: string, problem?: string): QueuedWalk => ({ id, aisle: "a", label: "13", on: "2026-12-14", at: "2026-12-14T12:00:00Z", keys: [], entries: {}, problem });
 
 it("sends oldest first, skips turned-down walks and stops with no signal", async () => {
   const results: Record<string, SendResult> = { a: { status: "saved", walk: "1" }, c: { status: "offline" } };
