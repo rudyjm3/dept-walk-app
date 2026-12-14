@@ -1,5 +1,4 @@
 import { today } from "@/lib/dates";
-import { findDayWalk } from "@/lib/day-walk";
 import { apiAccess } from "@/lib/supabase/api";
 import { walkChecks } from "@/lib/walk-checks";
 
@@ -28,20 +27,11 @@ export async function POST(request: Request) {
   const walked = Date.parse(body.at);
   const at = Date.now() - walked > 2 * 60_000 ? new Date(walked).toISOString() : null;
 
-  const checks = walkChecks(body.keys, body.entries);
-
-  // If bay view already started that day's walk, the form fills in the same one.
-  const started = await findDayWalk(supabase, body.aisle, on).catch(() => undefined);
-  if (started === undefined) return reply(503);
-  const { data, error } = started && !started.answered
-    ? await supabase.rpc("update_walk", { p_walk: started.id, p_checks: checks })
-    : await supabase.rpc("save_walk_once", { p_client: body.id, p_aisle: body.aisle, p_on: on, p_checks: checks, p_at: at });
+  // Fills in the walk bay view started that day, if there is one.
+  const { data, error } = await supabase.rpc("save_day_walk", {
+    p_client: body.id, p_aisle: body.aisle, p_on: on, p_checks: walkChecks(body.keys, body.entries), p_at: at,
+  });
   // Bad data or a rule in the database turns it down; anything else is worth another try.
   if (error) return reply(/^(22|23|P0)/.test(error.code ?? "") ? 400 : 503);
-  // Remember this send, so sending it again does not make a second walk.
-  if (started && !started.answered) {
-    const { error: marked } = await supabase.from("walks").update({ client_id: body.id }).eq("id", started.id);
-    if (marked) return reply(503);
-  }
   return reply(200, { walk: data });
 }

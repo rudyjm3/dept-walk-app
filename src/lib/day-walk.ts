@@ -13,11 +13,7 @@ export async function findDayWalk(supabase: SupabaseClient, aisle: string, day: 
 
 /** Marking something in bay view starts today's walk of that aisle, if there is none. */
 export async function startDayWalk(supabase: SupabaseClient, spot: string) {
-  const { data } = await supabase.from("spots").select("aisle_id").eq("id", spot).maybeSingle();
-  if (!data) return;
-  const day = today();
-  if (!(await findDayWalk(supabase, data.aisle_id, day)))
-    await supabase.from("walks").insert({ aisle_id: data.aisle_id, walked_on: day });
+  await supabase.rpc("start_day_walk", { p_spot: spot, p_day: today() });
 }
 
 /** After a mistaken mark is removed: a walk with nothing left in it never happened. */
@@ -28,9 +24,9 @@ export async function dropEmptyWalk(supabase: SupabaseClient, spot: string, mark
   const walk = await findDayWalk(supabase, data.aisle_id, day);
   if (!walk || walk.answered) return;
   const { data: left } = await supabase.from("flags").select("place, created_at, spots!inner(aisle_id)")
-    .eq("spots.aisle_id", data.aisle_id).gte("created_at", `${addDays(day, -1)}T00:00:00Z`)
+    .eq("spots.aisle_id", data.aisle_id).or("place.like.shelf:*,place.like.strip:*,place.like.stack:*").gte("created_at", `${addDays(day, -1)}T00:00:00Z`)
     .lt("created_at", `${addDays(day, 2)}T00:00:00Z`);
   // Without an answer from the database, keep the walk.
-  if (!left || left.some((f) => /^(shelf|strip|stack):/.test(f.place) && today(new Date(f.created_at)) === day)) return;
+  if (!left || left.some((f) => today(new Date(f.created_at)) === day)) return;
   await supabase.from("walks").delete().eq("id", walk.id);
 }
