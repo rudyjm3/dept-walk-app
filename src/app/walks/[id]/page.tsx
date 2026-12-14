@@ -8,7 +8,7 @@ import { Notice } from "@/components/Notice";
 import { OpenList } from "@/components/OpenList";
 import { CHECKS, STATUS_LABEL, type Status } from "@/lib/checks";
 import { shortDate } from "@/lib/dates";
-import { loadOpenItems } from "@/lib/open-items";
+import { loadBayViewItems, loadOpenItems } from "@/lib/open-items";
 import { sortSpots, spotCode, type SpotKind } from "@/lib/spots";
 import { requireUser } from "@/lib/supabase/server";
 
@@ -36,6 +36,7 @@ export default async function WalkSummary({ params, searchParams }: PageProps<"/
   const { saved, error } = await searchParams;
   // Everything still open in the aisle, however it was flagged, as under the map.
   const items = await loadOpenItems(supabase, { aisle: walk.aisles.id });
+  const marked = await loadBayViewItems(supabase, walk.aisles.id, walk.walked_on);
   const found = CHECKS.flatMap((c) => {
     const row = walk.walk_checks.find((r) => r.check_key === c.key);
     return row ? [{ ...row, label: c.label }] : [];
@@ -54,7 +55,7 @@ export default async function WalkSummary({ params, searchParams }: PageProps<"/
         <form action={deleteWalk} className="flex">
           <input type="hidden" name="walk" value={id} />
           <input type="hidden" name="label" value={walk.aisles.label} />
-          <SubmitButton busy="Deleting…" confirm={`Delete the Aisle ${walk.aisles.label} walk from ${shortDate(walk.walked_on)}? This cannot be undone.`}
+          <SubmitButton busy="Deleting…" confirm={`Delete the Aisle ${walk.aisles.label} walk from ${shortDate(walk.walked_on)}? What you marked in bay view in this aisle that day is removed too. This cannot be undone.`}
             className="w-24 cursor-pointer rounded-lg border border-[#b91c1c] bg-white font-semibold text-[#b91c1c]">
             Delete
           </SubmitButton>
@@ -63,7 +64,7 @@ export default async function WalkSummary({ params, searchParams }: PageProps<"/
       <Notice error={error} />
       <section className="card">
         <h2>Open in this aisle now: {items.length}</h2>
-        <p className="muted">From this walk, earlier walks, bay view and the bear tag audit.</p>
+        <p className="muted">From this walk, earlier walks and bay view.</p>
         {items.length > 0 && <OpenList items={items} back={`/walks/${id}`} />}
       </section>
       <h2>What this walk recorded</h2>
@@ -79,6 +80,18 @@ export default async function WalkSummary({ params, searchParams }: PageProps<"/
           {r.note && <p className="muted">{r.note}</p>}
         </section>
       ))}
+      {marked.length > 0 && (
+        <section className="card">
+          <h2>Marked in bay view that day</h2>
+          {marked.map((i) => (
+            <Link key={i.key} href={`/bays/${i.spotId}`} className="border-t border-[#d9ddd6] pt-2">
+              <strong>{i.where}</strong>{i.done && <span className="muted"> · done</span>}
+              <br />{i.what}
+              {i.note && <span className="muted"> · {i.note}</span>}
+            </Link>
+          ))}
+        </section>
+      )}
       <Link href="/walk" className="btn">Walk another aisle</Link>
     </main>
   );
