@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { OfflineSync } from "@/components/OfflineSync";
 import { Toast } from "@/components/Toast";
 import { configured } from "@/lib/env";
 import "./globals.css";
@@ -16,6 +17,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en">
       <body>
         <Toast />
+        {configured && <OfflineSync />}
         {configured ? children : (
           <main className="page">
             <h1>Almost ready</h1>
