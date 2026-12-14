@@ -36,8 +36,14 @@ export function departmentMap(aisles: MapAisle[]): Block[] {
   const paired = (a?: MapAisle) => !!a && a.layout === "odd_even" && number(a) !== null;
   const blocks: Block[] = [];
   sorted.forEach((aisle, i) => {
-    if (!paired(aisle)) {
+    if (aisle.layout === "one_run") {
       blocks.push({ type: "walkway", aisle }, { type: "rack", label: aisle.label, rows: [row(aisle, "run")], caps: aisle });
+      return;
+    }
+    // A label like 28/27 has no neighbouring rack number, so both its sides stand alone.
+    if (!paired(aisle)) {
+      blocks.push({ type: "rack", label: aisle.label, rows: [row(aisle, "even")], caps: null }, { type: "walkway", aisle },
+        { type: "rack", label: aisle.label, rows: [row(aisle, "odd")], caps: aisle });
       return;
     }
     const n = number(aisle)!;

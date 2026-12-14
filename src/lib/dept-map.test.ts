@@ -24,3 +24,9 @@ it("uses the middle caps only where a rack has four", () => {
   const four = rackCaps(aisle("12", { spots: [1, 2, 3, 4].map((n) => spot("end_cap", n)) }));
   expect([four.front?.num, four.beforeCut?.num, four.afterCut?.num, four.back?.num]).toEqual([1, 2, 3, 4]);
 });
+
+it("shows every bay of a slash-labelled odd and even aisle", () => {
+  const blocks = departmentMap([aisle("28/27")]);
+  const bays = blocks.flatMap((b) => (b.type === "rack" ? b.rows.flatMap((r) => r.sections.flat()) : []));
+  expect(bays.sort()).toEqual([1, 2, 3, 4]);
+});
