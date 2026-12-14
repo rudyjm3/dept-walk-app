@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { checkDraft, type Draft, type Kind } from "@/lib/sales";
 import { text } from "@/lib/form";
+import { flash } from "@/lib/flash";
 import { requireUser } from "@/lib/supabase/server";
 
 export async function saveReview(_: { error: string }, form: FormData) {
@@ -22,5 +23,6 @@ export async function saveReview(_: { error: string }, form: FormData) {
     p_aisle: aisle, p_kind: kind, p_start: start, p_as_of: draft.asOf, p_bays: checked.bays, p_skus: checked.skus,
   });
   if (error) return { error: "The review did not save. Your entries are still here; try again." };
+  await flash("Sales review saved.");
   redirect(`/sales/${aisle}?kind=${kind}&start=${start}&saved=1`);
 }

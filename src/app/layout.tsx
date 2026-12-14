@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Toast } from "@/components/Toast";
 import { configured } from "@/lib/env";
 import "./globals.css";
 
@@ -14,6 +15,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en">
       <body>
+        <Toast />
         {configured ? children : (
           <main className="page">
             <h1>Almost ready</h1>

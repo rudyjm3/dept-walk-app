@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { today } from "@/lib/dates";
 import { fail, text } from "@/lib/form";
+import { flash } from "@/lib/flash";
 import { requireUser } from "@/lib/supabase/server";
 
 export async function saveDepartment(form: FormData) {
@@ -13,6 +14,7 @@ export async function saveDepartment(form: FormData) {
     ? await supabase.from("departments").update(row).eq("id", id)
     : await supabase.from("departments").insert(row);
   if (error) fail("/setup", error.code === "23505" ? "That department number is already used." : "Could not save the department.");
+  await flash(id ? "Department updated." : "Department added.");
   redirect("/setup");
 }
 
@@ -30,6 +32,7 @@ export async function addAisles(form: FormData) {
     });
     if (error) fail("/setup/aisles", error.code === "23505" ? `Aisle ${label} already exists.` : `Could not add aisle ${label}.`);
   }
+  await flash("Aisles added.");
   redirect("/setup/aisles");
 }
 
@@ -48,6 +51,7 @@ export async function saveAisle(form: FormData) {
     p_clip: form.has("clip"), p_end_caps: caps("end_cap"), p_side_caps: caps("side_cap"),
   });
   if (error) fail(path, error.code === "23505" ? "That aisle number is already used." : "Could not save the aisle.");
+  await flash("Aisle saved.");
   redirect(`${path}?saved=1`);
 }
 
@@ -60,6 +64,7 @@ export async function saveShelves(form: FormData) {
       selling_shelves: Number(form.get(`sell_${id}`)),
     }).eq("id", String(id))));
   if (results.some((r) => r.error)) fail(path, "Some shelf counts did not save. Check the numbers.");
+  await flash("Shelf counts saved.");
   redirect(`${path}?saved=1`);
 }
 
@@ -68,6 +73,7 @@ export async function setAisleActive(form: FormData) {
   const id = text(form, "id");
   const { error } = await supabase.from("aisles").update({ active: form.get("active") === "true" }).eq("id", id);
   if (error) fail(`/setup/aisles/${id}`, "Could not change the aisle.");
+  await flash(form.get("active") === "true" ? "Aisle reactivated." : "Aisle deactivated.");
   redirect("/setup/aisles");
 }
 
@@ -76,6 +82,7 @@ export async function deleteAisle(form: FormData) {
   const id = text(form, "id");
   const { error } = await supabase.from("aisles").delete().eq("id", id);
   if (error) fail(`/setup/aisles/${id}`, "This aisle has walks, assignments or sales reviews, so it can only be deactivated.");
+  await flash("Aisle deleted.");
   redirect("/setup/aisles");
 }
 
@@ -92,6 +99,7 @@ export async function addAssociate(form: FormData) {
   }
   const { error } = await supabase.from("department_associates").insert({ department_id: department, associate_id: id });
   if (error) fail("/setup/associates", "Could not add them to this department.");
+  await flash("Associate added.");
   redirect("/setup/associates");
 }
 
@@ -100,6 +108,7 @@ export async function renameAssociate(form: FormData) {
   const id = text(form, "id");
   const { error } = await supabase.from("associates").update({ name: text(form, "name") }).eq("id", id);
   if (error) fail(`/setup/associates/${id}`, "Could not save the name.");
+  await flash("Name saved.");
   redirect(`/setup/associates/${id}`);
 }
 
@@ -111,6 +120,7 @@ export async function assignAisle(form: FormData) {
     p_role: text(form, "role") === "main" ? "main" : "support", p_on: today(),
   });
   if (error) fail(`/setup/associates/${id}`, "Could not assign that aisle.");
+  await flash("Aisle assigned.");
   redirect(`/setup/associates/${id}`);
 }
 
@@ -119,6 +129,7 @@ export async function endAssignment(form: FormData) {
   const path = `/setup/associates/${text(form, "id")}`;
   const { error } = await supabase.from("assignments").update({ end_date: today() }).eq("id", text(form, "assignment"));
   if (error) fail(path, "Could not remove the assignment.");
+  await flash("Assignment removed.");
   redirect(path);
 }
 
@@ -131,6 +142,7 @@ export async function deactivateAssociate(form: FormData) {
   }
   const { error } = await supabase.rpc("deactivate_associate", { p_associate: id, p_takeovers: takeovers, p_on: today() });
   if (error) fail(`/setup/associates/${id}`, "Could not deactivate them.");
+  await flash("Associate deactivated.");
   redirect("/setup/associates");
 }
 
@@ -139,6 +151,7 @@ export async function reactivateAssociate(form: FormData) {
   const id = text(form, "id");
   const { error } = await supabase.from("associates").update({ active: true }).eq("id", id);
   if (error) fail(`/setup/associates/${id}`, "Could not reactivate them.");
+  await flash("Associate reactivated.");
   redirect(`/setup/associates/${id}`);
 }
 
@@ -147,5 +160,6 @@ export async function deleteAssociate(form: FormData) {
   const id = text(form, "id");
   const { error } = await supabase.from("associates").delete().eq("id", id);
   if (error) fail(`/setup/associates/${id}`, "They have assignment or stats history, so they can only be deactivated.");
+  await flash("Associate deleted.");
   redirect("/setup/associates");
 }

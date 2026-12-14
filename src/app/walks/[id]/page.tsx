@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Back } from "@/components/Back";
+import { deleteWalk } from "@/app/walk/actions";
 import { ClearDraft } from "@/components/ClearDraft";
+import { ConfirmButton } from "@/components/ConfirmButton";
 import { Notice } from "@/components/Notice";
 import { OpenList } from "@/components/OpenList";
 import { CHECKS, STATUS_LABEL, type Status } from "@/lib/checks";
@@ -31,7 +33,7 @@ export default async function WalkSummary({ params, searchParams }: PageProps<"/
     .maybeSingle();
   if (!data) notFound();
   const walk = data as unknown as WalkRow;
-  const { saved, updated, error } = await searchParams;
+  const { saved, error } = await searchParams;
   // Everything still open in the aisle, however it was flagged, as under the map.
   const items = await loadOpenItems(supabase, { aisle: walk.aisles.id });
   const found = CHECKS.flatMap((c) => {
@@ -42,13 +44,22 @@ export default async function WalkSummary({ params, searchParams }: PageProps<"/
   return (
     <main className="page">
       <Back />
-      {saved && <><ClearDraft aisleId={String(saved)} /><p role="status" className="card">Walk saved.</p></>}
-      {updated && <p role="status" className="card">Changes saved.</p>}
+      {saved && <ClearDraft aisleId={String(saved)} />}
       <div>
         <h1>Aisle {walk.aisles.label}</h1>
         <p className="muted">Walked {shortDate(walk.walked_on)}</p>
       </div>
-      <Link href={`/walks/${id}/edit`} className="btn-light">Edit this walk</Link>
+      <div className="flex gap-2">
+        <Link href={`/walks/${id}/edit`} className="btn-light flex-1">Edit this walk</Link>
+        <form action={deleteWalk} className="flex">
+          <input type="hidden" name="walk" value={id} />
+          <input type="hidden" name="label" value={walk.aisles.label} />
+          <ConfirmButton message={`Delete the Aisle ${walk.aisles.label} walk from ${shortDate(walk.walked_on)}? This cannot be undone.`}
+            className="w-24 cursor-pointer rounded-lg border border-[#b91c1c] bg-white font-semibold text-[#b91c1c]">
+            Delete
+          </ConfirmButton>
+        </form>
+      </div>
       <Notice error={error} />
       <section className="card">
         <h2>Open in this aisle now: {items.length}</h2>
