@@ -1,5 +1,5 @@
 import { CHECKS } from "./checks";
-import { addDays } from "./dates";
+import { inPeriod } from "./periods";
 import { spotCode, type SpotKind } from "./spots";
 
 export type TrendWalk = {
@@ -8,16 +8,16 @@ export type TrendWalk = {
   walk_checks: { check_key: string; status: string; walk_check_spots: { spots: { kind: SpotKind; num: number } }[] }[];
 };
 
-/** How often each check needed work in the last 4 weeks, against the 4 weeks before. */
-export function repeatIssues(walks: TrendWalk[], today: string) {
-  const recentFrom = addDays(today, -27);
-  const priorFrom = addDays(today, -55);
+type Range = { from: string; to: string };
+
+/** How often each check needed work in a period, against the same length of time before. */
+export function repeatIssues(walks: TrendWalk[], range: Range, previous: Range) {
   const rate = (list: TrendWalk[], key: string) => {
     const answers = list.flatMap((w) => w.walk_checks.filter((c) => c.check_key === key && (c.status === "ok" || c.status === "needs_work")));
     return answers.length ? Math.round((100 * answers.filter((c) => c.status === "needs_work").length) / answers.length) : null;
   };
-  const recent = walks.filter((w) => w.walked_on >= recentFrom);
-  const prior = walks.filter((w) => w.walked_on >= priorFrom && w.walked_on < recentFrom);
+  const recent = walks.filter((w) => inPeriod(w.walked_on, range));
+  const prior = walks.filter((w) => inPeriod(w.walked_on, previous));
   return CHECKS.flatMap((c) => {
     const now = rate(recent, c.key);
     if (!now) return [];
@@ -26,11 +26,10 @@ export function repeatIssues(walks: TrendWalk[], today: string) {
   }).sort((a, b) => b.rate - a.rate);
 }
 
-/** Bays and caps marked on the most walks in the last 4 weeks. */
-export function repeatSpots(walks: TrendWalk[], today: string) {
-  const from = addDays(today, -27);
+/** Bays and caps marked on the most walks in a period. */
+export function repeatSpots(walks: TrendWalk[], range: Range) {
   const counts = new Map<string, number>();
-  for (const w of walks.filter((x) => x.walked_on >= from)) {
+  for (const w of walks.filter((x) => inPeriod(x.walked_on, range))) {
     const marked = new Set(w.walk_checks.flatMap((c) =>
       c.walk_check_spots.map((s) => spotCode(w.aisles.label, s.spots.kind, s.spots.num))));
     marked.forEach((code) => counts.set(code, (counts.get(code) ?? 0) + 1));

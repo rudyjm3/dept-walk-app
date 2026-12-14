@@ -21,10 +21,10 @@ describe("trends", () => {
     walk_checks: [{ check_key: "clean", status, walk_check_spots: status === "needs_work" ? [{ spots: { kind: "bay", num: 4 } }] : [] }],
   });
   const walks = [walk("2026-12-10", "needs_work"), walk("2026-12-03", "needs_work"), walk("2026-11-02", "ok")];
-  it("compares the last 4 weeks with the 4 before", () => {
-    expect(repeatIssues(walks, "2026-12-13")).toEqual([{ label: "Clean and clear", rate: 100, change: 100 }]);
+  it("compares a period with the same length before", () => {
+    expect(repeatIssues(walks, { from: "2026-11-16", to: "2026-12-13" }, { from: "2026-10-19", to: "2026-11-15" })).toEqual([{ label: "Clean and clear", rate: 100, change: 100 }]);
   });
   it("counts bays marked on more than one walk", () => {
-    expect(repeatSpots(walks, "2026-12-13")).toEqual([{ code: "13-004", walks: 2 }]);
+    expect(repeatSpots(walks, { from: "2026-11-16", to: "2026-12-13" })).toEqual([{ code: "13-004", walks: 2 }]);
   });
 });
