@@ -1,12 +1,13 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { loadWalkthroughs } from "@/lib/walkthroughs";
 import { today } from "@/lib/dates";
 import { startDayWalk } from "@/lib/day-walk";
 import { DEFAULT_TYPES } from "@/lib/fixtures";
 import { fail, text } from "@/lib/form";
 import { issuesFor } from "@/lib/issues";
-import { rightPostFree, type AisleShape } from "@/lib/layout";
+import { rightPostFree, shareWalkthroughs, type AisleShape } from "@/lib/layout";
 import { parseSku } from "@/lib/sku";
 import { flash } from "@/lib/flash";
 import { requireUser } from "@/lib/supabase/server";
@@ -51,9 +52,9 @@ export async function addStrip(form: FormData) {
   if (sku === null) fail(path, "A SKU is 6 or 10 digits.");
   if (post === "right") {
     const { data } = await supabase.from("spots")
-      .select("num, aisles(bay_count, layout, walkthrough_side, walkthrough_after)").eq("id", spot).single();
-    const row = data as unknown as { num: number; aisles: AisleShape } | null;
-    if (!row || !rightPostFree(row.aisles, row.num)) fail(path, "That right post is another bay's left post.");
+      .select("num, aisles(label, bay_count, layout, walkthrough_side, walkthrough_after)").eq("id", spot).single();
+    const row = data as unknown as { num: number; aisles: AisleShape & { label: string } } | null;
+    if (!row || !rightPostFree(shareWalkthroughs(row.aisles, await loadWalkthroughs(supabase)), row.num)) fail(path, "That right post is another bay's left post.");
   }
   const mapped = text(form, "kind") === "mapped";
   const { error } = await supabase.from("clip_strips").insert({
