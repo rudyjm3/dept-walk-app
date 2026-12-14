@@ -54,7 +54,7 @@ export default async function MapPage({ params, searchParams }: PageProps<"/aisl
         <p className="muted">Tap a bay or cap. Circles are clip strips, squares are wing stacks.</p>
       </div>
       <Link href="/map" className="btn-light">Department map</Link>
-      <AisleMap aisle={shareWalkthroughs(aisle, await loadWalkthroughs(supabase))} spots={spots} strips={(strips.data ?? []) as Strip[]} stacks={(stacks.data ?? []) as Stack[]}
+      <AisleMap aisle={shareWalkthroughs(aisle, await loadWalkthroughs(supabase, aisle.department_id))} spots={spots} strips={(strips.data ?? []) as Strip[]} stacks={(stacks.data ?? []) as Stack[]}
         nextRack={next ? { label: next.label as string, caps: nextCaps } : null}
         types={wingTypes} flags={(flags.data ?? []) as Pick<Flag, "spot_id" | "place">[]}
         mappedColor={wingTypes.find((t) => t.name.startsWith("CMAP"))?.color ?? "#1d4ed8"} />

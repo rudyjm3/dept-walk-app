@@ -52,9 +52,9 @@ export async function addStrip(form: FormData) {
   if (sku === null) fail(path, "A SKU is 6 or 10 digits.");
   if (post === "right") {
     const { data } = await supabase.from("spots")
-      .select("num, aisles(label, bay_count, layout, walkthrough_side, walkthrough_after)").eq("id", spot).single();
-    const row = data as unknown as { num: number; aisles: AisleShape & { label: string } } | null;
-    if (!row || !rightPostFree(shareWalkthroughs(row.aisles, await loadWalkthroughs(supabase)), row.num)) fail(path, "That right post is another bay's left post.");
+      .select("num, aisles(department_id, label, bay_count, layout, walkthrough_side, walkthrough_after)").eq("id", spot).single();
+    const row = data as unknown as { num: number; aisles: AisleShape & { department_id: string; label: string } } | null;
+    if (!row || !rightPostFree(shareWalkthroughs(row.aisles, await loadWalkthroughs(supabase, row.aisles.department_id)), row.num)) fail(path, "That right post is another bay's left post.");
   }
   const mapped = text(form, "kind") === "mapped";
   const { error } = await supabase.from("clip_strips").insert({

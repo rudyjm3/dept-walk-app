@@ -20,7 +20,7 @@ export default async function EditAisle({ params, searchParams }: PageProps<"/se
   const has = (kind: string, num: number) => spots.some((s) => s.kind === kind && s.num === num);
   const { error } = await searchParams;
   // Walk-throughs of the aisles backing onto this one run through it too.
-  const shared = shareWalkthroughs(aisle, await loadWalkthroughs(supabase)).shared;
+  const shared = shareWalkthroughs(aisle, await loadWalkthroughs(supabase, aisle.department_id)).shared;
   const through = (["odd", "even"] as const).flatMap((side) =>
     (shared?.[side] ?? []).map((n: number) => ({ side, after: side === "odd" ? n * 2 - 1 : n * 2 })));
 

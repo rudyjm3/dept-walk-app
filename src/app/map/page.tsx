@@ -21,7 +21,7 @@ export default async function WideMap() {
   if (error) throw new Error(error.message);
   const aisles = ((data ?? []) as unknown as (Omit<MapAisle, "spots"> & { spots: (Spot & { active: boolean })[] })[])
     .map((a) => ({ ...a, spots: a.spots.filter((s) => s.active) }));
-  const all = await loadWalkthroughs(supabase);
+  const all = await loadWalkthroughs(supabase, current.id);
   const ids = aisles.flatMap((a) => a.spots.map((s) => s.id));
   const [strips, stacks, types, flags] = await Promise.all([
     supabase.from("clip_strips").select(STRIP_COLUMNS).in("spot_id", ids).eq("active", true),
