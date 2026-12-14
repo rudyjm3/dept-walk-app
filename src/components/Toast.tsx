@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { FLASH_COOKIE, readFlash } from "@/lib/flash-cookie";
 
-/** Shows each success message for 4 seconds, or until closed. */
+/** Shows each success message for 6 seconds, or until closed. */
 export function Toast() {
   const [toast, setToast] = useState<{ id: number; message: string } | null>(null);
 
@@ -20,7 +20,7 @@ export function Toast() {
 
   useEffect(() => {
     if (!toast) return;
-    const timer = setTimeout(() => setToast(null), 4000);
+    const timer = setTimeout(() => setToast(null), 6000);
     return () => clearTimeout(timer);
   }, [toast]);
 
