@@ -94,7 +94,7 @@ function helpBlock(a: ReportAisle, limit: number): Block {
     heading: `Also help with aisle ${a.label}`,
     boxed: true,
     lines: [
-      a.main ? `Main: ${a.main}. Partner up with them.` : "No main owner yet.",
+      a.main ? `Main: ${a.main.replace(/\.$/, "")}. Partner up with them.` : "No main owner yet.",
       ...(first.length ? first.map((i) => `${i.safety ? "SAFETY " : ""}${itemLine(i)}`) : ["Nothing open."]),
       ...(left > 0 ? [`${left} more open.`] : []),
     ],
