@@ -4,7 +4,7 @@ import { Notice } from "@/components/Notice";
 import { WalkForm, type Entry } from "@/components/WalkForm";
 import { checksFor } from "@/lib/checks";
 import { shortDate } from "@/lib/dates";
-import { sortSpots, type Spot } from "@/lib/spots";
+import { sortSpots, spotCode, type Spot } from "@/lib/spots";
 import { requireUser } from "@/lib/supabase/server";
 
 type WalkRow = {
@@ -40,6 +40,7 @@ export default async function EditWalk({ params, searchParams }: PageProps<"/wal
       <Notice error={error} />
       <WalkForm
         aisle={{ id: aisle.id, label: aisle.label, oneRun: aisle.layout === "one_run" }}
+        bays={spots.map((s) => ({ id: s.id, code: spotCode(aisle.label, s.kind, s.num) }))}
         checks={checksFor(spots, aisle.has_clip_strips).map((c) => ({ key: c.key, label: c.label, spots: spots.filter(c.applies) }))}
         saved={{ id, entries }}
       />

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { saveWalk } from "@/app/walk/actions";
@@ -7,6 +8,7 @@ import { STATUS_LABEL, STATUSES, type Status } from "@/lib/checks";
 import { today } from "@/lib/dates";
 import { dequeue, enqueue, sendWalk } from "@/lib/offline";
 import { spotCode, type Spot } from "@/lib/spots";
+import { RETURN_KEY } from "./BackToWalk";
 import { toast } from "./OfflineSync";
 import { SubmitButton } from "./SubmitButton";
 
@@ -16,11 +18,13 @@ const COLORS: Record<string, string> = { ok: "#166534", needs_work: "#9a3412", n
 
 export const draftKey = (aisleId: string) => `walk-draft:${aisleId}`;
 
-export function WalkForm({ aisle, checks, saved }: {
+export function WalkForm({ aisle, checks, saved, bays }: {
   aisle: { id: string; label: string; oneRun: boolean };
   checks: { key: string; label: string; spots: Spot[] }[];
   /** A saved walk being corrected. */
   saved?: { id: string; entries: Record<string, Entry> };
+  /** Spots that can be opened in bay view. Left out with no signal. */
+  bays?: { id: string; code: string }[];
 }) {
   const [entries, setEntries] = useState<Record<string, Entry>>(saved?.entries ?? {});
   const [loaded, setLoaded] = useState(false);
@@ -49,6 +53,26 @@ export function WalkForm({ aisle, checks, saved }: {
       if (Object.keys(entries).length) localStorage.setItem(draftKey(aisle.id), JSON.stringify(entries));
     } catch {}
   }, [aisle.id, entries, loaded, saved]);
+
+  // Back from bay view: put unsaved corrections back.
+  const editKey = saved ? `walk-edit:${saved.id}` : "";
+  useEffect(() => {
+    try {
+      sessionStorage.removeItem(RETURN_KEY);
+      const held = editKey && sessionStorage.getItem(editKey);
+      if (!held) return;
+      sessionStorage.removeItem(editKey);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- read once, after the server render
+      setEntries(JSON.parse(held));
+    } catch {}
+  }, [editKey]);
+
+  const leave = () => {
+    try {
+      if (editKey) sessionStorage.setItem(editKey, JSON.stringify(entries));
+      sessionStorage.setItem(RETURN_KEY, `${aisle.id}|${location.pathname}`);
+    } catch {}
+  };
 
   const update = (key: string, patch: Partial<Entry>) =>
     setEntries((all) => ({ ...all, [key]: { ...EMPTY, ...all[key], ...patch } }));
@@ -115,6 +139,15 @@ export function WalkForm({ aisle, checks, saved }: {
       <input type="hidden" name="aisle" value={aisle.id} />
       {saved && <input type="hidden" name="walk" value={saved.id} />}
       <input type="hidden" name="entries" value={JSON.stringify(entries)} />
+      {bays && bays.length > 0 && (
+        <details className="card">
+          <summary className="min-h-11 cursor-pointer font-semibold">Mark a bay in detail</summary>
+          <p className="muted mb-2">Shelf spots, clip strips and wing stacks. Your answers here are kept.</p>
+          <div className="grid grid-cols-4 gap-1">
+            {bays.map((b) => <Link key={b.id} href={`/bays/${b.id}`} onClick={leave} className="chip !px-0">{b.code}</Link>)}
+          </div>
+        </details>
+      )}
       {checks.map((c) => {
         const entry = entries[c.key] ?? EMPTY;
         return (
