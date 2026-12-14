@@ -100,6 +100,26 @@ export async function loadBayViewItems(supabase: SupabaseClient, aisle: string, 
     .map((f) => ({ ...fromFlag(f), done: !!f.fixed_at }));
 }
 
+export const DONE_LIMIT = 50;
+export type DoneItems = { total: number; items: (OpenItem & { at: string; by: string | null })[] };
+
+/** What was completed in a department, an aisle or one bay, newest first. */
+export async function loadDoneItems(
+  supabase: SupabaseClient,
+  where: { department: string } | { aisle: string } | { spot: string },
+): Promise<DoneItems> {
+  const [column, value] = "spot" in where ? ["spots.id", where.spot]
+    : "aisle" in where ? ["spots.aisles.id", where.aisle]
+    : ["spots.aisles.department_id", where.department];
+  const { data, count, error } = await supabase.from("flags")
+    .select("id, place, issues, note, fixed_at, fixed_by, spots!inner(id, kind, num, active, aisles!inner(id, label, department_id))", { count: "exact" })
+    .not("fixed_at", "is", null).neq("place", AUDIT_PLACE).eq(column, value)
+    .order("fixed_at", { ascending: false }).limit(DONE_LIMIT);
+  if (error) throw new Error(error.message);
+  const rows = (data ?? []) as unknown as (FlagRow & { fixed_at: string; fixed_by: string | null })[];
+  return { total: count ?? rows.length, items: rows.map((f) => ({ ...fromFlag(f), at: f.fixed_at, by: f.fixed_by })) };
+}
+
 /** Everything from aisle walks still open in a department, or in one aisle. */
 export async function loadOpenItems(supabase: SupabaseClient, where: { department: string } | { aisle: string }) {
   const column = "aisle" in where ? "id" : "department_id";

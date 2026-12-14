@@ -3,13 +3,14 @@ import { RemoveItem } from "@/components/RemoveItem";
 import Link from "next/link";
 import { Back } from "@/components/Back";
 import { BackToWalk } from "@/components/BackToWalk";
+import { DoneList } from "@/components/DoneList";
 import { BayDiagram } from "@/components/BayDiagram";
 import { Notice } from "@/components/Notice";
 import { finishItem } from "@/app/open/actions";
 import { loadBay } from "@/lib/bay-data";
 import { FLAG_COLUMNS, stripLabel, type Flag } from "@/lib/fixtures";
 import { issuesFor, levelName, ZONES } from "@/lib/issues";
-import { AUDIT_PLACE } from "@/lib/open-items";
+import { AUDIT_PLACE, loadDoneItems } from "@/lib/open-items";
 import { formatSku } from "@/lib/sku";
 import { spotCode } from "@/lib/spots";
 import { requireUser } from "@/lib/supabase/server";
@@ -23,6 +24,7 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
     .eq("spot_id", spotId).neq("place", AUDIT_PLACE).is("fixed_at", null).order("created_at");
   if (loadError) throw new Error(loadError.message);
   const flags = (data ?? []) as Flag[];
+  const done = await loadDoneItems(supabase, { spot: spotId });
   const { place: raw, error } = await searchParams;
   const place = typeof raw === "string" ? raw : "";
 
@@ -97,6 +99,7 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
           ))}
         </section>
       )}
+      <DoneList done={done} />
       <Link href={`/bays/${spot.id}/setup`} className="btn-light">Set up shelves, clip strips and wing stack</Link>
     </main>
   );
