@@ -2,8 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Back } from "@/components/Back";
 import { ClearDraft } from "@/components/ClearDraft";
+import { Notice } from "@/components/Notice";
+import { OpenList } from "@/components/OpenList";
 import { CHECKS, STATUS_LABEL, type Status } from "@/lib/checks";
 import { shortDate } from "@/lib/dates";
+import { loadOpenItems } from "@/lib/open-items";
 import { sortSpots, spotCode, type SpotKind } from "@/lib/spots";
 import { requireUser } from "@/lib/supabase/server";
 
@@ -28,7 +31,9 @@ export default async function WalkSummary({ params, searchParams }: PageProps<"/
     .maybeSingle();
   if (!data) notFound();
   const walk = data as unknown as WalkRow;
-  const { saved, updated } = await searchParams;
+  const { saved, updated, error } = await searchParams;
+  // Everything still open in the aisle, however it was flagged, as under the map.
+  const items = await loadOpenItems(supabase, { aisle: walk.aisles.id });
   const found = CHECKS.flatMap((c) => {
     const row = walk.walk_checks.find((r) => r.check_key === c.key);
     return row ? [{ ...row, label: c.label }] : [];
@@ -44,6 +49,13 @@ export default async function WalkSummary({ params, searchParams }: PageProps<"/
         <p className="muted">Walked {shortDate(walk.walked_on)}</p>
       </div>
       <Link href={`/walks/${id}/edit`} className="btn-light">Edit this walk</Link>
+      <Notice error={error} />
+      <section className="card">
+        <h2>Open in this aisle now: {items.length}</h2>
+        <p className="muted">From this walk, earlier walks, bay view and the bear tag audit.</p>
+        {items.length > 0 && <OpenList items={items} back={`/walks/${id}`} />}
+      </section>
+      <h2>What this walk recorded</h2>
       {found.map((r) => (
         <section key={r.check_key} className="card">
           <div className="flex justify-between gap-2">
