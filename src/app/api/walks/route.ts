@@ -26,10 +26,13 @@ export async function POST(request: Request) {
   const now = today();
   const on = typeof body.on === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.on) && body.on <= now ? body.on : now;
 
-  const { data, error } = await supabase.rpc("save_walk_once", {
+  const save = () => supabase.rpc("save_walk_once", {
     p_client: body.id, p_aisle: body.aisle, p_on: on, p_checks: walkChecks(body.keys, body.entries),
   });
-  // A database code means it was turned down; anything else is worth another try.
-  if (error) return reply(error.code ? 400 : 503);
+  let { data, error } = await save();
+  // The same walk sent twice at once: the second try finds the first one.
+  if (error?.code === "23505") ({ data, error } = await save());
+  // Bad data or a rule in the database turns it down; anything else is worth another try.
+  if (error) return reply(/^(22|23|P0)/.test(error.code ?? "") ? 400 : 503);
   return reply(200, { walk: data });
 }
