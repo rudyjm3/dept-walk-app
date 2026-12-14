@@ -68,7 +68,9 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, mappedCol
   const rackCap = (side: string, position: "front" | "back" | "beforeCut" | "afterCut") => {
     const label = isLeft(side) ? nextRack?.label : aisle.label;
     const caps = (isLeft(side) ? nextRack?.caps ?? [] : spots.filter((s) => s.kind === "end_cap"));
-    const num = { front: 1, back: caps.length > 2 ? 4 : 2, beforeCut: 2, afterCut: 3 }[position];
+    // A rack with only two end caps has none at a walk-through: EC2 is its back cap.
+    const broken = caps.length > 2;
+    const num = { front: 1, back: broken ? 4 : 2, beforeCut: broken ? 2 : 0, afterCut: broken ? 3 : 0 }[position];
     const cap = caps.find((s) => s.num === num);
     return cap && label ? { cap, label } : null;
   };
