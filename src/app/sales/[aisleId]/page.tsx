@@ -70,7 +70,6 @@ export default async function Review({ params, searchParams }: PageProps<"/sales
         <h1>Sales review: Aisle {aisle.label}</h1>
         <p className="muted">Main: {main?.associates.name ?? "none"}</p>
       </div>
-      {query.saved && <p role="status" className="card">Review saved.</p>}
       <div className="grid grid-cols-2 gap-1">
         {choices.map((c) => (
           <Link key={c.kind} href={link(c.kind, c.start)} aria-current={c.kind === kind && c.start === start ? "page" : undefined}

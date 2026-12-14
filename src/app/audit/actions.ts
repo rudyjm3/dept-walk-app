@@ -5,6 +5,7 @@ import { AUDIT_ISSUES, nextUnchecked } from "@/lib/audit";
 import { loadAudit } from "@/lib/audit-data";
 import { today, workWeek } from "@/lib/dates";
 import { text } from "@/lib/form";
+import { flash } from "@/lib/flash";
 import { requireUser } from "@/lib/supabase/server";
 
 export async function markSpot(form: FormData) {
@@ -21,6 +22,7 @@ export async function markSpot(form: FormData) {
     p_tag: what === "problem" ? text(form, "tag") : "", p_note: what === "problem" ? text(form, "note") : "",
   });
   if (error) redirect(`${back}&error=That+did+not+save.+Try+again.`);
+  await flash(what === "good" ? "Bay marked correct." : what === "problem" ? "Problem saved." : "Mark cleared.");
   if (what === "clear") redirect(back);
   const found = (await loadAudit(supabase, text(form, "department"), week)).find((a) => a.id === aisle);
   const next = found && nextUnchecked(found.spots, found.marks, spot);

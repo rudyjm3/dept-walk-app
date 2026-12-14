@@ -16,14 +16,13 @@ export default async function EditAisle({ params, searchParams }: PageProps<"/se
   const { data } = await supabase.from("spots").select("id, kind, num, overhead_shelves, selling_shelves").eq("aisle_id", id).eq("active", true);
   const spots = sortSpots((data ?? []) as Spot[]);
   const has = (kind: string, num: number) => spots.some((s) => s.kind === kind && s.num === num);
-  const { error, saved } = await searchParams;
+  const { error } = await searchParams;
 
   return (
     <main className="page">
       <Back href="/setup/aisles" label="Aisles" />
       <h1>Aisle {aisle.label}</h1>
       <Notice error={error} />
-      {saved && <p role="status" className="card">Saved.</p>}
 
       {/* The key resets the fields to the saved values after each save. */}
       <form key={JSON.stringify([aisle, spots.map((s) => s.id)])} action={saveAisle} className="card">

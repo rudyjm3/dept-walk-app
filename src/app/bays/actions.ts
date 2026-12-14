@@ -7,6 +7,7 @@ import { fail, text } from "@/lib/form";
 import { issuesFor } from "@/lib/issues";
 import { rightPostFree, type AisleShape } from "@/lib/layout";
 import { parseSku } from "@/lib/sku";
+import { flash } from "@/lib/flash";
 import { requireUser } from "@/lib/supabase/server";
 
 const DUPLICATE = "23505";
@@ -26,6 +27,7 @@ export async function saveFlag(form: FormData) {
     ? await supabase.from("flags").update(row).eq("id", id)
     : await supabase.from("flags").insert({ ...row, spot_id: spot, place });
   if (error) fail(path, "The flag did not save. Try again.");
+  await flash(id ? "Flag updated." : "Flag saved.");
   redirect(path);
 }
 
@@ -34,6 +36,7 @@ export async function fixFlag(form: FormData) {
   const path = `/bays/${text(form, "spot")}`;
   const { error } = await supabase.from("flags").update({ fixed_at: new Date().toISOString() }).eq("id", text(form, "id"));
   if (error) fail(path, "Could not mark it fixed.");
+  await flash("Marked fixed.");
   redirect(path);
 }
 
@@ -58,6 +61,7 @@ export async function addStrip(form: FormData) {
     other_department: text(form, "department").slice(0, 6),
   });
   if (error) fail(path, error.code === DUPLICATE ? "That post already has a clip strip." : "Could not add the clip strip.");
+  await flash("Clip strip added.");
   redirect(path);
 }
 
@@ -71,6 +75,7 @@ export async function removeFixture(form: FormData) {
   if (error) fail(path, "Could not remove it.");
   await supabase.from("flags").update({ fixed_at: new Date().toISOString() })
     .eq("place", `${strip ? "strip" : "stack"}:${id}`).is("fixed_at", null);
+  await flash(strip ? "Clip strip removed." : "Wing stack removed.");
   redirect(path);
 }
 
@@ -92,6 +97,7 @@ export async function saveStack(form: FormData) {
     p_location: text(form, "location"), p_start: start, p_end: end, p_skus: skus,
   });
   if (error) fail(path, "Could not save the wing stack.");
+  await flash("Wing stack saved.");
   redirect(path);
 }
 
@@ -104,6 +110,7 @@ export async function saveBayShelves(form: FormData) {
     selling_shelves: Number(text(form, "selling")),
   }).eq("id", spot);
   if (error) fail(path, "Check the shelf counts.");
+  await flash("Shelf counts saved.");
   redirect(path);
 }
 
@@ -112,6 +119,7 @@ export async function addDefaultTypes() {
   const { error } = await supabase.from("wing_stack_types")
     .upsert(DEFAULT_TYPES, { onConflict: "owner_id,name", ignoreDuplicates: true });
   if (error) fail("/setup/wing-types", "Could not add the standard types.");
+  await flash("Standard types added.");
   redirect("/setup/wing-types");
 }
 
@@ -123,5 +131,6 @@ export async function saveType(form: FormData) {
     ? await supabase.from("wing_stack_types").update(row).eq("id", id)
     : await supabase.from("wing_stack_types").insert(row);
   if (error) fail("/setup/wing-types", error.code === DUPLICATE ? "That type name is already used." : "Could not save the type.");
+  await flash(id ? "Wing stack type updated." : "Wing stack type added.");
   redirect(`/setup/wing-types?saved=${today()}`);
 }

@@ -12,7 +12,7 @@ type Person = { associate_id: string; associates: { name: string; active: boolea
 export default async function Stats({ searchParams }: PageProps<"/stats">) {
   const supabase = await requireUser();
   const { list, current } = await getDepartments(supabase);
-  const { week: raw, error, saved } = await searchParams;
+  const { week: raw, error } = await searchParams;
   const lastWeek = addDays(workWeek(today()).start, -7);
   const week = typeof raw === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? workWeek(raw).start : lastWeek;
 
@@ -43,7 +43,6 @@ export default async function Stats({ searchParams }: PageProps<"/stats">) {
       <h1>Associate stats</h1>
       {current && <DepartmentSwitcher list={list} currentId={current.id} back="/stats" />}
       <Notice error={error} />
-      {saved && <p role="status" className="card">Stats saved.</p>}
 
       <form className="card" action="/stats">
         <label className="field">Any day in the week (Mon to Sun)

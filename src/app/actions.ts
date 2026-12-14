@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { AWAKE_COOKIE, AWAKE_OPTIONS } from "@/lib/env";
 import { DEPARTMENT_COOKIE } from "@/lib/department";
 import { fail, safePath, text } from "@/lib/form";
+import { flash } from "@/lib/flash";
 import { createClient, requireUser } from "@/lib/supabase/server";
 
 async function stayAwake() {
@@ -56,6 +57,7 @@ export async function savePin(form: FormData) {
   const { error } = await supabase.rpc("set_pin", { p_pin: pin });
   if (error) fail("/settings", error.message);
   await stayAwake();
+  await flash("PIN saved.");
   redirect("/settings?saved=1");
 }
 
@@ -63,6 +65,7 @@ export async function removePin() {
   const supabase = await requireUser();
   const { error } = await supabase.rpc("remove_pin");
   if (error) fail("/settings", error.message);
+  await flash("PIN removed.");
   redirect("/settings");
 }
 
