@@ -3,7 +3,7 @@ import { Fragment } from "react";
 import type { Flag, Stack, Strip, WingType } from "@/lib/fixtures";
 import { levelName, levels, ZONES } from "@/lib/issues";
 import type { Spot } from "@/lib/spots";
-import { StackMark, StripMark } from "./Marks";
+import { StackBox, StripMark } from "./Marks";
 
 type Props = {
   spot: Spot;
@@ -13,9 +13,11 @@ type Props = {
   flags: Pick<Flag, "place" | "issues">[];
   mappedColor: string;
   selected: string;
+  /** Which side the front of the aisle is on as you face this bay. */
+  front: "left" | "right";
 };
 
-export function BayDiagram({ spot, strips, stack, types, flags, mappedColor, selected }: Props) {
+export function BayDiagram({ spot, strips, stack, types, flags, mappedColor, selected, front }: Props) {
   const href = (place: string) => `/bays/${spot.id}?place=${encodeURIComponent(place)}`;
   const open = (place: string) => flags.find((f) => f.place === place);
   const ring = (place: string) => (selected === place ? "outline outline-[3px] outline-offset-2 outline-[#17212b]" : "");
@@ -37,9 +39,9 @@ export function BayDiagram({ spot, strips, stack, types, flags, mappedColor, sel
         )}
         {showStack && (
           <Link scroll={false} href={href(`stack:${stack.id}`)} aria-label="Wing stack" className={`rounded ${ring(`stack:${stack.id}`)}`}>
-            <StackMark type={types.find((t) => t.id === stack.type_id)} code={stack.map_code}
+            <StackBox front={front} type={types.find((t) => t.id === stack.type_id)} code={stack.map_code}
               department={stack.wing_stack_skus.find((k) => k.other_department)?.other_department ?? ""}
-              flagged={!!open(`stack:${stack.id}`)} size={40} />
+              flagged={!!open(`stack:${stack.id}`)} />
           </Link>
         )}
       </div>

@@ -37,6 +37,8 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
   const selected = place.startsWith("walk:") ? null : describe(place);
   const current = flags.find((f) => f.place === place);
   const code = spotCode(spot.aisles.label, spot.kind, spot.num);
+  // Bay 001 is at the front: facing an even (left side) bay it is on your left, otherwise on your right.
+  const front = spot.aisles.layout !== "one_run" && spot.num % 2 === 0 ? "left" : "right";
 
   return (
     <main className="page">
@@ -46,7 +48,7 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
         <p className="muted">Tap a shelf spot, clip strip or wing stack.</p>
       </div>
       <Notice error={error} />
-      <BayDiagram spot={spot} strips={strips} stack={stack} types={types} flags={flags} mappedColor={mappedColor} selected={place} />
+      <BayDiagram spot={spot} strips={strips} stack={stack} types={types} flags={flags} mappedColor={mappedColor} selected={place} front={front} />
 
       {selected && (
         <form key={`${place}:${current?.id}`} action={saveFlag} className="card !border-2 !border-[#17212b]">

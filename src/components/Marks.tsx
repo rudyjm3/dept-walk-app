@@ -29,3 +29,33 @@ export function StackMark({ type, code, department, flagged, size = 30 }: {
     </span>
   );
 }
+
+/**
+ * The bay view's wing stack: a tall box in front of the beam, turned toward the front
+ * of the aisle. `front` is the side the front of the aisle is on as you face the bay.
+ */
+export function StackBox({ type, code, department, flagged, front }: {
+  type?: WingType; code: number | null; department: string; flagged?: boolean; front: "left" | "right";
+}) {
+  const bg = type?.color ?? "#ffffff";
+  const edge = bg === "#ffffff" ? "#4f5b66" : "#17212b";
+  // Drawn facing right, then mirrored. The text is placed separately so it stays readable.
+  const flip = front === "left" ? "translate(42 0) scale(-1 1)" : undefined;
+  return (
+    <span className="relative inline-flex flex-none">
+      <svg width="42" height="70" viewBox="0 0 42 70" aria-hidden>
+        <rect x="16" y="0" width="9" height="70" fill="#7c8591" />
+        <g transform={flip} strokeLinejoin="round">
+          {flagged && <path d="M2 11 L11 4 L40 10 L40 60 L11 66 L2 59 Z" fill="none" stroke="#b91c1c" strokeWidth="5" />}
+          <path d="M2 11 L11 4 L11 66 L2 59 Z" fill={bg} />
+          <path d="M2 11 L11 4 L11 66 L2 59 Z" fill="#000000" fillOpacity="0.35" stroke={edge} />
+          <path d="M11 4 L40 10 L40 60 L11 66 Z" fill={bg} stroke={edge} />
+        </g>
+        <text x={front === "left" ? 16.5 : 25.5} y="38.5" textAnchor="middle" fontSize="9.5" fontWeight="700" fill={textOn(bg)}>
+          {code ? `WS-${code}` : "WS"}
+        </text>
+      </svg>
+      <Dept number={department} />
+    </span>
+  );
+}
