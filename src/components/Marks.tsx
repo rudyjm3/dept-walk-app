@@ -23,7 +23,7 @@ export function StackMark({ type, code, department, flagged, size = 30 }: {
 }) {
   const bg = type?.color ?? "#ffffff";
   return (
-    <span className="relative inline-flex flex-none items-center justify-center rounded border-2 text-[10px] font-bold"
+    <span className="relative inline-flex flex-none items-center justify-center whitespace-nowrap rounded border-2 text-[9px] font-bold"
       style={{ width: size, height: size, background: bg, color: textOn(bg), borderColor: bg === "#ffffff" ? "#4f5b66" : bg, boxShadow: flagged ? "0 0 0 3px #b91c1c" : undefined }}>
       {code ? `WS-${code}` : "WS"}<Dept number={department} />
     </span>

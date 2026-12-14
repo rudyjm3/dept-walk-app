@@ -44,7 +44,7 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, mappedCol
     const side = num % 2 === 0 && aisle.layout === "odd_even" ? "right-1" : "left-1";
     return (
       <div key={num} className="relative grid">
-        {tile(spot, "bg-white")}
+        {tile(spot, "min-h-20 bg-white")}
         {mine.map((s) => (
           <span key={s.id} className={`pointer-events-none absolute z-10 ${stack && s.post === "left" ? (side === "right-1" ? "right-8" : "left-8") : side} ${edge(up(s.post))}`}>
             <StripMark strip={s} color={mappedColor} flagged={flagged(`strip:${s.id}`)} />
@@ -80,7 +80,7 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, mappedCol
     const sideCap = sideNum ? find("side_cap", sideNum) : undefined;
     if (!found && !sideCap) return null;
     const cap = found ? tile(found.cap, "flex-1 bg-[#17212b] text-white !border-[#17212b]", found.label) : <span className="flex-1" />;
-    const edge = sideCap ? tile(sideCap, "w-11 flex-none bg-white !text-xs", aisle.label, `SC${sideCap.num}`) : null;
+    const edge = sideCap ? tile(sideCap, "w-9 flex-none bg-white !text-xs", aisle.label, `SC${sideCap.num}`) : null;
     return <div className="flex gap-1">{isLeft(side) ? <>{cap}{edge}</> : <>{edge}{cap}</>}</div>;
   };
 
@@ -88,8 +88,11 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, mappedCol
 
   return (
     <div className="card !gap-3">
-      <div className="flex justify-between text-sm font-bold">{cols.map((c) => <span key={c.title}>{c.title}</span>)}</div>
-      <div className={`grid gap-x-10 ${cols.length === 2 ? "grid-cols-2" : "grid-cols-1"}`}>
+      {/* Narrow racks at the edges leave the walkway wide. */}
+      <div className={`flex text-sm font-bold ${cols.length === 2 ? "justify-between" : "justify-center"}`}>
+        {cols.map((c) => <span key={c.title} className="w-28 text-center">{c.title}</span>)}
+      </div>
+      <div className={`grid ${cols.length === 2 ? "grid-cols-[7rem_7rem] justify-between" : "grid-cols-[7rem] justify-center"}`}>
         {cols.map((c) => (
           <div key={c.side} className="flex flex-col-reverse justify-between gap-5">
             {capRow(c.side, "front")}
