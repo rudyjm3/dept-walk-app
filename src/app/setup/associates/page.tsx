@@ -41,6 +41,7 @@ export default async function Associates({ searchParams }: PageProps<"/setup/ass
       <h1>Associates, department {current.number}</h1>
       <DepartmentSwitcher list={list} currentId={current.id} back="/setup/associates" />
       <Notice error={error} />
+      <Link href="/report" className="btn-light">Associate report (PDF)</Link>
       {people.filter(inDept).map((p) => (
         <Link key={p.id} href={`/setup/associates/${p.id}`} className="card">
           <strong>{p.name}{p.active ? "" : " (deactivated)"}</strong>

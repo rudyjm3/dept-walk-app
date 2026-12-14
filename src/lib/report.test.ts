@@ -1,0 +1,48 @@
+import { PDFDocument } from "pdf-lib";
+import { describe, expect, it } from "vitest";
+import { renderReport } from "./report-pdf";
+import { buildPage, helpFirst, ordinal, rank, toFix, type ReportAisle } from "./report";
+
+const item = (where: string, what: string, extra: Partial<ReportAisle["items"][number]> = {}) => ({
+  key: where + what, flagId: "f", aisleId: "a", aisle: "13", spotId: "s", where, what, note: "", safety: false, repeat: false, ...extra,
+});
+const aisle = (id: string, label: string, items: ReportAisle["items"] = []): ReportAisle =>
+  ({ id, label, main: "Main Person", support: [], items, fixed: 1, added: 2, sales: null });
+const numbers = [
+  { associate_id: "me", assists: 6, packdowns: null },
+  { associate_id: "b", assists: 6, packdowns: 3 },
+  { associate_id: "c", assists: 9, packdowns: 1 },
+];
+
+describe("report", () => {
+  it("ranks with ties and hides what was not entered", () => {
+    expect(rank(numbers, "me", "assists")).toEqual({ value: 6, place: "2nd of 3" });
+    expect(rank(numbers, "me", "packdowns")).toBeNull();
+    expect([1, 2, 3, 4, 11, 21].map(ordinal)).toEqual(["1st", "2nd", "3rd", "4th", "11th", "21st"]);
+  });
+  it("groups problems and picks what to help with first", () => {
+    expect(toFix([item("13-001", "Clean", { note: "boxes" }), item("13-003", "Clean")])).toEqual(["Clean: 13-001, 13-003 (boxes)"]);
+    const items = [item("1", "old"), item("2", "again", { repeat: true }), item("3", "trip", { safety: true }), item("4", "new")];
+    expect(helpFirst(items, 3).map((i) => i.where)).toEqual(["3", "2", "1"]);
+  });
+  it("keeps sales and ranks to the main aisle", () => {
+    const page = buildPage({
+      person: { id: "me", name: "Sam" }, department: "25", week: "2026-12-07", numbers,
+      aisles: [aisle("a", "13"), aisle("b", "14", [item("14-001", "x"), item("14-002", "y"), item("14-003", "z")]), aisle("c", "10")],
+      mains: ["a"], supports: ["b", "c"],
+    });
+    expect(page.blocks.map((b) => b.heading.split(",")[0])).toEqual(
+      ["Aisle 13: to fix", "Progress during the week", "Your numbers", "Also help with aisle 14", "Also help with aisle 10"]);
+    expect(page.blocks.find((b) => b.heading.endsWith("14"))!.lines).toContain("1 more open.");
+  });
+  it("makes one sheet for a normal page and copes with odd characters and a flood of items", async () => {
+    const make = (count: number) => buildPage({
+      person: { id: "me", name: "Zoë 😀 →" }, department: "25", week: "2026-12-07", numbers,
+      aisles: [aisle("a", "13", Array.from({ length: count }, (_, i) => item(`13-${i}`, `Problem number ${i}`, { note: "a long note ".repeat(4) })))],
+      mains: ["a"], supports: [],
+    });
+    const sheets = async (count: number) => (await PDFDocument.load(await renderReport([make(count)]))).getPageCount();
+    expect(await sheets(8)).toBe(1);
+    expect(await sheets(120)).toBeGreaterThan(1);
+  });
+});
