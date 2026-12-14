@@ -6,40 +6,44 @@ import { saveWalk } from "@/app/walk/actions";
 import { STATUS_LABEL, STATUSES, type Status } from "@/lib/checks";
 import { spotCode, type Spot } from "@/lib/spots";
 
-type Entry = { status: Status; note: string; spots: string[] };
+export type Entry = { status: Status; note: string; spots: string[] };
 const EMPTY: Entry = { status: "not_checked", note: "", spots: [] };
 const COLORS: Record<string, string> = { ok: "#166534", needs_work: "#9a3412", na: "#4f5b66" };
 
 export const draftKey = (aisleId: string) => `walk-draft:${aisleId}`;
 
-function SaveButton() {
+function SaveButton({ editing }: { editing: boolean }) {
   const { pending } = useFormStatus();
-  return <button className="btn" disabled={pending}>{pending ? "Saving…" : "Save walk"}</button>;
+  return <button className="btn" disabled={pending}>{pending ? "Saving…" : editing ? "Save changes" : "Save walk"}</button>;
 }
 
-export function WalkForm({ aisle, checks }: {
+export function WalkForm({ aisle, checks, saved }: {
   aisle: { id: string; label: string; oneRun: boolean };
   checks: { key: string; label: string; spots: Spot[] }[];
+  /** A saved walk being corrected. */
+  saved?: { id: string; entries: Record<string, Entry> };
 }) {
-  const [entries, setEntries] = useState<Record<string, Entry>>({});
+  const [entries, setEntries] = useState<Record<string, Entry>>(saved?.entries ?? {});
   const [loaded, setLoaded] = useState(false);
 
   // Keep a draft on this device so a locked screen or lost signal does not lose the walk.
+  // Drafts are for new walks only.
   useEffect(() => {
+    if (saved) return;
     try {
-      const saved = localStorage.getItem(draftKey(aisle.id));
+      const draft = localStorage.getItem(draftKey(aisle.id));
       // eslint-disable-next-line react-hooks/set-state-in-effect -- read once, after the server render
-      if (saved) setEntries(JSON.parse(saved));
+      if (draft) setEntries(JSON.parse(draft));
     } catch {}
     setLoaded(true);
-  }, [aisle.id]);
+  }, [aisle.id, saved]);
 
   useEffect(() => {
-    if (!loaded) return;
+    if (!loaded || saved) return;
     try {
       if (Object.keys(entries).length) localStorage.setItem(draftKey(aisle.id), JSON.stringify(entries));
     } catch {}
-  }, [aisle.id, entries, loaded]);
+  }, [aisle.id, entries, loaded, saved]);
 
   const update = (key: string, patch: Partial<Entry>) =>
     setEntries((all) => ({ ...all, [key]: { ...EMPTY, ...all[key], ...patch } }));
@@ -61,6 +65,7 @@ export function WalkForm({ aisle, checks }: {
   return (
     <form action={saveWalk} className="flex flex-col gap-3">
       <input type="hidden" name="aisle" value={aisle.id} />
+      {saved && <input type="hidden" name="walk" value={saved.id} />}
       <input type="hidden" name="entries" value={JSON.stringify(entries)} />
       {checks.map((c) => {
         const entry = entries[c.key] ?? EMPTY;
@@ -109,7 +114,7 @@ export function WalkForm({ aisle, checks }: {
           </fieldset>
         );
       })}
-      <SaveButton />
+      <SaveButton editing={!!saved} />
       <p className="muted">Checks you skip are saved as Not checked.</p>
     </form>
   );

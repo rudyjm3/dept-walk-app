@@ -4,6 +4,7 @@ import { Back } from "@/components/Back";
 import { Notice } from "@/components/Notice";
 import { WalkForm } from "@/components/WalkForm";
 import { checksFor } from "@/lib/checks";
+import { shortDate } from "@/lib/dates";
 import { loadOpenItems } from "@/lib/open-items";
 import { sortSpots, type Spot } from "@/lib/spots";
 import { requireUser } from "@/lib/supabase/server";
@@ -24,6 +25,8 @@ export default async function Walk({ params, searchParams }: PageProps<"/walk/[a
     .filter((a) => !a.end_date);
   const names = (role: string) => open.filter((a) => a.role === role).map((a) => a.associates.name).join(", ") || "none";
   const openCount = (await loadOpenItems(supabase, { aisle: aisle.id })).length;
+  const { data: last } = await supabase.from("walks").select("id, walked_on").eq("aisle_id", aisle.id)
+    .order("created_at", { ascending: false }).limit(1).maybeSingle();
   const { error } = await searchParams;
 
   return (
@@ -35,6 +38,7 @@ export default async function Walk({ params, searchParams }: PageProps<"/walk/[a
       </div>
       <Notice error={error} />
       <Link href={`/aisles/${aisle.id}`} className="btn-light">Aisle map and bay view{openCount ? ` · ${openCount} open` : ""}</Link>
+      {last && <Link href={`/walks/${last.id}/edit`} className="btn-light">Edit last walk ({shortDate(last.walked_on)})</Link>}
       <WalkForm
         aisle={{ id: aisle.id, label: aisle.label, oneRun: aisle.layout === "one_run" }}
         checks={checksFor(spots, aisle.has_clip_strips).map((c) => ({ key: c.key, label: c.label, spots: spots.filter(c.applies) }))}

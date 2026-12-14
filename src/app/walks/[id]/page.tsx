@@ -28,7 +28,7 @@ export default async function WalkSummary({ params, searchParams }: PageProps<"/
     .maybeSingle();
   if (!data) notFound();
   const walk = data as unknown as WalkRow;
-  const { saved } = await searchParams;
+  const { saved, updated } = await searchParams;
   const found = CHECKS.flatMap((c) => {
     const row = walk.walk_checks.find((r) => r.check_key === c.key);
     return row ? [{ ...row, label: c.label }] : [];
@@ -38,10 +38,12 @@ export default async function WalkSummary({ params, searchParams }: PageProps<"/
     <main className="page">
       <Back />
       {saved && <><ClearDraft aisleId={String(saved)} /><p role="status" className="card">Walk saved.</p></>}
+      {updated && <p role="status" className="card">Changes saved.</p>}
       <div>
         <h1>Aisle {walk.aisles.label}</h1>
         <p className="muted">Walked {shortDate(walk.walked_on)}</p>
       </div>
+      <Link href={`/walks/${id}/edit`} className="btn-light">Edit this walk</Link>
       {found.map((r) => (
         <section key={r.check_key} className="card">
           <div className="flex justify-between gap-2">
