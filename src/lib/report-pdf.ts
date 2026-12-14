@@ -1,13 +1,20 @@
 import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from "pdf-lib";
-import type { ReportPage } from "./report";
+import type { Block, Entry, ReportPage } from "./report";
 
 const [WIDTH, HEIGHT, MARGIN] = [612, 792, 40]; // US Letter, in points
 const INK = rgb(0.09, 0.13, 0.17);
 const MUTED = rgb(0.31, 0.36, 0.4);
 const RED = rgb(0.73, 0.11, 0.11);
 const RULE = rgb(0.85, 0.87, 0.84);
+const ACCENT = rgb(0.06, 0.37, 0.32);
+const BAND = rgb(0.91, 0.93, 0.9);
+const RED_BAND = rgb(0.98, 0.91, 0.91);
 
-type Op = { text?: string; x: number; y: number; size: number; font?: PDFFont; color?: ReturnType<typeof rgb>; box?: { height: number }; line?: number };
+type Color = ReturnType<typeof rgb>;
+type Op =
+  | { text: string; x: number; y: number; size: number; font: PDFFont; color: Color }
+  | { x: number; y: number; width: number; height: number; fill?: Color; border?: Color }
+  | { x: number; y: number; to: number; color: Color; thickness: number };
 
 /** The built-in fonts only cover Latin text, so anything else is swapped out. */
 function cleaner(font: PDFFont) {
@@ -44,35 +51,97 @@ function layout(page: ReportPage, regular: PDFFont, bold: PDFFont, scale: number
     sheets.push([]);
     y = HEIGHT - MARGIN;
   };
+  const full = WIDTH - 2 * MARGIN;
+  const tall = (size: number) => size * 1.35;
+  const push = (op: Op) => sheets[sheets.length - 1].push(op);
+  const put = (text: string, x: number, size: number, font: PDFFont, color: Color) => push({ text, x, y, size, font, color });
   const write = (text: string, size: number, font: PDFFont, color = INK, indent = 0) => {
-    for (const line of wrap(clean(text), font, size, WIDTH - 2 * MARGIN - indent)) {
-      room(size * 1.35);
-      y -= size * 1.35;
-      sheets[sheets.length - 1].push({ text: line, x: MARGIN + indent, y, size, font, color });
+    for (const line of wrap(clean(text), font, size, full - indent)) {
+      room(tall(size));
+      y -= tall(size);
+      put(line, MARGIN + indent, size, font, color);
     }
   };
 
-  write(page.title, 17 * scale, bold);
-  write(page.subtitle, 9.5 * scale, regular, MUTED);
-  for (const block of page.blocks) {
-    y -= 9 * scale;
-    room(45 * scale);
-    const start = { sheet: sheets.length, y };
+  const text = 10 * scale;
+  const small = 9 * scale;
+  /** How far in the rows of a block start: the width of its widest bay number. */
+  const column = (entries: Entry[]) => {
+    const leads = entries.flatMap((e) => (e.lead ? [bold.widthOfTextAtSize(clean(`${e.lead}:`), text)] : []));
+    return leads.length ? Math.max(...leads) + 8 : 0;
+  };
+  // A short note goes beside its row to save height; a longer one goes underneath.
+  const rowsOf = (entry: Entry, width: number) => entry.rows.map((r) => {
+    const lines = wrap(clean(r.text), regular, text, width);
+    const note = r.note ? clean(r.note) : "";
+    const after = lines.length === 1 ? regular.widthOfTextAtSize(lines[0], text) + 10 : 0;
+    const beside = note && after && after + regular.widthOfTextAtSize(note, small) <= width ? { note, at: after } : null;
+    return { text: lines, beside, note: note && !beside ? wrap(note, regular, small, width) : [] };
+  });
+  const heightOf = (rows: ReturnType<typeof rowsOf>) =>
+    rows.reduce((n, r) => n + r.text.length * tall(text) + r.note.length * tall(small), 0);
+
+  const draw = (block: Block) => {
     const pad = block.boxed ? 8 : 0;
-    write(block.heading, 11.5 * scale, bold, block.danger ? RED : INK, pad);
-    for (const line of block.lines) write(line, 10 * scale, regular, block.danger ? RED : INK, pad);
-    if (block.boxed && start.sheet === sheets.length) {
-      y -= 5;
-      sheets[sheets.length - 1].push({ x: MARGIN, y, size: 0, box: { height: start.y - y } });
+    const lead = column(block.entries);
+    const color = block.danger ? RED : INK;
+    const inner = (entry: Entry) => full - 2 * pad - (entry.lead ? lead : 0);
+    const bar = 17 * scale;
+    y -= (block.group ? 12 : 7) * scale;
+    // A title never sits alone at the foot of a sheet.
+    const first = block.entries[0] ? heightOf(rowsOf(block.entries[0], inner(block.entries[0]))) : 0;
+    room((block.group ? 22 * scale : 0) + bar + first + 6);
+    if (block.group) {
+      write(block.group, 13 * scale, bold, ACCENT);
+      y -= 4;
+      push({ x: MARGIN, y, to: WIDTH - MARGIN, color: ACCENT, thickness: 1.5 });
+      y -= 5 * scale;
     }
-  }
+    const start = { sheet: sheets.length, y };
+    y -= bar;
+    push({ x: MARGIN, y, width: full, height: bar, fill: block.danger ? RED_BAND : BAND });
+    push({ x: MARGIN, y, width: 3, height: bar, fill: block.danger ? RED : ACCENT });
+    y += 5 * scale;
+    put(clean(block.heading), MARGIN + 9, 11 * scale, bold, color);
+    y -= 5 * scale;
+    block.entries.forEach((entry, n) => {
+      const rows = rowsOf(entry, inner(entry));
+      room(heightOf(rows) + 4);
+      if (n) push({ x: MARGIN + pad, y: y - 3, to: WIDTH - MARGIN - pad, color: RULE, thickness: 0.75 });
+      y -= 3;
+      const x = MARGIN + pad + (entry.lead ? lead : 0);
+      rows.forEach((row, r) => {
+        row.text.forEach((line, i) => {
+          room(tall(text));
+          y -= tall(text);
+          if (entry.lead && !r && !i) put(clean(`${entry.lead}:`), MARGIN + pad, text, bold, color);
+          put(line, x, text, regular, color);
+        });
+        if (row.beside) put(row.beside.note, x + row.beside.at, small, regular, block.danger ? RED : MUTED);
+        for (const line of row.note) {
+          room(tall(small));
+          y -= tall(small);
+          put(line, x, small, regular, block.danger ? RED : MUTED);
+        }
+      });
+      y -= 2;
+    });
+    if (block.boxed && start.sheet === sheets.length) {
+      y -= 3;
+      push({ x: MARGIN, y, width: full, height: start.y - y, border: MUTED });
+    }
+  };
+
+  write(page.title, 18 * scale, bold);
+  write(page.subtitle, 9.5 * scale, regular, MUTED);
+  page.blocks.forEach(draw);
   if (page.signOff) {
     room(70);
     // Held at the foot of the last sheet so there is space to sign.
     y = Math.min(y - 20, MARGIN + 46);
     for (const label of ["Daily responsibilities done:", "Reviewed with:                                                  Date:"]) {
-      sheets[sheets.length - 1].push({ text: label, x: MARGIN, y, size: 10, font: regular, color: INK });
-      sheets[sheets.length - 1].push({ x: MARGIN, y: y - 5, size: 0, line: WIDTH - MARGIN });
+      push({ text: label, x: MARGIN, y, size: 10, font: regular, color: INK });
+      push({ x: MARGIN, y: y - 5, to: WIDTH - MARGIN, color: RULE, thickness: 1 });
       y -= 30;
     }
   }
@@ -84,18 +153,20 @@ export async function renderReport(pages: ReportPage[]) {
   const regular = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   for (const page of pages) {
-    // Shrink the text until it fits one sheet; past that, carry on to a second.
-    let sheets = layout(page, regular, bold, 1);
-    for (const scale of [0.92, 0.85, 0.78]) {
+    // Shrink the text a little to fit one sheet. If it still will not, keep it full size over two or more.
+    const full = layout(page, regular, bold, 1);
+    let sheets = full;
+    for (const scale of [0.92, 0.85]) {
       if (sheets.length === 1) break;
       sheets = layout(page, regular, bold, scale);
     }
+    if (sheets.length > 1) sheets = full;
     for (const ops of sheets) {
       const sheet: PDFPage = doc.addPage([WIDTH, HEIGHT]);
       for (const op of ops) {
-        if (op.box) sheet.drawRectangle({ x: op.x, y: op.y, width: WIDTH - 2 * MARGIN, height: op.box.height, borderColor: MUTED, borderWidth: 1 });
-        else if (op.line) sheet.drawLine({ start: { x: op.x, y: op.y }, end: { x: op.line, y: op.y }, color: RULE, thickness: 1 });
-        else sheet.drawText(op.text!, { x: op.x, y: op.y, size: op.size, font: op.font, color: op.color });
+        if ("text" in op) sheet.drawText(op.text, { x: op.x, y: op.y, size: op.size, font: op.font, color: op.color });
+        else if ("to" in op) sheet.drawLine({ start: { x: op.x, y: op.y }, end: { x: op.to, y: op.y }, color: op.color, thickness: op.thickness });
+        else sheet.drawRectangle({ x: op.x, y: op.y, width: op.width, height: op.height, color: op.fill, borderColor: op.border, borderWidth: op.border ? 1 : 0 });
       }
     }
   }

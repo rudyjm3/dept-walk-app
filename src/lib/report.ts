@@ -4,7 +4,11 @@ import { periodLabel, type Kind, type Rank } from "./sales";
 import { formatSku } from "./sku";
 
 /** A report is a list of pages; the preview and the PDF draw the same blocks. */
-export type Block = { heading: string; lines: string[]; danger?: boolean; boxed?: boolean };
+export type Row = { text: string; note?: string };
+/** Rows about one place. `lead` is its bay number, printed in bold down the left. */
+export type Entry = { lead?: string; rows: Row[] };
+/** `group` starts a new main section of the page, with its own title above the block. */
+export type Block = { group?: string; heading: string; entries: Entry[]; danger?: boolean; boxed?: boolean };
 export type ReportPage = { name: string; title: string; subtitle: string; blocks: Block[]; signOff: boolean };
 
 type Figures = { sales: number | null; comp: number | null; units: number | null; unit_comp: number | null };
@@ -44,17 +48,20 @@ const figures = (f: Figures) => [
   f.unit_comp === null ? null : `unit comp ${signed(f.unit_comp)}`,
 ].filter(Boolean).join(", ");
 
-const itemLine = (i: OpenItem) => `${i.where}: ${i.what}${i.note ? ` (${i.note})` : ""}`;
+/** Rows gathered under their lead, keeping the order the leads first appear in. */
+function byLead(rows: (Row & { lead: string })[]): Entry[] {
+  const groups = new Map<string, Row[]>();
+  for (const { lead, ...row } of rows) groups.set(lead, [...(groups.get(lead) ?? []), row]);
+  return [...groups].map(([lead, list]) => ({ lead, rows: list }));
+}
 
-/** Open items as one line per kind of problem, with every place and note. */
+const itemRow = (i: OpenItem, mark = "") => ({ lead: i.where, text: `${mark}${i.what}`, ...(i.note && { note: i.note }) });
+const plain = (...texts: string[]): Entry[] => texts.map((text) => ({ rows: [{ text }] }));
+
+/** Open items bay by bay, in bay order, so the aisle can be worked from one end to the other. */
 export function toFix(items: OpenItem[]) {
-  const groups = new Map<string, OpenItem[]>();
-  for (const i of items) groups.set(i.what, [...(groups.get(i.what) ?? []), i]);
-  return [...groups].map(([what, list]) => {
-    const places = [...new Set(list.map((i) => i.where))].join(", ");
-    const notes = [...new Set(list.map((i) => i.note).filter(Boolean))].join("; ");
-    return `${what}: ${places}${notes ? ` (${notes})` : ""}`;
-  });
+  // Numbered bays sort first, then caps, then notes not tied to a bay.
+  return byLead(items.map((i) => itemRow(i))).sort((a, b) => a.lead!.localeCompare(b.lead!, "en-US", { numeric: true }));
 }
 
 /** Up to `limit` things to help with: safety, then repeats, then the oldest. */
@@ -69,21 +76,24 @@ function mainBlocks(a: ReportAisle): Block[] {
   const rest = a.items.filter((i) => !i.safety);
   const repeats = a.items.filter((i) => i.repeat).length;
   const blocks: Block[] = [];
-  if (safety.length) blocks.push({ heading: `Aisle ${a.label}: safety`, lines: safety.map(itemLine), danger: true });
-  blocks.push({ heading: `Aisle ${a.label}: to fix`, lines: rest.length ? toFix(rest) : ["Nothing open."] });
-  blocks.push({ heading: "Progress during the week", lines: [`${a.fixed} fixed, ${a.added} new, ${repeats} repeat still open`] });
+  if (safety.length) blocks.push({ heading: "Safety", entries: toFix(safety), danger: true });
+  blocks.push({ heading: "To fix", entries: rest.length ? toFix(rest) : plain("Nothing open.") });
+  blocks.push({ heading: "Progress during the week", entries: plain(`${a.fixed} fixed, ${a.added} new, ${repeats} repeat still open`) });
   const s = a.sales;
   if (s) {
     const ranks: Rank[] = ["top", "bottom"];
     const sorted = <T extends { position: number; rank: Rank }>(rows: T[], r: Rank) => rows.filter((x) => x.rank === r).sort((x, y) => x.position - y.position);
+    const name = (r: Rank) => (r === "top" ? "Top" : "Bottom");
+    const entry = (lead: string, text: string, f: Figures): Entry => ({ lead, rows: [{ text, note: figures(f) }] });
     blocks.push({
-      heading: `Aisle sales, ${periodLabel(s.kind, s.period_start)} (as of ${shortDate(s.data_as_of)})`,
-      lines: [
-        ...ranks.flatMap((r) => sorted(s.bays, r).map((b) => `${r === "top" ? "Top" : "Bottom"} bay ${b.code}: ${figures(b)}`)),
-        ...ranks.flatMap((r) => sorted(s.skus, r).map((k) => `${r === "top" ? "Top" : "Bottom"} SKU ${formatSku(k.sku)} ${k.description} in ${k.code}: ${figures(k)}`)),
+      heading: `Sales, ${periodLabel(s.kind, s.period_start)} (as of ${shortDate(s.data_as_of)})`,
+      entries: [
+        ...ranks.flatMap((r) => sorted(s.bays, r).map((b) => entry(b.code, `${name(r)} bay`, b))),
+        ...ranks.flatMap((r) => sorted(s.skus, r).map((k) => entry(k.code, `${name(r)} SKU ${formatSku(k.sku)} ${k.description}`, k))),
       ],
     });
   }
+  blocks[0].group = `Aisle ${a.label}: your main aisle`;
   return blocks;
 }
 
@@ -91,12 +101,12 @@ function helpBlock(a: ReportAisle, limit: number): Block {
   const first = helpFirst(a.items, limit);
   const left = a.items.length - first.length;
   return {
-    heading: `Also help with aisle ${a.label}`,
+    heading: `Aisle ${a.label}`,
     boxed: true,
-    lines: [
-      a.main ? `Main: ${a.main.replace(/\.$/, "")}. Partner up with them.` : "No main owner yet.",
-      ...(first.length ? first.map((i) => `${i.safety ? "SAFETY " : ""}${itemLine(i)}`) : ["Nothing open."]),
-      ...(left > 0 ? [`${left} more open.`] : []),
+    entries: [
+      ...plain(a.main ? `Main: ${a.main.replace(/\.$/, "")}. Partner up with them.` : "No main owner yet."),
+      ...(first.length ? byLead(first.map((i) => itemRow(i, i.safety ? "SAFETY: " : ""))) : plain("Nothing open.")),
+      ...(left > 0 ? plain(`${left} more open.`) : []),
     ],
   };
 }
@@ -119,12 +129,15 @@ export function buildPage(input: {
   const blocks: Block[] = main.flatMap(mainBlocks);
   const mine = [["Assists", rank(numbers, person.id, "assists")], ["SKUs packed down", rank(numbers, person.id, "packdowns")]] as const;
   blocks.push({
-    heading: `Your numbers, ${dates}`,
-    lines: mine.some(([, r]) => r)
+    group: "Your numbers",
+    heading: dates,
+    entries: plain(...(mine.some(([, r]) => r)
       ? mine.flatMap(([label, r]) => (r ? [`${label}: ${r.value} (${r.place} in the department)`] : []))
-      : ["Nothing entered for that week."],
+      : ["Nothing entered for that week."])),
   });
-  blocks.push(...support.map((a) => helpBlock(a, support.length > 1 ? 2 : 3)));
+  const help = support.map((a) => helpBlock(a, support.length > 1 ? 2 : 3));
+  if (help.length) help[0].group = "Also help with";
+  blocks.push(...help);
 
   const owns = [
     main.length ? `Main: aisle ${main.map((a) => a.label).join(", ")}` : "",
