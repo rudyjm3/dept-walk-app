@@ -19,3 +19,14 @@ export function byWeek(depts: DeptWeek[], rows: AssocWeek[]) {
       return { week: d.week_start, mine, store: Math.max(0, d.completed! - mine) };
     });
 }
+
+/** Adds what was entered; blank if nothing was. */
+export const sum = (values: (number | null)[]) =>
+  values.every((v) => v === null) ? null : values.reduce<number>((n, v) => n + (v ?? 0), 0);
+
+export const totalsOver = (weeks: DeptWeek[]) => ({
+  scanned: sum(weeks.map((w) => w.scanned)),
+  claimed: sum(weeks.map((w) => w.claimed)),
+  completed: sum(weeks.map((w) => w.completed)),
+  expired: sum(weeks.map((w) => w.expired)),
+});

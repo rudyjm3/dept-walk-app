@@ -1,16 +1,21 @@
 import Link from "next/link";
-import { addDays, shortDate } from "@/lib/dates";
-import { byWeek, GOAL, pct, type AssocWeek, type DeptWeek } from "@/lib/week-stats";
+import { inPeriod } from "@/lib/periods";
+import { byWeek, GOAL, pct, sum, totalsOver, type AssocWeek, type DeptWeek } from "@/lib/week-stats";
 import { AssistChart } from "./AssistChart";
 
-/** Last week's In-Aisle Assistance and packdowns on the dashboard. */
-export function AssistCard({ week, depts, rows, names }: {
-  week: string; depts: DeptWeek[]; rows: AssocWeek[]; names: Map<string, string>;
+/** In-Aisle Assistance and packdowns for the period picked on the dashboard. */
+export function AssistCard({ range, depts, rows, names }: {
+  range: { label: string; from: string; to: string }; depts: DeptWeek[]; rows: AssocWeek[]; names: Map<string, string>;
 }) {
-  const totals = depts.find((d) => d.week_start === week);
-  const mine = rows.filter((r) => r.week_start === week)
+  const weeks = depts.filter((d) => inPeriod(d.week_start, range));
+  const mineRows = rows.filter((r) => inPeriod(r.week_start, range));
+  const totals = weeks.length ? totalsOver(weeks) : null;
+  const mine = totalsByAssociate(mineRows)
     .sort((a, b) => (b.assists ?? 0) - (a.assists ?? 0) || (names.get(a.associate_id) ?? "").localeCompare(names.get(b.associate_id) ?? ""));
   const trend = byWeek(depts, rows);
+  const split = trend.filter((t) => inPeriod(t.week, range));
+  // A single week makes no line, so short periods show the weeks leading up to them.
+  const charted = split.length > 1 ? split : trend.filter((t) => t.week <= range.to).slice(-8);
   const rate = (label: string, part: number | null) => {
     const p = pct(part, totals?.scanned ?? null);
     return (
@@ -27,10 +32,10 @@ export function AssistCard({ week, depts, rows, names }: {
   return (
     <section className="card">
       <div>
-        <h2>In-Aisle Assistance, last week</h2>
-        <p className="muted">{shortDate(week)} to {shortDate(addDays(week, 6))}</p>
+        <h2>In-Aisle Assistance</h2>
+        <p className="muted">{range.label}, weeks starting in this period</p>
       </div>
-      {!totals && !mine.length && <p className="muted">Nothing entered for last week yet.</p>}
+      {!totals && !mine.length && <p className="muted">Nothing entered for this period yet.</p>}
       {totals && (
         <>
           {line("QR scans", totals.scanned ?? "–")}
@@ -39,15 +44,12 @@ export function AssistCard({ week, depts, rows, names }: {
           {line("Expired", totals.expired ?? "–")}
         </>
       )}
-      {totals?.completed != null && (() => {
-        const split = trend.find((t) => t.week === week)!;
-        return (
-          <div className="border-t border-[#d9ddd6] pt-2">
-            {line("Completed by your associates", split.mine, "#ea580c")}
-            {line("Completed by the rest of the store", split.store, "#2563eb")}
-          </div>
-        );
-      })()}
+      {split.length > 0 && (
+        <div className="border-t border-[#d9ddd6] pt-2">
+          {line("Completed by your associates", split.reduce((n, w) => n + w.mine, 0), "#ea580c")}
+          {line("Completed by the rest of the store", split.reduce((n, w) => n + w.store, 0), "#2563eb")}
+        </div>
+      )}
       {mine.length > 0 && (
         <table className="w-full border-t border-[#d9ddd6] text-sm">
           <thead><tr className="text-[#4f5b66]"><th className="py-1 text-left font-normal">Associate</th><th className="text-right font-normal">Assists</th><th className="text-right font-normal">Packdowns</th></tr></thead>
@@ -58,8 +60,17 @@ export function AssistCard({ week, depts, rows, names }: {
           </tbody>
         </table>
       )}
-      {trend.length > 0 && <><h2>By week</h2><AssistChart weeks={trend.slice(-8)} /></>}
+      {charted.length > 0 && <><h2>By week</h2><AssistChart weeks={charted} /></>}
       <Link href="/stats" className="btn-light">Enter stats</Link>
     </section>
   );
+}
+
+/** Adds up each associate's weeks. A number never entered stays blank. */
+function totalsByAssociate(rows: AssocWeek[]) {
+  const ids = [...new Set(rows.map((r) => r.associate_id))];
+  return ids.map((associate_id) => {
+    const theirs = rows.filter((r) => r.associate_id === associate_id);
+    return { associate_id, assists: sum(theirs.map((r) => r.assists)), packdowns: sum(theirs.map((r) => r.packdowns)) };
+  });
 }

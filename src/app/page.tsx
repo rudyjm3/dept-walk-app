@@ -7,6 +7,7 @@ import { getDepartments } from "@/lib/department";
 import { loadAudit } from "@/lib/audit-data";
 import { loadOpenItems, type OpenItem } from "@/lib/open-items";
 import { sortAisles } from "@/lib/spots";
+import { inPeriod, period, PERIODS } from "@/lib/periods";
 import { requireUser } from "@/lib/supabase/server";
 import { repeatIssues, repeatSpots, type TrendWalk } from "@/lib/trends";
 import type { AssocWeek, DeptWeek } from "@/lib/week-stats";
@@ -18,11 +19,12 @@ type Row = {
   walks: { id: string; walked_on: string }[];
 };
 
-export default async function Dashboard() {
+export default async function Dashboard({ searchParams }: PageProps<"/">) {
   const supabase = await requireUser();
   const { list, current } = await getDepartments(supabase);
   const { data: hasPin } = await supabase.rpc("has_pin");
   const now = today();
+  const range = period((await searchParams).period, now);
 
   let aisles: Row[] = [];
   let items: OpenItem[] = [];
@@ -42,7 +44,7 @@ export default async function Dashboard() {
         .limit(1, { referencedTable: "walks" }),
       supabase.from("walks")
         .select("walked_on, aisles!inner(label, department_id), walk_checks(check_key, status, walk_check_spots(spots(kind, num)))")
-        .eq("aisles.department_id", current.id).gte("walked_on", addDays(now, -55)),
+        .eq("aisles.department_id", current.id).gte("walked_on", range.previous.from),
       loadOpenItems(supabase, { department: current.id }),
     ]);
     const failed = aisleRows.error ?? walkRows.error;
@@ -51,7 +53,9 @@ export default async function Dashboard() {
     history = (walkRows.data ?? []) as unknown as TrendWalk[];
     items = openItems;
 
-    const since = addDays(workWeek(now).start, -56);
+    // Far enough back for the chart as well as the period.
+    const eightWeeks = addDays(workWeek(now).start, -56);
+    const since = range.from < eightWeeks ? range.from : eightWeeks;
     const [marks, totals, rows, people, reviews] = await Promise.all([
       loadAudit(supabase, current.id, workWeek(now).start),
       supabase.from("dept_assist_weeks").select("week_start, scanned, claimed, completed, expired")
@@ -73,8 +77,9 @@ export default async function Dashboard() {
   const week = workWeek(now);
   const walked = aisles.filter((a) => a.walks[0] && a.walks[0].walked_on >= week.start).length;
   const safety = items.filter((i) => i.safety);
-  const issues = repeatIssues(history, now);
-  const spots = repeatSpots(history, now);
+  const issues = repeatIssues(history, range, range.previous);
+  const spots = repeatSpots(history, range);
+  const walks = history.filter((w) => inPeriod(w.walked_on, range)).length;
   const audited = audit.filter((a) => a.checked === a.total).length;
   const unreviewed = aisles.filter((a) => !reviewed.has(a.id));
 
@@ -126,7 +131,6 @@ export default async function Dashboard() {
             )}
             <Link href="/sales" className="btn-light">Sales review</Link>
           </section>
-          <AssistCard week={addDays(week.start, -7)} depts={deptWeeks} rows={assocWeeks} names={names} />
           <section className="card">
             <h2>Aisles</h2>
             {aisles.map((a) => {
@@ -147,9 +151,23 @@ export default async function Dashboard() {
               );
             })}
           </section>
+          <section id="results" className="card">
+            <h2>Results: {range.label.toLowerCase()}</h2>
+            <p className="muted">{shortDate(range.from)} to {shortDate(range.to)}</p>
+            <div className="grid grid-cols-2 gap-1">
+              {PERIODS.map((p) => (
+                <Link key={p.key} href={`/?period=${p.key}`} scroll={false} aria-current={p.key === range.key ? "true" : undefined}
+                  className={`chip ${p.key === range.key ? "!border-[#0f5f52] !bg-[#0f5f52] text-white" : ""}`}>
+                  {p.label}
+                </Link>
+              ))}
+            </div>
+            <p>{walks} aisle {walks === 1 ? "walk" : "walks"}</p>
+          </section>
+          <AssistCard range={range} depts={deptWeeks} rows={assocWeeks} names={names} />
           <section className="card">
-            <h2>Repeat issues, last 4 weeks</h2>
-            {issues.length === 0 && <p className="muted">Shows up once walks mark something as needing work.</p>}
+            <h2>Repeat issues</h2>
+            {issues.length === 0 && <p className="muted">Nothing marked as needing work in this period.</p>}
             {issues.map((i) => (
               <div key={i.label}>
                 <div className="flex justify-between gap-2 text-sm">
@@ -167,7 +185,7 @@ export default async function Dashboard() {
           </section>
           <section className="card">
             <h2>Most repeated bays</h2>
-            {spots.length === 0 && <p className="muted">Bays marked on two or more walks show here.</p>}
+            {spots.length === 0 && <p className="muted">No bay was marked on two or more walks in this period.</p>}
             {spots.map((s) => <div key={s.code} className="flex justify-between"><span>{s.code}</span><strong>{s.walks} walks</strong></div>)}
           </section>
         </>
