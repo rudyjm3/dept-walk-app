@@ -1,21 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useFormStatus } from "react-dom";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { saveWalk } from "@/app/walk/actions";
 import { STATUS_LABEL, STATUSES, type Status } from "@/lib/checks";
+import { today } from "@/lib/dates";
+import { dequeue, enqueue, sendWalk } from "@/lib/offline";
 import { spotCode, type Spot } from "@/lib/spots";
+import { toast } from "./OfflineSync";
+import { SubmitButton } from "./SubmitButton";
 
 export type Entry = { status: Status; note: string; spots: string[] };
 const EMPTY: Entry = { status: "not_checked", note: "", spots: [] };
 const COLORS: Record<string, string> = { ok: "#166534", needs_work: "#9a3412", na: "#4f5b66" };
 
 export const draftKey = (aisleId: string) => `walk-draft:${aisleId}`;
-
-function SaveButton({ editing }: { editing: boolean }) {
-  const { pending } = useFormStatus();
-  return <button className="btn" disabled={pending}>{pending ? "Saving…" : editing ? "Save changes" : "Save walk"}</button>;
-}
 
 export function WalkForm({ aisle, checks, saved }: {
   aisle: { id: string; label: string; oneRun: boolean };
@@ -25,6 +24,12 @@ export function WalkForm({ aisle, checks, saved }: {
 }) {
   const [entries, setEntries] = useState<Record<string, Entry>>(saved?.entries ?? {});
   const [loaded, setLoaded] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [held, setHeld] = useState<"" | "offline" | "locked">("");
+  const [problem, setProblem] = useState("");
+  // One id per walk, so sending it twice stores it once.
+  const walkId = useRef("");
+  const router = useRouter();
 
   // Keep a draft on this device so a locked screen or lost signal does not lose the walk.
   // Drafts are for new walks only.
@@ -62,8 +67,51 @@ export function WalkForm({ aisle, checks, saved }: {
     ].filter((g) => g.items.length);
   };
 
+  // A new walk is stored on the tablet first, then sent. With no signal it waits there.
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (sending) return;
+    setSending(true);
+    setProblem("");
+    walkId.current ||= crypto.randomUUID();
+    const walk = { id: walkId.current, aisle: aisle.id, label: aisle.label, on: today(), keys: checks.map((c) => c.key), entries };
+    try {
+      enqueue(walk);
+    } catch {
+      setProblem("This tablet could not store the walk. Your entries are still here.");
+      setSending(false);
+      return;
+    }
+    const result = await sendWalk(walk);
+    if (result.status === "rejected") {
+      dequeue(walk.id);
+      setProblem("The walk did not save. Your entries are still here; try again.");
+      setSending(false);
+      return;
+    }
+    try { localStorage.removeItem(draftKey(aisle.id)); } catch {}
+    if (result.status === "saved") {
+      dequeue(walk.id);
+      toast("Walk saved.");
+      router.push(`/walks/${result.walk}?saved=${aisle.id}`);
+      router.refresh();
+      return;
+    }
+    setHeld(result.status);
+    setSending(false);
+  };
+
+  if (held) return (
+    <div role="status" className="card !border-2 !border-[#9a3412]">
+      <h2>Saved on this tablet</h2>
+      <p>{held === "locked" ? "It sends after you unlock the app." : "No signal. It sends on its own when the signal is back."}</p>
+      {/* A full load, so it works whether or not there is signal. */}
+      <a href={held === "locked" ? "/unlock" : "/walk"} className="btn">{held === "locked" ? "Unlock" : "Walk another aisle"}</a>
+    </div>
+  );
+
   return (
-    <form action={saveWalk} className="flex flex-col gap-3">
+    <form {...(saved ? { action: saveWalk } : { onSubmit: submit })} className="flex flex-col gap-3">
       <input type="hidden" name="aisle" value={aisle.id} />
       {saved && <input type="hidden" name="walk" value={saved.id} />}
       <input type="hidden" name="entries" value={JSON.stringify(entries)} />
@@ -114,7 +162,10 @@ export function WalkForm({ aisle, checks, saved }: {
           </fieldset>
         );
       })}
-      <SaveButton editing={!!saved} />
+      {problem && <p role="alert" className="error">{problem}</p>}
+      {saved
+        ? <SubmitButton className="btn">Save changes</SubmitButton>
+        : <button className="btn" disabled={sending}>{sending ? "Saving…" : "Save walk"}</button>}
       <p className="muted">Checks you skip are saved as Not checked.</p>
     </form>
   );
