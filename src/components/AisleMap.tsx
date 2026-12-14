@@ -40,19 +40,20 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, mappedCol
     // Facing a bay, its left post is toward higher numbers on the odd side and lower on the even side.
     const up = (post: Strip["post"]) => (num % 2 === 1 || aisle.layout === "one_run") === (post === "left");
     const edge = (top: boolean) => (top ? "-top-3.5" : "-bottom-3.5");
-    // A strip sharing the post with a wing stack moves inward so both stay readable.
     const side = num % 2 === 0 && aisle.layout === "odd_even" ? "right-1" : "left-1";
+    // A wing stack stands on the sales floor, out from the bay on the walkway side.
+    const floor = side === "right-1" ? "left-full ml-1" : "right-full mr-1";
     return (
       <div key={num} className="relative grid">
         {tile(spot, "min-h-20 bg-white")}
         {mine.map((s) => (
-          <span key={s.id} className={`pointer-events-none absolute z-10 ${stack && s.post === "left" ? (side === "right-1" ? "right-8" : "left-8") : side} ${edge(up(s.post))}`}>
+          <span key={s.id} className={`pointer-events-none absolute z-10 ${side} ${edge(up(s.post))}`}>
             <StripMark strip={s} color={mappedColor} flagged={flagged(`strip:${s.id}`)} />
           </span>
         ))}
         {stack && (
-          <span className={`pointer-events-none absolute z-10 ${side === "right-1" ? "-right-3" : "-left-3"} ${edge(up("left"))}`}>
-            <StackMark type={types.find((t) => t.id === stack.type_id)} code={stack.map_code}
+          <span className={`pointer-events-none absolute z-10 ${floor} ${up("left") ? "-top-4" : "-bottom-4"}`}>
+            <StackMark size={34} type={types.find((t) => t.id === stack.type_id)} code={stack.map_code}
               department={stack.wing_stack_skus.find((k) => k.other_department)?.other_department ?? ""}
               flagged={flagged(`stack:${stack.id}`)} />
           </span>

@@ -48,7 +48,10 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
 
   return (
     <main className="page">
-      <Back href={`/aisles/${spot.aisles.id}`} label={`Aisle ${spot.aisles.label} map`} />
+      <div className="flex justify-between gap-3">
+        <Back href={`/aisles/${spot.aisles.id}`} label={`Aisle ${spot.aisles.label} map`} />
+        <Back href="/map" label="Department map" />
+      </div>
       <div>
         <h1>{code}</h1>
         <p className="muted">Tap a shelf spot, clip strip or wing stack.</p>

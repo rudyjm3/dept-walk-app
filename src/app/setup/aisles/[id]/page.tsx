@@ -2,6 +2,8 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { notFound } from "next/navigation";
 import { Back } from "@/components/Back";
 import { Notice } from "@/components/Notice";
+import { shareWalkthroughs } from "@/lib/layout";
+import { loadWalkthroughs } from "@/lib/walkthroughs";
 import { sortSpots, spotCode, type Spot } from "@/lib/spots";
 import { requireUser } from "@/lib/supabase/server";
 import { deleteAisle, saveAisle, saveShelves, setAisleActive } from "../../actions";
@@ -17,6 +19,10 @@ export default async function EditAisle({ params, searchParams }: PageProps<"/se
   const spots = sortSpots((data ?? []) as Spot[]);
   const has = (kind: string, num: number) => spots.some((s) => s.kind === kind && s.num === num);
   const { error } = await searchParams;
+  // Walk-throughs of the aisles backing onto this one run through it too.
+  const shared = shareWalkthroughs(aisle, await loadWalkthroughs(supabase, aisle.department_id)).shared;
+  const through = (["odd", "even"] as const).flatMap((side) =>
+    (shared?.[side] ?? []).map((n: number) => ({ side, after: side === "odd" ? n * 2 - 1 : n * 2 })));
 
   return (
     <main className="page">
@@ -71,6 +77,9 @@ export default async function EditAisle({ params, searchParams }: PageProps<"/se
             </select>
           </label>
         </div>
+        {through.map((t) => (
+          <p key={t.side} className="muted">From the next aisle: a walk-through also cuts the {t.side} side after bay {String(t.after).padStart(3, "0")}.</p>
+        ))}
         <label className="chip pick"><input type="checkbox" name="clip" defaultChecked={aisle.has_clip_strips} />Has clip strips</label>
         <SubmitButton className="btn">Save aisle</SubmitButton>
       </form>

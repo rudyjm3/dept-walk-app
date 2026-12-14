@@ -4,6 +4,8 @@ import { AisleMap } from "@/components/AisleMap";
 import { Back } from "@/components/Back";
 import { Notice } from "@/components/Notice";
 import { DoneList } from "@/components/DoneList";
+import { shareWalkthroughs } from "@/lib/layout";
+import { loadWalkthroughs } from "@/lib/walkthroughs";
 import { OpenList } from "@/components/OpenList";
 import { STACK_COLUMNS, STRIP_COLUMNS, type Flag, type Stack, type Strip, type WingType } from "@/lib/fixtures";
 import { AUDIT_PLACE, loadDoneItems, loadOpenItems } from "@/lib/open-items";
@@ -51,7 +53,8 @@ export default async function MapPage({ params, searchParams }: PageProps<"/aisl
         <h1>Aisle {aisle.label} map</h1>
         <p className="muted">Tap a bay or cap. Circles are clip strips, squares are wing stacks.</p>
       </div>
-      <AisleMap aisle={aisle} spots={spots} strips={(strips.data ?? []) as Strip[]} stacks={(stacks.data ?? []) as Stack[]}
+      <Link href="/map" className="btn-light">Department map</Link>
+      <AisleMap aisle={shareWalkthroughs(aisle, await loadWalkthroughs(supabase, aisle.department_id))} spots={spots} strips={(strips.data ?? []) as Strip[]} stacks={(stacks.data ?? []) as Stack[]}
         nextRack={next ? { label: next.label as string, caps: nextCaps } : null}
         types={wingTypes} flags={(flags.data ?? []) as Pick<Flag, "spot_id" | "place">[]}
         mappedColor={wingTypes.find((t) => t.name.startsWith("CMAP"))?.color ?? "#1d4ed8"} />
