@@ -2,7 +2,7 @@ import Link from "next/link";
 import { lockNow } from "@/app/actions";
 import { AssistCard } from "@/components/AssistCard";
 import { DepartmentSwitcher } from "@/components/DepartmentSwitcher";
-import { shortDate, today, workWeek, addDays } from "@/lib/dates";
+import { shortDate, today, workWeek, addDays, lastMonth, monthName } from "@/lib/dates";
 import { getDepartments } from "@/lib/department";
 import { loadAudit } from "@/lib/audit-data";
 import { loadOpenItems, type OpenItem } from "@/lib/open-items";
@@ -31,6 +31,7 @@ export default async function Dashboard() {
   let deptWeeks: DeptWeek[] = [];
   let assocWeeks: AssocWeek[] = [];
   const names = new Map<string, string>();
+  let reviewed = new Set<string>();
   if (current) {
     const [aisleRows, walkRows, openItems] = await Promise.all([
       supabase.from("aisles")
@@ -51,17 +52,19 @@ export default async function Dashboard() {
     items = openItems;
 
     const since = addDays(workWeek(now).start, -56);
-    const [marks, totals, rows, people] = await Promise.all([
+    const [marks, totals, rows, people, reviews] = await Promise.all([
       loadAudit(supabase, current.id, workWeek(now).start),
       supabase.from("dept_assist_weeks").select("week_start, scanned, claimed, completed, expired")
         .eq("department_id", current.id).gte("week_start", since),
       supabase.from("associate_weeks").select("week_start, associate_id, assists, packdowns")
         .eq("department_id", current.id).gte("week_start", since),
       supabase.from("associates").select("id, name"),
+      supabase.from("sales_reviews").select("aisle_id").eq("kind", "monthly").eq("period_start", lastMonth(now)),
     ]);
-    const missing = totals.error ?? rows.error ?? people.error;
+    const missing = totals.error ?? rows.error ?? people.error ?? reviews.error;
     if (missing) throw new Error(missing.message);
     audit = marks;
+    reviewed = new Set((reviews.data ?? []).map((r) => r.aisle_id as string));
     deptWeeks = (totals.data ?? []) as DeptWeek[];
     assocWeeks = (rows.data ?? []) as AssocWeek[];
     for (const p of people.data ?? []) names.set(p.id, p.name);
@@ -73,6 +76,7 @@ export default async function Dashboard() {
   const issues = repeatIssues(history, now);
   const spots = repeatSpots(history, now);
   const audited = audit.filter((a) => a.checked === a.total).length;
+  const unreviewed = aisles.filter((a) => !reviewed.has(a.id));
 
   return (
     <main className="page">
@@ -114,6 +118,14 @@ export default async function Dashboard() {
               <Link href="/audit" className="btn-light">{audit.some((a) => a.checked > 0) ? "Continue audit" : "Start audit"}</Link>
             </section>
           )}
+          <section className={`card ${unreviewed.length ? "!border-2 !border-[#9a3412]" : ""}`}>
+            <h2>Sales review, {monthName(lastMonth(now))}</h2>
+            <p>{aisles.length - unreviewed.length} of {aisles.length} aisles done</p>
+            {unreviewed.length > 0 && (
+              <p className="muted">{Number(now.slice(8)) > 7 ? "Overdue" : "Due this week"}: {unreviewed.map((a) => a.label).join(", ")}</p>
+            )}
+            <Link href="/sales" className="btn-light">Sales review</Link>
+          </section>
           <AssistCard week={addDays(week.start, -7)} depts={deptWeeks} rows={assocWeeks} names={names} />
           <section className="card">
             <h2>Aisles</h2>
@@ -170,6 +182,7 @@ export default async function Dashboard() {
       <nav className="grid grid-cols-2 gap-2">
         <Link href="/audit" className="btn-light">Bear tag audit</Link>
         <Link href="/stats" className="btn-light">Associate stats</Link>
+        <Link href="/sales" className="btn-light">Sales review</Link>
         <Link href="/setup/associates" className="btn-light">Associates</Link>
         <Link href="/setup/aisles" className="btn-light">Aisles</Link>
         <Link href="/setup" className="btn-light">Departments</Link>

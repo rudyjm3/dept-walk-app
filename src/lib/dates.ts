@@ -23,3 +23,13 @@ export function shortDate(date: string): string {
     weekday: "short", month: "short", day: "numeric", timeZone: "UTC",
   });
 }
+
+/** First day of the month before the one `date` is in. */
+export function lastMonth(date: string): string {
+  const d = new Date(`${date.slice(0, 7)}-01T12:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
+export const monthName = (date: string) =>
+  new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });

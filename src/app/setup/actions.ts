@@ -75,7 +75,7 @@ export async function deleteAisle(form: FormData) {
   const supabase = await requireUser();
   const id = text(form, "id");
   const { error } = await supabase.from("aisles").delete().eq("id", id);
-  if (error) fail(`/setup/aisles/${id}`, "This aisle has walks or assignments, so it can only be deactivated.");
+  if (error) fail(`/setup/aisles/${id}`, "This aisle has walks, assignments or sales reviews, so it can only be deactivated.");
   redirect("/setup/aisles");
 }
 

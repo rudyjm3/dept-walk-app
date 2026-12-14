@@ -25,7 +25,7 @@ Every table has row-level security, so an account only ever sees its own data. D
 - [x] 2. Bay view, clip strips, wing stacks and aisle map
 - [x] 3. Open items, follow-up and first dashboard
 - [x] 4. Associate stats (assists and packdowns) and bear tag overhead audit
-- [ ] 5. Sales review
+- [x] 5. Sales review
 - [ ] 6. Associate PDF reports, photos and offline use
 
 ## Checks
