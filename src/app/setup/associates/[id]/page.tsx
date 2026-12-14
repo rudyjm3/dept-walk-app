@@ -1,7 +1,7 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import { notFound } from "next/navigation";
 import { AssignForm } from "@/components/AssignForm";
 import { Back } from "@/components/Back";
-import { ConfirmButton } from "@/components/ConfirmButton";
 import { Notice } from "@/components/Notice";
 import { getDepartments } from "@/lib/department";
 import { sortAisles } from "@/lib/spots";
@@ -55,7 +55,7 @@ export default async function Associate({ params, searchParams }: PageProps<"/se
             <input type="hidden" name="id" value={id} />
             <input type="hidden" name="assignment" value={m.assignment} />
             <span>Aisle {m.aisle.label} · {m.role === "main" ? "Main" : "Support"} <span className="muted">(dept {dept(m.aisle.department_id)})</span></span>
-            <button className="btn-light">Remove</button>
+            <SubmitButton busy="Removing…" className="btn-light">Remove</SubmitButton>
           </form>
         ))}
       </section>
@@ -65,7 +65,7 @@ export default async function Associate({ params, searchParams }: PageProps<"/se
       <form key={person.name} action={renameAssociate} className="card">
         <input type="hidden" name="id" value={id} />
         <label className="field">Name<input className="input" name="name" defaultValue={person.name} maxLength={80} required /></label>
-        <button className="btn-light">Save name</button>
+        <SubmitButton className="btn-light">Save name</SubmitButton>
       </form>
 
       {person.active ? (
@@ -80,15 +80,15 @@ export default async function Associate({ params, searchParams }: PageProps<"/se
               </select>
             </label>
           ))}
-          <ConfirmButton message={`Deactivate ${person.name}?`} className="btn-light">Deactivate {person.name}</ConfirmButton>
+          <SubmitButton confirm={`Deactivate ${person.name}?`} className="btn-light">Deactivate {person.name}</SubmitButton>
         </form>
       ) : (
-        <form action={reactivateAssociate}><input type="hidden" name="id" value={id} /><button className="btn w-full">Reactivate</button></form>
+        <form action={reactivateAssociate}><input type="hidden" name="id" value={id} /><SubmitButton className="btn w-full">Reactivate</SubmitButton></form>
       )}
 
       <form action={deleteAssociate}>
         <input type="hidden" name="id" value={id} />
-        <ConfirmButton message={`Delete ${person.name}? This only works if they have no history.`} className="btn-light w-full">Delete</ConfirmButton>
+        <SubmitButton busy="Deleting…" confirm={`Delete ${person.name}? This only works if they have no history.`} className="btn-light w-full">Delete</SubmitButton>
       </form>
     </main>
   );

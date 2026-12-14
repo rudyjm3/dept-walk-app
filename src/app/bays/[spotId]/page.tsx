@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import Link from "next/link";
 import { Back } from "@/components/Back";
 import { BayDiagram } from "@/components/BayDiagram";
@@ -67,8 +68,8 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
           </div>
           <label className="field">SKU<input className="input" name="sku" inputMode="numeric" defaultValue={formatSku(current?.sku ?? "")} /></label>
           <label className="field">Note<textarea className="input py-2" name="note" rows={2} maxLength={1000} defaultValue={current?.note} /></label>
-          <button className="btn">Save flag</button>
-          {current && <button className="btn-light" formAction={fixFlag}>Fixed</button>}
+          <SubmitButton className="btn">Save flag</SubmitButton>
+          {current && <SubmitButton className="btn-light" formAction={fixFlag}>Fixed</SubmitButton>}
         </form>
       )}
 
@@ -85,8 +86,8 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
               <form action={finishItem} className="grid grid-cols-2 gap-1">
                 <input type="hidden" name="id" value={f.id} />
                 <input type="hidden" name="back" value={`/bays/${spot.id}`} />
-                <button name="by" value="associate" className="chip">Associate did it</button>
-                <button name="by" value="me" className="chip">I did it</button>
+                <SubmitButton name="by" value="associate" className="chip">Associate did it</SubmitButton>
+                <SubmitButton name="by" value="me" className="chip">I did it</SubmitButton>
               </form>
             </div>
           ))}

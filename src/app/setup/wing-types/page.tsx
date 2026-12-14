@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import { addDefaultTypes, saveType } from "@/app/bays/actions";
 import { Back } from "@/components/Back";
 import { Notice } from "@/components/Notice";
@@ -10,7 +11,7 @@ function TypeForm({ t }: { t?: WingType }) {
       <input type="hidden" name="id" value={t?.id ?? ""} />
       <label className="field">Color<input type="color" name="color" defaultValue={t?.color ?? "#0f766e"} className="h-11 w-12 rounded-lg border border-[#d9ddd6] bg-white" /></label>
       <label className="field flex-1">{t ? "Type" : "New type"}<input className="input" name="name" defaultValue={t?.name} maxLength={40} required /></label>
-      <button className="btn-light">{t ? "Save" : "Add"}</button>
+      <SubmitButton className="btn-light">{t ? "Save" : "Add"}</SubmitButton>
     </form>
   );
 }
@@ -27,7 +28,7 @@ export default async function WingTypes({ searchParams }: PageProps<"/setup/wing
       <h1>Wing stack types</h1>
       <p className="muted">The color of the type starting with “CMAP” is also used for mapped clip strips.</p>
       <Notice error={error} />
-      {types.length === 0 && <form action={addDefaultTypes}><button className="btn w-full">Add the 5 standard types</button></form>}
+      {types.length === 0 && <form action={addDefaultTypes}><SubmitButton className="btn w-full">Add the 5 standard types</SubmitButton></form>}
       {types.map((t) => <TypeForm key={`${t.id}${t.name}${t.color}`} t={t} />)}
       <TypeForm key={`new-${types.length}`} />
     </main>

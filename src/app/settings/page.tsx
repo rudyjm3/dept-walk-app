@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import { lockNow, removePin, savePin, signOut } from "@/app/actions";
 import { Back } from "@/components/Back";
 import { Notice } from "@/components/Notice";
@@ -22,12 +23,12 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
         <p className="muted">The app locks after 30 minutes without use, or when you lock it. Unlock with the PIN, or sign in with your password. 5 wrong PINs means password only.</p>
         {pin("pin", "New PIN")}
         {pin("confirm", "Type it again")}
-        <button className="btn">Save PIN</button>
+        <SubmitButton className="btn">Save PIN</SubmitButton>
       </form>
       {hasPin && (
         <>
           <form action={lockNow}><button className="btn-light w-full">Lock now</button></form>
-          <form action={removePin}><button className="btn-light w-full">Remove PIN</button></form>
+          <form action={removePin}><SubmitButton busy="Removing…" className="btn-light w-full">Remove PIN</SubmitButton></form>
         </>
       )}
       <form action={signOut}><button className="btn-light w-full">Sign out of this device</button></form>

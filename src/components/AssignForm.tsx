@@ -1,5 +1,6 @@
 "use client";
 
+import { SubmitButton } from "@/components/SubmitButton";
 import { useState } from "react";
 import { assignAisle } from "@/app/setup/actions";
 
@@ -31,7 +32,7 @@ export function AssignForm({ associateId, aisles }: {
         </label>
       </div>
       {role === "main" && current?.main && <p className="muted">Current main: {current.main}</p>}
-      <button className="btn">Assign</button>
+      <SubmitButton className="btn">Assign</SubmitButton>
     </form>
   );
 }

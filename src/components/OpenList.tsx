@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import Link from "next/link";
 import { finishItem } from "@/app/open/actions";
 import type { OpenItem } from "@/lib/open-items";
@@ -17,8 +18,8 @@ export function OpenList({ items, back }: { items: OpenItem[]; back: string }) {
             <form action={finishItem} className="grid grid-cols-2 gap-1">
               <input type="hidden" name="id" value={i.flagId} />
               <input type="hidden" name="back" value={back} />
-              <button name="by" value="associate" className="chip">Associate did it</button>
-              <button name="by" value="me" className="chip">I did it</button>
+              <SubmitButton name="by" value="associate" className="chip">Associate did it</SubmitButton>
+              <SubmitButton name="by" value="me" className="chip">I did it</SubmitButton>
             </form>
           ) : (
             <p className="muted">Closes when a walk marks this check OK.</p>

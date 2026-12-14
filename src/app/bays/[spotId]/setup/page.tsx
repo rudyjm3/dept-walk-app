@@ -1,6 +1,6 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import Link from "next/link";
 import { Back } from "@/components/Back";
-import { ConfirmButton } from "@/components/ConfirmButton";
 import { StackMark, StripMark } from "@/components/Marks";
 import { Notice } from "@/components/Notice";
 import { loadBay } from "@/lib/bay-data";
@@ -41,7 +41,7 @@ export default async function BaySetup({ params, searchParams }: PageProps<"/bay
           )}
           <label className="field">Selling<input className="input" type="number" name="selling" min={0} max={12} defaultValue={spot.selling_shelves} required /></label>
         </div>
-        <button className="btn-light">Save shelves</button>
+        <SubmitButton className="btn-light">Save shelves</SubmitButton>
       </form>
 
       {spot.aisles.has_clip_strips && (
@@ -54,7 +54,7 @@ export default async function BaySetup({ params, searchParams }: PageProps<"/bay
               <input type="hidden" name="kind" value="strip" />
               <StripMark strip={s} color={mappedColor} size={36} />
               <span className="flex-1">{s.post === "left" ? "Left" : "Right"} post<br /><span className="muted">{[s.item, formatSku(s.sku)].filter(Boolean).join(" · ")}</span></span>
-              <ConfirmButton message="Remove this clip strip?" className="btn-light">Remove</ConfirmButton>
+              <SubmitButton busy="Removing…" confirm="Remove this clip strip?" className="btn-light">Remove</SubmitButton>
             </form>
           ))}
           {posts.length > 0 ? (
@@ -70,7 +70,7 @@ export default async function BaySetup({ params, searchParams }: PageProps<"/bay
               </div>
               <label className="field">SKU<input className="input" name="sku" inputMode="numeric" /></label>
               <label className="field">Item<input className="input" name="item" maxLength={120} /></label>
-              <button className="btn">Add clip strip</button>
+              <SubmitButton className="btn">Add clip strip</SubmitButton>
             </form>
           ) : <p className="muted">Both usable posts are taken.</p>}
         </section>
@@ -107,14 +107,14 @@ export default async function BaySetup({ params, searchParams }: PageProps<"/bay
               </div>
             ))}
             <p className="muted">Save to get another blank SKU row. Clear a SKU to remove it.</p>
-            <button className="btn">Save wing stack</button>
+            <SubmitButton className="btn">Save wing stack</SubmitButton>
           </form>
           {stack && (
             <form action={removeFixture}>
               <input type="hidden" name="spot" value={spot.id} />
               <input type="hidden" name="id" value={stack.id} />
               <input type="hidden" name="kind" value="stack" />
-              <ConfirmButton message="Remove this wing stack?" className="btn-light w-full">Remove wing stack</ConfirmButton>
+              <SubmitButton busy="Removing…" confirm="Remove this wing stack?" className="btn-light w-full">Remove wing stack</SubmitButton>
             </form>
           )}
         </section>

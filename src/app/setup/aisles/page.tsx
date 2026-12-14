@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Back } from "@/components/Back";
@@ -34,7 +35,7 @@ export default async function Aisles({ searchParams }: PageProps<"/setup/aisles"
           <input className="input" name="labels" placeholder="10, 11, 12" required />
         </label>
         <p className="muted">Each starts with 20 bays and 2 end caps. Tap an aisle to change it.</p>
-        <button className="btn">Add</button>
+        <SubmitButton className="btn">Add</SubmitButton>
       </form>
     </main>
   );
