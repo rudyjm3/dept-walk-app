@@ -15,7 +15,9 @@ export default async function Stats({ searchParams }: PageProps<"/stats">) {
   const { list, current } = await getDepartments(supabase);
   const { week: raw, error } = await searchParams;
   const lastWeek = addDays(workWeek(today()).start, -7);
-  const week = typeof raw === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? workWeek(raw).start : lastWeek;
+  // The report covers a finished week, so the list starts at last week and goes back half a year.
+  const weeks = Array.from({ length: 26 }, (_, i) => addDays(lastWeek, -7 * i));
+  const week = typeof raw === "string" && weeks.includes(raw) ? raw : lastWeek;
 
   let totals: DeptWeek | null = null;
   let rows: AssocWeek[] = [];
@@ -46,8 +48,14 @@ export default async function Stats({ searchParams }: PageProps<"/stats">) {
       <Notice error={error} />
 
       <form className="card" action="/stats">
-        <label className="field">Any day in the week (Mon to Sun)
-          <input className="input" type="date" name="week" defaultValue={week} />
+        <label className="field">Week
+          <select key={week} className="input" name="week" defaultValue={week}>
+            {weeks.map((w) => (
+              <option key={w} value={w}>
+                {shortDate(w)} – {shortDate(addDays(w, 6))}{w === lastWeek && " (last week)"}
+              </option>
+            ))}
+          </select>
         </label>
         <button className="btn-light">Show that week</button>
       </form>

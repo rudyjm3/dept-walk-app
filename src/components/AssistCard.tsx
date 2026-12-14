@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { weekEnds } from "@/lib/dates";
 import { inPeriod } from "@/lib/periods";
 import { byWeek, GOAL, rateOver, sum, totalsOver, type AssocWeek, type DeptWeek } from "@/lib/week-stats";
 import { AssistChart } from "./AssistChart";
@@ -14,8 +15,10 @@ export function AssistCard({ range, depts, rows, names }: {
     .sort((a, b) => (b.assists ?? 0) - (a.assists ?? 0) || (names.get(a.associate_id) ?? "").localeCompare(names.get(b.associate_id) ?? ""));
   const trend = byWeek(depts, rows);
   const split = trend.filter((t) => inPeriod(t.week, range));
-  // A single week makes no line, so short periods show the weeks leading up to them.
+  // One week has nothing to compare with, so short periods also show the weeks leading up to them.
   const charted = split.length > 1 ? split : trend.filter((t) => t.week <= range.to).slice(-8);
+  // The days the totals cover: every week in the period that has something entered.
+  const covered = [...new Set([...weeks, ...mineRows].map((r) => r.week_start))].sort();
   const rate = (label: string, key: "claimed" | "completed") => {
     const part = totals?.[key] ?? null;
     const p = rateOver(weeks, key);
@@ -34,7 +37,9 @@ export function AssistCard({ range, depts, rows, names }: {
     <section className="card">
       <div>
         <h2>In-Aisle Assistance</h2>
-        <p className="muted">{range.label}, weeks starting in this period</p>
+        <p className="muted">
+          {range.label}{covered.length > 0 && `: ${weekEnds(covered[0], covered[covered.length - 1]).join(" – ")}`}
+        </p>
       </div>
       {!totals && !mine.length && <p className="muted">Nothing entered for this period yet.</p>}
       {totals && (
@@ -61,7 +66,7 @@ export function AssistCard({ range, depts, rows, names }: {
           </tbody>
         </table>
       )}
-      {charted.length > 0 && <><h2>By week</h2><AssistChart weeks={charted} /></>}
+      {charted.length > 0 && <AssistChart weeks={charted} period={split} />}
       <Link href="/stats" className="btn-light">Enter stats</Link>
     </section>
   );

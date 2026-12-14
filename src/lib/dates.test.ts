@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { today, workWeek } from "./dates";
+import { today, weekEnds, workWeek } from "./dates";
 import { sortAisles, spotCode } from "./spots";
 import { checksFor } from "./checks";
 import { safePath } from "./form";
@@ -43,5 +43,12 @@ describe("redirect safety", () => {
     expect(safePath("/\\evil.test")).toBe("/");
     expect(safePath("https://evil.test")).toBe("/");
     expect(safePath("/walk/abc-1")).toBe("/walk/abc-1");
+  });
+});
+
+describe("weekEnds", () => {
+  it("gives the Monday and Sunday of one week or a run of weeks", () => {
+    expect(weekEnds("2026-12-07")).toEqual(["12/7", "12/13"]);
+    expect(weekEnds("2026-11-30", "2026-12-28")).toEqual(["11/30", "1/3"]);
   });
 });

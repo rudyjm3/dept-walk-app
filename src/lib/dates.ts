@@ -24,6 +24,11 @@ export function shortDate(date: string): string {
   });
 }
 
+const monthDay = (date: string) => `${Number(date.slice(5, 7))}/${Number(date.slice(8))}`;
+
+/** The two ends of the work weeks from `first` to `last` (both Mondays), such as ["12/7", "12/13"]. */
+export const weekEnds = (first: string, last = first): [string, string] => [monthDay(first), monthDay(addDays(last, 6))];
+
 /** First day of the month before the one `date` is in. */
 export function lastMonth(date: string): string {
   const d = new Date(`${date.slice(0, 7)}-01T12:00:00Z`);
