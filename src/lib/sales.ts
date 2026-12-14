@@ -41,6 +41,9 @@ export function checkDraft(draft: Draft) {
   const bad = (row: object) => Object.values(row).some((v) => Number.isNaN(v));
 
   for (const rank of RANKS) {
+    // Typed figures must not be dropped just because the bay was not picked.
+    if (draft.bays[rank].some((b) => !b.spot && NUMBERS.some((k) => b[k].trim())))
+      return { error: `Pick the bay for each ${rank} bay line with numbers.` };
     const picked = draft.bays[rank].filter((b) => b.spot);
     if (!picked.length) return { error: `Pick at least one ${rank} bay.` };
     if (new Set(picked.map((b) => b.spot)).size !== picked.length) return { error: `A ${rank} bay is listed twice.` };

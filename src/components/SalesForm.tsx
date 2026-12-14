@@ -84,6 +84,11 @@ export function SalesForm({ aisle, kind, start, bays, known, initial, saved }: {
                 </select>
               </label>
               <Figures line={line} set={(patch) => setBay(rank, i, patch)} />
+              {draft.bays[rank].length > 1 && (
+                <button type="button" className="chip self-end" onClick={() => update((d) => ({ ...d, bays: { ...d.bays, [rank]: d.bays[rank].filter((_, n) => n !== i) } }))}>
+                  Remove this bay
+                </button>
+              )}
             </div>
           ))}
           {draft.bays[rank].length < 3 && (

@@ -24,6 +24,13 @@ describe("sales review", () => {
     expect(checkDraft({ ...draft, bays: { ...draft.bays, bottom: [] } }).error).toMatch(/bottom bay/);
     expect(checkDraft({ ...draft, skus: { top: [{ ...EMPTY_SKU, sku: "456987", spot: "z" }], bottom: [] } }).error).toMatch(/which of your bays/);
   });
+  it("takes 1 to 3 bays each and never drops typed figures", () => {
+    const three = ["a", "b", "c"].map((spot) => ({ ...EMPTY_BAY, spot }));
+    const out = checkDraft({ ...draft, bays: { top: three, bottom: [{ ...EMPTY_BAY, spot: "d" }] }, skus: { top: [], bottom: [] } });
+    expect(out.bays).toHaveLength(4);
+    const stray = { ...draft.bays, top: [...draft.bays.top, { ...EMPTY_BAY, sales: "10" }] };
+    expect(checkDraft({ ...draft, bays: stray }).error).toMatch(/Pick the bay/);
+  });
   it("finds last month across a new year", () => {
     expect(lastMonth("2027-01-05")).toBe("2026-12-01");
   });
