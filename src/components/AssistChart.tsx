@@ -77,7 +77,9 @@ function Pie({ weeks }: { weeks: Week[] }) {
 
 function Bars({ weeks }: { weeks: Week[] }) {
   const top = Math.max(5, ...weeks.flatMap((w) => [w.mine, w.store]));
-  const slot = 318 / weeks.length;
+  // A week never gets narrower than its label: a long period makes the graph wider, to scroll.
+  const slot = Math.max(318 / weeks.length, 40);
+  const full = Math.max(342, 24 + slot * weeks.length);
   const x = (i: number) => 21 + slot * (i + 0.5);
   const width = Math.min(34, (slot - 8) / 2);
   const y = (v: number) => 100 - (v / top) * 85;
@@ -87,11 +89,13 @@ function Bars({ weeks }: { weeks: Week[] }) {
         <span className="flex items-center gap-1"><span className="h-3 w-3" style={{ background: MINE }} />Your associates</span>
         <span className="flex items-center gap-1"><span className="h-3 w-3" style={{ background: STORE }} />Rest of store</span>
       </div>
-      <svg viewBox="0 0 342 130" className="h-auto w-full" role="img"
+      {/* Reversed so that a wide graph opens at the newest week. */}
+      <div className="flex flex-row-reverse overflow-x-auto">
+      <svg viewBox={`0 0 ${full} 130`} className="h-auto shrink-0" style={{ width: `${(full / 342) * 100}%` }} role="img"
         aria-label={weeks.map((w) => `Week of ${shortDate(w.week)}: yours ${w.mine}, rest of store ${w.store}`).join(". ")}>
         {[0, top].map((v) => (
           <g key={v}>
-            <line x1="18" x2="342" y1={y(v)} y2={y(v)} stroke="#d9ddd6" />
+            <line x1="18" x2={full} y1={y(v)} y2={y(v)} stroke="#d9ddd6" />
             <text x="0" y={y(v) + 4} fontSize="10" fill="#4f5b66">{v}</text>
           </g>
         ))}
@@ -115,6 +119,8 @@ function Bars({ weeks }: { weeks: Week[] }) {
           );
         })}
       </svg>
+      </div>
+      {full > 342 && <p className="muted">Swipe to see earlier weeks.</p>}
     </>
   );
 }
