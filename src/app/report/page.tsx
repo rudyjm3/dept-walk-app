@@ -1,5 +1,6 @@
 import { Back } from "@/components/Back";
 import { DepartmentSwitcher } from "@/components/DepartmentSwitcher";
+import { ReportView } from "@/components/ReportView";
 import { SharePdf } from "@/components/SharePdf";
 import { addDays, shortDate, today, workWeek } from "@/lib/dates";
 import { getDepartments } from "@/lib/department";
@@ -43,21 +44,7 @@ export default async function Report({ searchParams }: PageProps<"/report">) {
           <p className="muted">Open items are as they stand now. Sales are from the latest review saved.</p>
           <SharePdf url={url} name={`${pages.length === 1 ? pages[0].name : `Department ${current!.number}`} ${week}`} />
           <a href={url} className="btn-light" download>Download PDF</a>
-          {pages.map((p, n) => (
-            <article key={n} className="card !gap-3">
-              <div>
-                <h2 className="text-lg">{p.title}</h2>
-                <p className="muted">{p.subtitle}</p>
-              </div>
-              {p.blocks.map((b, i) => (
-                <section key={i} className={`${b.boxed ? "rounded-lg border border-[#4f5b66] p-2" : ""} ${b.danger ? "text-[#b91c1c]" : ""}`}>
-                  <h3 className="font-bold">{b.heading}</h3>
-                  {b.lines.map((line, n) => <p key={n} className="text-sm">{line}</p>)}
-                </section>
-              ))}
-              <p className="muted border-t border-[#d9ddd6] pt-2">Sign-off: daily responsibilities, reviewed with, date</p>
-            </article>
-          ))}
+          {pages.map((p, n) => <ReportView key={n} page={p} />)}
         </>
       )}
       {current && people.length === 0 && <p className="muted">Add associates first.</p>}

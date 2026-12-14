@@ -21,7 +21,11 @@ describe("report", () => {
     expect([1, 2, 3, 4, 11, 21].map(ordinal)).toEqual(["1st", "2nd", "3rd", "4th", "11th", "21st"]);
   });
   it("groups problems and picks what to help with first", () => {
-    expect(toFix([item("13-001", "Clean", { note: "boxes" }), item("13-003", "Clean")])).toEqual(["Clean: 13-001, 13-003 (boxes)"]);
+    expect(toFix([item("13-EC1", "Clean"), item("13-010", "Clean"), item("13-003", "Clean", { note: "boxes" }), item("13-010", "Front")])).toEqual([
+      { lead: "13-003", rows: [{ text: "Clean", note: "boxes" }] },
+      { lead: "13-010", rows: [{ text: "Clean" }, { text: "Front" }] },
+      { lead: "13-EC1", rows: [{ text: "Clean" }] },
+    ]);
     const items = [item("1", "old"), item("2", "again", { repeat: true }), item("3", "trip", { safety: true }), item("4", "new")];
     expect(helpFirst(items, 3).map((i) => i.where)).toEqual(["3", "2", "1"]);
   });
@@ -31,9 +35,9 @@ describe("report", () => {
       aisles: [aisle("a", "13"), aisle("b", "14", [item("14-001", "x"), item("14-002", "y"), item("14-003", "z")]), aisle("c", "10")],
       mains: ["a"], supports: ["b", "c"],
     });
-    expect(page.blocks.map((b) => b.heading.split(",")[0])).toEqual(
-      ["Aisle 13: to fix", "Progress during the week", "Your numbers", "Also help with aisle 14", "Also help with aisle 10"]);
-    expect(page.blocks.find((b) => b.heading.endsWith("14"))!.lines).toContain("1 more open.");
+    expect(page.blocks.map((b) => b.heading.split(",")[0])).toEqual(["To fix", "Progress during the week", "Mon", "Aisle 14", "Aisle 10"]);
+    expect(page.blocks.flatMap((b) => b.group ?? [])).toEqual(["Aisle 13: your main aisle", "Your numbers", "Also help with"]);
+    expect(page.blocks.find((b) => b.heading === "Aisle 14")!.entries.at(-1)).toEqual({ rows: [{ text: "1 more open." }] });
   });
   it("makes one sheet for a normal page and copes with odd characters and a flood of items", async () => {
     const make = (count: number) => buildPage({
