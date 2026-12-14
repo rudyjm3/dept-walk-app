@@ -182,6 +182,7 @@ export default async function Dashboard() {
       <nav className="grid grid-cols-2 gap-2">
         <Link href="/audit" className="btn-light">Bear tag audit</Link>
         <Link href="/stats" className="btn-light">Associate stats</Link>
+        <Link href="/report" className="btn-light">Associate report</Link>
         <Link href="/sales" className="btn-light">Sales review</Link>
         <Link href="/setup/associates" className="btn-light">Associates</Link>
         <Link href="/setup/aisles" className="btn-light">Aisles</Link>
