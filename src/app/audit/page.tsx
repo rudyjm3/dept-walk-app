@@ -1,10 +1,11 @@
 import { SubmitButton } from "@/components/SubmitButton";
 import Link from "next/link";
+import { Fragment } from "react";
 import { Back } from "@/components/Back";
 import { DepartmentSwitcher } from "@/components/DepartmentSwitcher";
 import { Notice } from "@/components/Notice";
 import { OpenList } from "@/components/OpenList";
-import { AUDIT_ISSUES } from "@/lib/audit";
+import { AUDIT_ISSUES, auditOrder, orderSpots } from "@/lib/audit";
 import { loadAudit } from "@/lib/audit-data";
 import { addDays, shortDate, today, workWeek } from "@/lib/dates";
 import { getDepartments } from "@/lib/department";
@@ -16,11 +17,14 @@ import { markSpot } from "./actions";
 export default async function Audit({ searchParams }: PageProps<"/audit">) {
   const supabase = await requireUser();
   const { list, current } = await getDepartments(supabase);
-  const { aisle: aisleId, spot: spotId, error } = await searchParams;
+  const { aisle: aisleId, spot: spotId, order: orderParam, error } = await searchParams;
+  const order = auditOrder(orderParam);
+  const o = order === "sides" ? "&order=sides" : "";
   const week = workWeek(today()).start;
   const aisles = current ? await loadAudit(supabase, current.id, week) : [];
   const aisle = aisles.find((a) => a.id === aisleId) ?? aisles.find((a) => a.checked < a.total) ?? aisles[0];
-  const spot = aisle?.spots.find((s) => s.id === spotId) ?? aisle?.spots.find((s) => !aisle.marks.has(s.id)) ?? aisle?.spots[0];
+  const walk = aisle ? orderSpots(aisle.spots, order) : [];
+  const spot = walk.find((s) => s.id === spotId) ?? walk.find((s) => !aisle!.marks.has(s.id)) ?? walk[0];
   const mark = spot && aisle.marks.get(spot.id);
   const problems = current ? await loadAuditItems(supabase, current.id) : [];
   const done = aisles.filter((a) => a.checked === a.total).length;
@@ -41,7 +45,7 @@ export default async function Audit({ searchParams }: PageProps<"/audit">) {
           <section className="card">
             <div className="flex justify-between gap-2"><span>Aisles done</span><strong>{done} of {aisles.length}</strong></div>
             {aisles.map((a) => (
-              <Link key={a.id} href={`/audit?aisle=${a.id}`} scroll={false}
+              <Link key={a.id} href={`/audit?aisle=${a.id}${o}`} scroll={false}
                 className={`flex min-h-11 items-center justify-between gap-2 rounded-lg px-2 text-sm font-semibold ${a.id === aisle.id ? "border-2 border-[#17212b]" : "border border-[#d9ddd6]"} ${a.checked === a.total ? "bg-[#dcefe0]" : "bg-white"}`}>
                 <span>Aisle {a.label}</span>
                 <span>
@@ -59,6 +63,7 @@ export default async function Audit({ searchParams }: PageProps<"/audit">) {
               <input type="hidden" name="department" value={current!.id} />
               <input type="hidden" name="aisle" value={aisle.id} />
               <input type="hidden" name="spot" value={spot.id} />
+              <input type="hidden" name="order" value={order} />
               <SubmitButton className="btn" name="what" value="good">All tags correct</SubmitButton>
               {AUDIT_ISSUES.map((issue) => (
                 <label key={issue} className="chip pick text-center">
@@ -76,21 +81,34 @@ export default async function Audit({ searchParams }: PageProps<"/audit">) {
 
           <section className="card">
             <h2>Aisle {aisle.label}</h2>
+            <div className="grid grid-cols-2 gap-1" role="group" aria-label="Order of the bays">
+              {([["bay", "In bay order"], ["sides", "Odd side, then even"]] as const).map(([v, label]) => (
+                <Link key={v} href={`/audit?aisle=${aisle.id}&spot=${spot.id}${v === "sides" ? "&order=sides" : ""}`} scroll={false}
+                  aria-current={order === v} className={`chip text-center ${order === v ? "!border-[#17212b] !bg-[#17212b] text-white" : ""}`}>
+                  {label}
+                </Link>
+              ))}
+            </div>
             <div className="grid grid-cols-4 gap-1">
-              {aisle.spots.map((s) => {
+              {walk.map((s, i) => {
+                const startsEven = order === "sides" && s.kind === "bay" && s.num % 2 === 0 && !(walk[i - 1]?.kind === "bay" && walk[i - 1].num % 2 === 0);
                 const m = aisle.marks.get(s.id);
                 const color = m ? (m.issues.length ? "!border-[#b91c1c] !bg-[#b91c1c] text-white" : "!border-[#166534] !bg-[#166534] text-white") : "";
                 const code = spotCode(aisle.label, s.kind, s.num);
+                const gap = startsEven && i > 0 ? <div key={`gap-${s.id}`} className="col-span-4 my-1 border-t border-[#d9ddd6]" /> : null;
                 return (
-                  <Link key={s.id} href={`/audit?aisle=${aisle.id}&spot=${s.id}`}
+                  <Fragment key={s.id}>
+                  {gap}
+                  <Link href={`/audit?aisle=${aisle.id}&spot=${s.id}${o}`}
                     aria-label={`${code}, ${m ? (m.issues.length ? "needs a fix" : "checked") : "not checked"}`}
                     className={`chip !px-0 ${color} ${s.id === spot.id ? "outline outline-[3px] outline-[#17212b]" : ""}`}>
                     {code}
                   </Link>
+                  </Fragment>
                 );
               })}
             </div>
-            <p className="muted">Green is checked, red needs a fix, white is not checked. Bays with no overhead are left out.</p>
+            <p className="muted">Green is checked, red needs a fix, white is not checked. Bays with no overhead are left out.{order === "sides" && " Odd bays are on the right, even bays on the left."}</p>
           </section>
         </>
       )}

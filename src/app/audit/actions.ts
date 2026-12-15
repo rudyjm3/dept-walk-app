@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { AUDIT_ISSUES, nextUnchecked } from "@/lib/audit";
+import { AUDIT_ISSUES, auditOrder, nextUnchecked } from "@/lib/audit";
 import { loadAudit } from "@/lib/audit-data";
 import { today, workWeek } from "@/lib/dates";
 import { text } from "@/lib/form";
@@ -13,7 +13,9 @@ export async function markSpot(form: FormData) {
   const aisle = text(form, "aisle");
   const spot = text(form, "spot");
   const what = text(form, "what"); // good, problem or clear
-  const back = `/audit?aisle=${aisle}&spot=${spot}`;
+  const order = auditOrder(text(form, "order"));
+  const o = order === "sides" ? "&order=sides" : "";
+  const back = `/audit?aisle=${aisle}&spot=${spot}${o}`;
   const issues = what === "problem" ? AUDIT_ISSUES.filter((i) => form.getAll("issue").includes(i)) : [];
   if (what === "problem" && !issues.length) redirect(`${back}&error=Pick+what+is+wrong+first.`);
   const week = workWeek(today()).start;
@@ -25,6 +27,6 @@ export async function markSpot(form: FormData) {
   await flash(what === "good" ? "Bay marked correct." : what === "problem" ? "Problem saved." : "Mark cleared.");
   if (what === "clear") redirect(back);
   const found = (await loadAudit(supabase, text(form, "department"), week)).find((a) => a.id === aisle);
-  const next = found && nextUnchecked(found.spots, found.marks, spot);
-  redirect(next ? `/audit?aisle=${aisle}&spot=${next}` : `/audit?aisle=${aisle}`);
+  const next = found && nextUnchecked(found.spots, found.marks, spot, order);
+  redirect(next ? `/audit?aisle=${aisle}&spot=${next}${o}` : `/audit?aisle=${aisle}${o}`);
 }
