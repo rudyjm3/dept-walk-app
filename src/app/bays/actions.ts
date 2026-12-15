@@ -24,11 +24,20 @@ export async function saveFlag(form: FormData) {
   if (sku === null) fail(path, "A SKU is 6 or 10 digits.");
   const row = { issues, sku, note: text(form, "note").slice(0, 1000) };
   const id = text(form, "id");
+  // A clip strip or wing stack may have been moved since this form opened: flag it where it is now.
+  let flagSpot = spot;
+  const [kind, fixtureId] = place.split(":");
+  if (!id && (kind === "strip" || kind === "stack")) {
+    const { data } = await supabase.from(kind === "strip" ? "clip_strips" : "wing_stacks")
+      .select("spot_id").eq("id", fixtureId).eq("active", true).maybeSingle();
+    if (!data) fail(path, "That item was removed. Reopen the bay and try again.");
+    flagSpot = data.spot_id;
+  }
   const { error } = id
     ? await supabase.from("flags").update(row).eq("id", id)
-    : await supabase.from("flags").insert({ ...row, spot_id: spot, place });
+    : await supabase.from("flags").insert({ ...row, spot_id: flagSpot, place });
   if (error) fail(path, "The flag did not save. Try again.");
-  if (!id) await startDayWalk(supabase, spot);
+  if (!id) await startDayWalk(supabase, flagSpot);
   await flash(id ? "Flag updated." : "Flag saved.");
   redirect(path);
 }
