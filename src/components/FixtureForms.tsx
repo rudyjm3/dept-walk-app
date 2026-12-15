@@ -34,6 +34,7 @@ export function StackForm({ stack, types, spot, back = "" }: { stack?: Stack; ty
     <form key={JSON.stringify(stack ?? null)} action={saveStack} className="flex flex-col gap-2">
       <input type="hidden" name="spot" value={spot} />
       <input type="hidden" name="back" value={back} />
+      <input type="hidden" name="id" value={stack?.id ?? ""} />
       <div className="flex items-end gap-2">
         {stack && <StackMark type={types.find((t) => t.id === stack.type_id)} code={stack.map_code} department="" size={44} />}
         <label className="field flex-1">Type

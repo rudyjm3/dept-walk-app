@@ -16,7 +16,7 @@ export async function loadBay(supabase: SupabaseClient, spotId: string) {
   const aisle = (spot as unknown as BaySpot).aisles;
   const [strips, stacks, types, others] = await Promise.all([
     supabase.from("clip_strips").select(STRIP_COLUMNS).eq("spot_id", spotId).eq("active", true),
-    supabase.from("wing_stacks").select(STACK_COLUMNS).eq("spot_id", spotId).eq("active", true).maybeSingle(),
+    supabase.from("wing_stacks").select(STACK_COLUMNS).eq("spot_id", spotId).eq("active", true).order("id"),
     supabase.from("wing_stack_types").select("id, name, color").order("name"),
     loadWalkthroughs(supabase, aisle.department_id),
   ]);
@@ -26,7 +26,8 @@ export async function loadBay(supabase: SupabaseClient, spotId: string) {
   return {
     spot: { ...(spot as unknown as BaySpot), aisles: shareWalkthroughs(aisle, others) },
     strips: (strips.data ?? []) as Strip[],
-    stack: (stacks.data ?? undefined) as Stack | undefined,
+    /** Normally one; more than one means two were put in the same bay. */
+    stacks: (stacks.data ?? []) as Stack[],
     types: wingTypes,
     mappedColor: wingTypes.find((t) => t.name.startsWith("CMAP"))?.color ?? "#1d4ed8",
   };

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Fragment } from "react";
 import { rackCaps, type Block, type MapAisle, type Row } from "@/lib/dept-map";
-import { textOn, type Stack, type Strip, type WingType } from "@/lib/fixtures";
+import { fixtureConflicts, textOn, type Stack, type Strip, type WingType } from "@/lib/fixtures";
 import { spotCode, type Spot } from "@/lib/spots";
 
 type Props = {
@@ -22,6 +22,7 @@ export function DepartmentMap({ blocks, strips, stacks, types, flags, mappedColo
     const stack = stacks.find((s) => s.spot_id === spot.id);
     const color = types.find((t) => t.id === stack?.type_id)?.color ?? "#ffffff";
     // Items from another department carry its number.
+    const warn = fixtureConflicts(mine, stacks.filter((s) => s.spot_id === spot.id));
     const others = [...new Set([...mine.map((s) => s.other_department), ...(stack?.wing_stack_skus.map((k) => k.other_department) ?? [])].filter(Boolean))];
     return (
       <Link key={spot.id} href={`/bays/${spot.id}`}
@@ -35,6 +36,7 @@ export function DepartmentMap({ blocks, strips, stacks, types, flags, mappedColo
           </span>
         )}
         {others.length > 0 && <span className="rounded px-0.5 text-[9px] leading-3" style={{ background: "#17212b", color: textOn("#17212b") }} aria-hidden>{others.join(" ")}</span>}
+        {warn.length > 0 && <span role="img" aria-label={warn.join(". ")} className="absolute -left-1 -top-1 rounded bg-[#b91c1c] px-1 text-[10px] leading-3 text-white">!</span>}
         {open > 0 && <span className={`rounded bg-[#9a3412] px-1 text-[10px] leading-3 text-white ${spot.kind === "bay" ? "" : "absolute -right-1 -top-1"}`}>{open}</span>}
       </Link>
     );

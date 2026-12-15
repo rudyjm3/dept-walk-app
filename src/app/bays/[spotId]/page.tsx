@@ -8,7 +8,7 @@ import { BayDiagram } from "@/components/BayDiagram";
 import { Notice } from "@/components/Notice";
 import { finishItem } from "@/app/open/actions";
 import { loadBay } from "@/lib/bay-data";
-import { FLAG_COLUMNS, stripLabel, type Flag } from "@/lib/fixtures";
+import { FLAG_COLUMNS, fixtureConflicts, stripLabel, type Flag } from "@/lib/fixtures";
 import { issuesFor, levelName, ZONES } from "@/lib/issues";
 import { AUDIT_PLACE, loadDoneItems } from "@/lib/open-items";
 import { formatSku } from "@/lib/sku";
@@ -19,7 +19,7 @@ import { fixFlag, saveFlag } from "../actions";
 export default async function BayView({ params, searchParams }: PageProps<"/bays/[spotId]">) {
   const { spotId } = await params;
   const supabase = await requireUser();
-  const { spot, strips, stack, types, mappedColor } = await loadBay(supabase, spotId);
+  const { spot, strips, stacks, types, mappedColor } = await loadBay(supabase, spotId);
   const { data, error: loadError } = await supabase.from("flags").select(FLAG_COLUMNS)
     .eq("spot_id", spotId).neq("place", AUDIT_PLACE).is("fixed_at", null).order("created_at");
   if (loadError) throw new Error(loadError.message);
@@ -35,7 +35,8 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
       const s = strips.find((x) => x.id === a);
       return s ? { where: `Clip strip ${stripLabel(s)}, ${s.post} post`, info: [s.item, formatSku(s.sku)].filter(Boolean).join(" · ") } : null;
     }
-    if (kind === "stack" && stack?.id === a) {
+    const stack = kind === "stack" ? stacks.find((x) => x.id === a) : undefined;
+    if (stack) {
       return { where: "Wing stack", info: stack.wing_stack_skus.map((k) => [k.description, formatSku(k.sku)].filter(Boolean).join(" ")).join(" · ") };
     }
     return kind === "walk" ? { where: "From walk", info: "" } : null;
@@ -58,7 +59,12 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
       </div>
       <BackToWalk aisleId={spot.aisles.id} />
       <Notice error={error} />
-      <BayDiagram spot={spot} strips={strips} stack={stack} types={types} flags={flags} mappedColor={mappedColor} selected={place} front={front} />
+      {fixtureConflicts(strips, stacks).map((w) => (
+        <p key={w} role="alert" className="rounded-lg border-2 border-[#b91c1c] bg-[#fbe8e8] px-3 py-2 font-semibold text-[#b91c1c]">
+          ⚠ {w}. Open one to move or remove it.
+        </p>
+      ))}
+      <BayDiagram spot={spot} strips={strips} stacks={stacks} types={types} flags={flags} mappedColor={mappedColor} selected={place} front={front} />
 
       {selected && (
         <form key={`${place}:${current?.id}`} action={saveFlag} className="card !border-2 !border-[#17212b]">

@@ -24,11 +24,20 @@ export async function saveFlag(form: FormData) {
   if (sku === null) fail(path, "A SKU is 6 or 10 digits.");
   const row = { issues, sku, note: text(form, "note").slice(0, 1000) };
   const id = text(form, "id");
+  // A clip strip or wing stack may have been moved since this form opened: flag it where it is now.
+  let flagSpot = spot;
+  const [kind, fixtureId] = place.split(":");
+  if (!id && (kind === "strip" || kind === "stack")) {
+    const { data } = await supabase.from(kind === "strip" ? "clip_strips" : "wing_stacks")
+      .select("spot_id").eq("id", fixtureId).eq("active", true).maybeSingle();
+    if (!data) fail(path, "That item was removed. Reopen the bay and try again.");
+    flagSpot = data.spot_id;
+  }
   const { error } = id
     ? await supabase.from("flags").update(row).eq("id", id)
-    : await supabase.from("flags").insert({ ...row, spot_id: spot, place });
+    : await supabase.from("flags").insert({ ...row, spot_id: flagSpot, place });
   if (error) fail(path, "The flag did not save. Try again.");
-  if (!id) await startDayWalk(supabase, spot);
+  if (!id) await startDayWalk(supabase, flagSpot);
   await flash(id ? "Flag updated." : "Flag saved.");
   redirect(path);
 }
@@ -81,6 +90,22 @@ export async function updateStrip(form: FormData) {
   redirect(path);
 }
 
+/** Moves a clip strip or wing stack to another bay of the department. */
+export async function moveFixture(form: FormData) {
+  const supabase = await requireUser();
+  const kind = text(form, "kind") === "strip" ? "strip" : "stack";
+  const id = text(form, "id");
+  const here = `/fixtures/${kind}/${id}`;
+  const spot = text(form, "spot");
+  if (!spot) fail(here, "Choose the bay to move it to.");
+  const { error } = await supabase.rpc("move_fixture", {
+    p_kind: kind, p_id: id, p_spot: spot, p_side: text(form, "side") === "right" ? "right" : "left",
+  });
+  if (error) fail(here, "Could not move it. It needs a bay in the same department.");
+  await flash("Moved.");
+  redirect(here);
+}
+
 /** Removing keeps the history, and closes anything still open on it. */
 export async function removeFixture(form: FormData) {
   const supabase = await requireUser();
@@ -113,6 +138,7 @@ export async function saveStack(form: FormData) {
     p_spot: spot, p_type: text(form, "type") || null, p_code: Number(text(form, "code")) || null,
     p_location: text(form, "location"), p_start: start, p_end: end, p_skus: skus,
     p_side: text(form, "side") === "right" ? "right" : "left",
+    p_id: text(form, "id") || null,
   });
   if (error) fail(path, "Could not save the wing stack.");
   await flash("Wing stack saved.");
