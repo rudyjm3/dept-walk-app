@@ -53,12 +53,12 @@ export function DepartmentMap({ blocks, strips, stacks, types, flags, mappedColo
       <div key={spot.id} className="relative flex w-12 flex-none">
         {tile(spot, r.aisle, "w-12 bg-white", String(spot.num), "min-h-14")}
         {strips.filter((s) => s.spot_id === spot.id).map((s) => (
-          <span key={s.id} aria-hidden className={`pointer-events-none absolute z-10 size-3 rounded-full border-2 ${post(s.post)} ${up ? "top-1" : "bottom-1"}`}
-            style={{ background: s.mapped ? mappedColor : "#ffffff", borderColor: s.mapped ? mappedColor : "#4f5b66", boxShadow: ring(`strip:${s.id}`) }} />
+          <Link key={s.id} href={`/fixtures/strip/${s.id}`} aria-label="Clip strip" className={`absolute z-10 size-3 rounded-full border-2 before:absolute before:-inset-2 before:content-[''] ${post(s.post)} ${up ? "top-1" : "bottom-1"}`}
+            style={{ background: s.mapped ? mappedColor : "#ffffff", borderColor: s.mapped ? mappedColor : "#4f5b66", boxShadow: ring(`strip:${s.id}`) }}></Link>
         ))}
         {stack && (
-          <span aria-hidden className={`pointer-events-none absolute z-20 size-4 rounded-sm border-2 ${post(stack.side)} ${up ? "-top-[18px]" : "-bottom-[18px]"}`}
-            style={{ background: color, borderColor: color === "#ffffff" ? "#4f5b66" : color, boxShadow: ring(`stack:${stack.id}`) }} />
+          <Link href={`/fixtures/stack/${stack.id}`} aria-label="Wing stack" className={`absolute z-20 size-4 rounded-sm border-2 before:absolute before:-inset-2 before:content-[''] ${post(stack.side)} ${up ? "-top-[18px]" : "-bottom-[18px]"}`}
+            style={{ background: color, borderColor: color === "#ffffff" ? "#4f5b66" : color, boxShadow: ring(`stack:${stack.id}`) }}></Link>
         )}
       </div>
     );

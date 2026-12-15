@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { today } from "@/lib/dates";
 import { startDayWalk } from "@/lib/day-walk";
 import { DEFAULT_TYPES } from "@/lib/fixtures";
-import { fail, text } from "@/lib/form";
+import { backTo, fail, text } from "@/lib/form";
 import { issuesFor } from "@/lib/issues";
 import { parseSku } from "@/lib/sku";
 import { flash } from "@/lib/flash";
@@ -16,7 +16,8 @@ export async function saveFlag(form: FormData) {
   const supabase = await requireUser();
   const spot = text(form, "spot");
   const place = text(form, "place");
-  const path = `/bays/${spot}`;
+  const path0 = `/bays/${spot}`;
+  const path = backTo(form, path0);
   const issues = form.getAll("issue").map(String).filter((i) => issuesFor(place).includes(i));
   const sku = parseSku(text(form, "sku"));
   if (!issues.length) fail(path, "Pick at least one problem, or tap Fixed.");
@@ -34,7 +35,8 @@ export async function saveFlag(form: FormData) {
 
 export async function fixFlag(form: FormData) {
   const supabase = await requireUser();
-  const path = `/bays/${text(form, "spot")}`;
+  const path0 = `/bays/${text(form, "spot")}`;
+  const path = backTo(form, path0);
   const { error } = await supabase.from("flags").update({ fixed_at: new Date().toISOString() }).eq("id", text(form, "id"));
   if (error) fail(path, "Could not mark it fixed.");
   await flash("Marked fixed.");
@@ -63,7 +65,8 @@ export async function addStrip(form: FormData) {
 /** Fills in or changes a clip strip, such as one tagged in bulk with no details yet. */
 export async function updateStrip(form: FormData) {
   const supabase = await requireUser();
-  const path = `/bays/${text(form, "spot")}/setup`;
+  const path0 = `/bays/${text(form, "spot")}/setup`;
+  const path = backTo(form, path0);
   const sku = parseSku(text(form, "sku"));
   if (sku === null) fail(path, "A SKU is 6 or 10 digits.");
   const mapped = text(form, "kind") === "mapped";
@@ -81,7 +84,7 @@ export async function updateStrip(form: FormData) {
 /** Removing keeps the history, and closes anything still open on it. */
 export async function removeFixture(form: FormData) {
   const supabase = await requireUser();
-  const path = `/bays/${text(form, "spot")}/setup`;
+  const path = backTo(form, `/bays/${text(form, "spot")}/setup`);
   const id = text(form, "id");
   const strip = text(form, "kind") === "strip";
   const { error } = await supabase.from(strip ? "clip_strips" : "wing_stacks").update({ active: false }).eq("id", id);
@@ -95,7 +98,8 @@ export async function removeFixture(form: FormData) {
 export async function saveStack(form: FormData) {
   const supabase = await requireUser();
   const spot = text(form, "spot");
-  const path = `/bays/${spot}/setup`;
+  const path0 = `/bays/${spot}/setup`;
+  const path = backTo(form, path0);
   const skus = form.getAll("sku").map((value, i) => ({
     sku: parseSku(String(value)),
     description: String(form.getAll("description")[i] ?? "").trim().slice(0, 120),
