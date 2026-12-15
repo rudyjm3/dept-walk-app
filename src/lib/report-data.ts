@@ -43,7 +43,7 @@ export async function loadReport(supabase: SupabaseClient, department: { id: str
   const from = `${addDays(week, -1)}T00:00:00Z`;
   const [flagRes, walkRes, reviewRes, skuRes] = await Promise.all([
     supabase.from("flags").select("created_at, fixed_at, spots!inner(aisle_id)")
-      .in("spots.aisle_id", ids).neq("place", AUDIT_PLACE).or(`created_at.gte.${from},fixed_at.gte.${from}`),
+      .in("spots.aisle_id", ids).eq("spots.other_department", "").neq("place", AUDIT_PLACE).or(`created_at.gte.${from},fixed_at.gte.${from}`),
     supabase.from("walks").select("aisle_id, walk_checks(check_key, walk_check_spots(spot_id))")
       .in("aisle_id", ids).gte("walked_on", addDays(today(), -27)),
     supabase.from("sales_reviews")

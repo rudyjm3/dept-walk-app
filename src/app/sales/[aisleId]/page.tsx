@@ -48,10 +48,12 @@ export default async function Review({ params, searchParams }: PageProps<"/sales
       .map((l) => ({ spot: l.spot_id, sku: formatSku(l.sku!), description: known[l.sku!] ?? "", ...figures(l) }));
     return lines.length ? lines : [EMPTY_SKU];
   };
+  const allowed = new Set((spotRows.data ?? []).map((s) => s.id as string));
+  const ours = <T extends { spot: string }>(lines: T[]) => lines.map((l) => (allowed.has(l.spot) ? l : { ...l, spot: "" }));
   const initial: Draft = {
     asOf: found?.data_as_of ?? now,
-    bays: { top: bayLines("top"), bottom: bayLines("bottom") },
-    skus: { top: skuLines("top"), bottom: skuLines("bottom") },
+    bays: { top: ours(bayLines("top")), bottom: ours(bayLines("bottom")) },
+    skus: { top: ours(skuLines("top")), bottom: ours(skuLines("bottom")) },
   };
 
   const main = (aisle.assignments as unknown as { role: string; end_date: string | null; associates: { name: string } }[])

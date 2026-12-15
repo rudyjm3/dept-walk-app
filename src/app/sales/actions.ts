@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { checkDraft, type Draft, type Kind } from "@/lib/sales";
+import { checkDraft, RANKS, type Draft, type Kind } from "@/lib/sales";
 import { text } from "@/lib/form";
 import { flash } from "@/lib/flash";
 import { requireUser } from "@/lib/supabase/server";
@@ -16,6 +16,14 @@ export async function saveReview(_: { error: string }, form: FormData) {
     draft = JSON.parse(text(form, "draft"));
   } catch {
     return { error: "Could not read the form. Try saving again." };
+  }
+  // A bay that now belongs to another department cannot stay in a review: it must be picked again.
+  const lines = [...RANKS.flatMap((r) => [...(draft.bays?.[r] ?? []), ...(draft.skus?.[r] ?? [])])];
+  const used = [...new Set(lines.map((l) => l.spot).filter(Boolean))];
+  if (used.length) {
+    const { data } = await supabase.from("spots").select("id").in("id", used).neq("other_department", "");
+    const gone = new Set((data ?? []).map((r) => r.id as string));
+    for (const l of lines) if (gone.has(l.spot)) l.spot = "";
   }
   const checked = checkDraft(draft);
   if (checked.error !== undefined) return { error: checked.error };
