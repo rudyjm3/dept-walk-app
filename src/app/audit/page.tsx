@@ -12,7 +12,7 @@ import { getDepartments } from "@/lib/department";
 import { loadAuditItems } from "@/lib/open-items";
 import { spotCode } from "@/lib/spots";
 import { requireUser } from "@/lib/supabase/server";
-import { markSpot } from "./actions";
+import { markAisle, markSpot } from "./actions";
 
 export default async function Audit({ searchParams }: PageProps<"/audit">) {
   const supabase = await requireUser();
@@ -45,14 +45,24 @@ export default async function Audit({ searchParams }: PageProps<"/audit">) {
           <section className="card">
             <div className="flex justify-between gap-2"><span>Aisles done</span><strong>{done} of {aisles.length}</strong></div>
             {aisles.map((a) => (
-              <Link key={a.id} href={`/audit?aisle=${a.id}${o}`} scroll={false}
-                className={`flex min-h-11 items-center justify-between gap-2 rounded-lg px-2 text-sm font-semibold ${a.id === aisle.id ? "border-2 border-[#17212b]" : "border border-[#d9ddd6]"} ${a.checked === a.total ? "bg-[#dcefe0]" : "bg-white"}`}>
-                <span>Aisle {a.label}</span>
-                <span>
-                  {a.checked === a.total ? "Done" : a.checked ? `${a.checked} of ${a.total} checked` : "Not started"}
-                  {a.toFix ? ` · ${a.toFix} to fix` : ""}
-                </span>
-              </Link>
+              <div key={a.id} className="flex items-stretch gap-1">
+                <Link href={`/audit?aisle=${a.id}${o}`} scroll={false}
+                  className={`flex min-h-11 flex-1 items-center justify-between gap-2 rounded-lg px-2 text-sm font-semibold ${a.id === aisle.id ? "border-2 border-[#17212b]" : "border border-[#d9ddd6]"} ${a.checked === a.total ? "bg-[#dcefe0]" : "bg-white"}`}>
+                  <span>Aisle {a.label}</span>
+                  <span>
+                    {a.checked === a.total ? "Done" : a.checked ? `${a.checked} of ${a.total} checked` : "Not started"}
+                    {a.toFix ? ` · ${a.toFix} to fix` : ""}
+                  </span>
+                </Link>
+                {a.checked < a.total && (
+                  <form action={markAisle}>
+                    <input type="hidden" name="department" value={current!.id} />
+                    <input type="hidden" name="aisle" value={a.id} />
+                    <input type="hidden" name="order" value={order} />
+                    <SubmitButton busy="…" name="what" value="good" confirm={`Mark ${a.total - a.checked} unchecked bays in aisle ${a.label} as correct?`} className="btn-light h-full !min-h-11 !px-2 text-sm">All good</SubmitButton>
+                  </form>
+                )}
+              </div>
             ))}
           </section>
 
@@ -108,6 +118,17 @@ export default async function Audit({ searchParams }: PageProps<"/audit">) {
                 );
               })}
             </div>
+            <form action={markAisle} className="grid grid-cols-2 gap-2">
+              <input type="hidden" name="department" value={current!.id} />
+              <input type="hidden" name="aisle" value={aisle.id} />
+              <input type="hidden" name="order" value={order} />
+              {aisle.checked < aisle.total && (
+                <SubmitButton busy="Saving…" name="what" value="good" confirm={`Mark the ${aisle.total - aisle.checked} unchecked bays in aisle ${aisle.label} as correct?`} className="btn-light">Mark rest of aisle good</SubmitButton>
+              )}
+              {aisle.checked > 0 && (
+                <SubmitButton busy="Clearing…" name="what" value="clear" confirm={`Clear all ${aisle.checked} marks in aisle ${aisle.label} this week? Problems saved from them will be removed too.`} className="btn-light">Clear whole aisle</SubmitButton>
+              )}
+            </form>
             <p className="muted">Green is checked, red needs a fix, white is not checked. Bays with no overhead are left out.{order === "sides" && " Odd bays are on the right, even bays on the left."}</p>
           </section>
         </>
