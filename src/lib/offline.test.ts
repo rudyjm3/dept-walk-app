@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { flush, type QueuedWalk, type SendResult } from "./offline";
 import { walkChecks } from "./walk-checks";
 
