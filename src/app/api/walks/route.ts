@@ -1,6 +1,6 @@
 import { today } from "@/lib/dates";
 import { apiAccess } from "@/lib/supabase/api";
-import { walkChecks } from "@/lib/walk-checks";
+import { excludedSpots, walkChecks } from "@/lib/walk-checks";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const reply = (status: number, body: object = {}) => Response.json(body, { status });
@@ -29,7 +29,7 @@ export async function POST(request: Request) {
 
   // Fills in the walk bay view started that day, if there is one.
   const { data, error } = await supabase.rpc("save_day_walk", {
-    p_client: body.id, p_aisle: body.aisle, p_on: on, p_checks: walkChecks(body.keys, body.entries), p_at: at,
+    p_client: body.id, p_aisle: body.aisle, p_on: on, p_checks: walkChecks(body.keys, body.entries, await excludedSpots(supabase, body.entries)), p_at: at,
   });
   // Bad data or a rule in the database turns it down; anything else is worth another try.
   if (error) return reply(/^(22|23|P0)/.test(error.code ?? "") ? 400 : 503);

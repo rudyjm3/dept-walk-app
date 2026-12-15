@@ -17,6 +17,17 @@ type Props = {
 export function DepartmentMap({ blocks, strips, stacks, types, flags, mappedColor }: Props) {
   /** Bays draw their clip strips and wing stack outside the box; caps show dots inside. */
   const tile = (spot: Spot, aisle: MapAisle, className: string, text: string, size = "min-h-14 flex-none") => {
+    // Another department's bay: kept for orientation, not ours to open.
+    if (spot.other_department) {
+      const width = className.match(/\bw-\d+\b/)?.[0] ?? "";
+      return (
+        <div key={spot.id} role="img" aria-label={`${spotCode(aisle.label, spot.kind, spot.num)}, belongs to ${spot.other_department}`}
+          className={`flex ${size} ${width} flex-col items-center justify-center overflow-hidden rounded-md border border-dashed border-[#9aa3ab] bg-[#e6e8e3] text-xs font-bold text-[#4f5b66]`}>
+          <span>{text}</span>
+          <span className="max-w-full break-words px-0.5 text-center text-[8px] font-semibold leading-[10px]">{spot.other_department}</span>
+        </div>
+      );
+    }
     const open = flags.filter((f) => f.spot_id === spot.id).length;
     const mine = strips.filter((s) => s.spot_id === spot.id);
     const stack = stacks.find((s) => s.spot_id === spot.id);

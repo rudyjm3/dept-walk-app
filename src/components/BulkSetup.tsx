@@ -3,12 +3,13 @@
 import { useState } from "react";
 import { SubmitButton } from "@/components/SubmitButton";
 import { parseBays } from "@/lib/bay-pick";
-import { applyShelves, tagBays } from "@/app/setup/actions";
+import { applyShelves, setOtherDepartment, tagBays } from "@/app/setup/actions";
 
-export type PickBay = { id: string; num: number; overhead: number; selling: number; strip: boolean; stripDone: boolean; stack: boolean; stackDone: boolean };
+export type PickBay = { id: string; num: number; overhead: number; selling: number; strip: boolean; stripDone: boolean; stack: boolean; stackDone: boolean; other: string };
+export type PickCap = { id: string; code: string; other: string };
 
 /** Pick bays by tapping or typing, then set their shelves or tag their clip strips and wing stacks together. */
-export function BulkSetup({ aisle, bays, clipStrips }: { aisle: string; bays: PickBay[]; clipStrips: boolean }) {
+export function BulkSetup({ aisle, bays, clipStrips, caps = [] }: { aisle: string; bays: PickBay[]; clipStrips: boolean; caps?: PickCap[] }) {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [typed, setTyped] = useState("");
   const [bad, setBad] = useState(false);
@@ -49,7 +50,7 @@ export function BulkSetup({ aisle, bays, clipStrips }: { aisle: string; bays: Pi
           <button key={b.id} type="button" onClick={() => toggle(b.id)} aria-pressed={picked.has(b.id)}
             className={`flex min-h-16 flex-col items-center justify-center rounded-lg border text-sm font-bold ${picked.has(b.id) ? "border-[#0f5f52] bg-[#0f5f52] text-white" : "border-[#d9ddd6] bg-white"}`}>
             {String(b.num).padStart(3, "0")}
-            <span className="text-xs font-semibold">{b.overhead}/{b.selling}</span>
+            {b.other ? <span className="text-[10px] font-bold">{b.other}</span> : <span className="text-xs font-semibold">{b.overhead}/{b.selling}</span>}
             <span className="text-[10px] font-bold">
               {b.strip && `CS${b.stripDone ? "" : "?"} `}{b.stack && `WS${b.stackDone ? "" : "?"}`}
             </span>
@@ -85,6 +86,30 @@ export function BulkSetup({ aisle, bays, clipStrips }: { aisle: string; bays: Pi
         </label>
         <p className="muted">Bays that already have one there are skipped. Fill in the SKU and type later, from each bay.</p>
         <SubmitButton className="btn-light" disabled={none}>Apply</SubmitButton>
+      </form>
+
+      <form action={setOtherDepartment} className="flex flex-col gap-2 border-t border-[#d9ddd6] pt-2">
+        <h3 className="font-bold">Another department&apos;s bays</h3>
+        <input type="hidden" name="aisle" value={aisle} />
+        {hidden}
+        <p className="muted">For bays that are not yours to walk. They stay on the maps, grayed out with the department name, and are left out of walks and the bear tag audit.</p>
+        {caps.length > 0 && (
+          <fieldset>
+            <legend className="muted mb-1">Caps too</legend>
+            <div className="grid grid-cols-3 gap-1">
+              {caps.map((c) => (
+                <label key={c.id} className="chip pick text-xs"><input type="checkbox" name="spot" value={c.id} />{c.code}{c.other && ` · ${c.other}`}</label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+        <label className="field">Department name or number
+          <input className="input" name="department_name" maxLength={24} placeholder="Millwork 30" />
+        </label>
+        <div className="grid grid-cols-2 gap-2">
+          <SubmitButton className="btn-light" name="what" value="other" disabled={none && caps.length === 0}>Mark as theirs</SubmitButton>
+          <SubmitButton className="btn-light" name="what" value="ours" disabled={none && caps.length === 0}>Mark as ours again</SubmitButton>
+        </div>
       </form>
     </section>
   );

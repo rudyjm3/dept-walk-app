@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { flush, type QueuedWalk, type SendResult } from "./offline";
 import { walkChecks } from "./walk-checks";
 
@@ -14,4 +14,18 @@ it("sends oldest first, skips turned-down walks and stops with no signal", async
 it("keeps only known checks, and bays only for needs work", () => {
   const got = walkChecks(["clean", "stock", "made_up"], { clean: { status: "ok", spots: ["x"] }, stock: { status: "needs_work", spots: ["y"] } });
   expect(got.map((c) => [c.key, c.status, c.spots])).toEqual([["stock", "needs_work", ["y"]], ["clean", "ok", []]]);
+});
+
+describe("walkChecks excluded spots", () => {
+  it("drops bays that belong to another department", () => {
+    const got = walkChecks(["stock"], { stock: { status: "needs_work", spots: ["a", "b"] } }, new Set(["b"]));
+    expect(got[0].spots).toEqual(["a"]);
+  });
+});
+
+describe("walkChecks with only excluded bays", () => {
+  it("does not turn them into an aisle-wide problem", () => {
+    const got = walkChecks(["stock"], { stock: { status: "needs_work", note: "x", spots: ["b"] } }, new Set(["b"]));
+    expect(got[0]).toMatchObject({ status: "not_checked", note: "", spots: [] });
+  });
 });

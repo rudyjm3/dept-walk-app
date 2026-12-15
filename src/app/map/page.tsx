@@ -16,7 +16,7 @@ export default async function WideMap() {
   const { list, current } = await getDepartments(supabase);
   if (!current) redirect("/setup");
   const { data, error } = await supabase.from("aisles")
-    .select("id, label, bay_count, layout, walkthrough_side, walkthrough_after, spots(id, kind, num, overhead_shelves, selling_shelves, active)")
+    .select("id, label, bay_count, layout, walkthrough_side, walkthrough_after, spots(id, kind, num, overhead_shelves, selling_shelves, active, other_department)")
     .eq("department_id", current.id).eq("active", true);
   if (error) throw new Error(error.message);
   const aisles = ((data ?? []) as unknown as (Omit<MapAisle, "spots"> & { spots: (Spot & { active: boolean })[] })[])

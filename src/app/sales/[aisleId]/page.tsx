@@ -26,7 +26,7 @@ export default async function Review({ params, searchParams }: PageProps<"/sales
 
   const columns = "rank, position, spot_id, sales, comp, units, unit_comp";
   const [spotRows, review, history, skuRows] = await Promise.all([
-    supabase.from("spots").select("id, kind, num, overhead_shelves, selling_shelves").eq("aisle_id", aisle.id).eq("active", true),
+    supabase.from("spots").select("id, kind, num, overhead_shelves, selling_shelves").eq("aisle_id", aisle.id).eq("active", true).eq("other_department", ""),
     supabase.from("sales_reviews").select(`data_as_of, sales_bays(${columns}), sales_skus(${columns}, sku)`)
       .eq("aisle_id", aisle.id).eq("kind", kind).eq("period_start", start).maybeSingle(),
     supabase.from("sales_reviews").select("kind, period_start").eq("aisle_id", aisle.id).order("period_start", { ascending: false }).limit(12),

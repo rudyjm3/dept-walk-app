@@ -20,7 +20,7 @@ export default async function Walk({ params, searchParams }: PageProps<"/walk/[a
     .eq("active", true)
     .maybeSingle();
   if (!aisle) notFound();
-  const { data } = await supabase.from("spots").select("id, kind, num, overhead_shelves, selling_shelves").eq("aisle_id", aisleId).eq("active", true);
+  const { data } = await supabase.from("spots").select("id, kind, num, overhead_shelves, selling_shelves").eq("aisle_id", aisleId).eq("active", true).eq("other_department", "");
   const spots = sortSpots((data ?? []) as Spot[]);
   const open = (aisle.assignments as unknown as { role: string; end_date: string | null; associates: { name: string } }[])
     .filter((a) => !a.end_date);

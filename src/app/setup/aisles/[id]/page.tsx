@@ -16,7 +16,7 @@ export default async function EditAisle({ params, searchParams }: PageProps<"/se
   const supabase = await requireUser();
   const { data: aisle } = await supabase.from("aisles").select("*").eq("id", id).maybeSingle();
   if (!aisle) notFound();
-  const { data } = await supabase.from("spots").select("id, kind, num, overhead_shelves, selling_shelves").eq("aisle_id", id).eq("active", true);
+  const { data } = await supabase.from("spots").select("id, kind, num, overhead_shelves, selling_shelves, other_department").eq("aisle_id", id).eq("active", true);
   const spots = sortSpots((data ?? []) as Spot[]);
   const bayIds = spots.filter((s) => s.kind === "bay").map((s) => s.id);
   const [strips, stacks] = await Promise.all([
@@ -27,7 +27,7 @@ export default async function EditAisle({ params, searchParams }: PageProps<"/se
     const mine = (strips.data ?? []).filter((c) => c.spot_id === s.id);
     const stack = (stacks.data ?? []).find((w) => w.spot_id === s.id);
     return {
-      id: s.id, num: s.num, overhead: s.overhead_shelves, selling: s.selling_shelves,
+      id: s.id, num: s.num, overhead: s.overhead_shelves, selling: s.selling_shelves, other: s.other_department ?? "",
       strip: mine.length > 0, stripDone: mine.every((c) => c.sku !== ""),
       stack: !!stack, stackDone: !!stack && !!stack.type_id && (stack.wing_stack_skus as unknown[]).length > 0,
     };
@@ -99,7 +99,8 @@ export default async function EditAisle({ params, searchParams }: PageProps<"/se
         <SubmitButton className="btn">Save aisle</SubmitButton>
       </form>
 
-      {bays.length > 0 && <BulkSetup key={JSON.stringify(bays)} aisle={aisle.id} bays={bays} clipStrips={aisle.has_clip_strips} />}
+      {bays.length > 0 && <BulkSetup key={JSON.stringify(bays)} aisle={aisle.id} bays={bays} clipStrips={aisle.has_clip_strips}
+        caps={spots.filter((s) => s.kind !== "bay").map((s) => ({ id: s.id, code: spotCode(aisle.label, s.kind, s.num), other: s.other_department ?? "" }))} />}
 
       <form key={JSON.stringify(spots)} action={saveShelves} className="card">
         <h2>Shelves</h2>

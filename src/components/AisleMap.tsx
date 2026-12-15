@@ -22,6 +22,16 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, mappedCol
   const count = (id: string) => flags.filter((f) => f.spot_id === id).length;
 
   const tile = (spot: Spot, className: string, label = aisle.label, text?: string) => {
+    // Another department's bay: kept for orientation, not ours to open.
+    if (spot.other_department) {
+      return (
+        <div key={spot.id} role="img" aria-label={`${spotCode(label, spot.kind, spot.num)}, belongs to ${spot.other_department}`}
+          className="flex min-h-11 flex-col items-center justify-center rounded-lg border border-dashed border-[#9aa3ab] bg-[#e6e8e3] px-1 text-center text-sm font-bold leading-tight text-[#4f5b66]">
+          {text ?? spotCode(label, spot.kind, spot.num)}
+          <span className="text-[10px] font-semibold">{spot.other_department}</span>
+        </div>
+      );
+    }
     const n = count(spot.id);
     const warn = fixtureConflicts(strips.filter((s) => s.spot_id === spot.id), stacks.filter((s) => s.spot_id === spot.id));
     return (

@@ -89,9 +89,13 @@ export async function applyShelves(form: FormData) {
 export async function tagBays(form: FormData) {
   const supabase = await requireUser();
   const path = `/setup/aisles/${text(form, "aisle")}`;
-  const ids = form.getAll("spot").map(String);
+  const picked = form.getAll("spot").map(String);
   const what = text(form, "what");
-  if (!ids.length) fail(path, "Pick at least one bay.");
+  if (!picked.length) fail(path, "Pick at least one bay.");
+  // Bays that belong to another department take no clip strips or wing stacks.
+  const { data: ours } = await supabase.from("spots").select("id").in("id", picked).eq("other_department", "");
+  const ids = (ours ?? []).map((r) => r.id as string);
+  if (!ids.length) fail(path, "Those bays belong to another department.");
   if (what.startsWith("remove_")) {
     const strips = what === "remove_strips";
     const table = strips ? "clip_strips" : "wing_stacks";
@@ -207,4 +211,28 @@ export async function deleteAssociate(form: FormData) {
   if (error) fail(`/setup/associates/${id}`, "They have assignment or stats history, so they can only be deactivated.");
   await flash("Associate deleted.");
   redirect("/setup/associates");
+}
+
+/** Marks bays and caps as another department's (kept on the maps, left out of walks and audits), or as ours again. */
+export async function setOtherDepartment(form: FormData) {
+  const supabase = await requireUser();
+  const path = `/setup/aisles/${text(form, "aisle")}`;
+  const ids = form.getAll("spot").map(String);
+  const other = text(form, "what") === "other";
+  const name = text(form, "department_name").slice(0, 24);
+  if (!ids.length) fail(path, "Pick at least one bay or cap.");
+  if (other && !name) fail(path, "Type the department name or number.");
+  if (other) {
+    const [strips, stacks] = await Promise.all([
+      supabase.from("clip_strips").select("id").in("spot_id", ids).eq("active", true).limit(1),
+      supabase.from("wing_stacks").select("id").in("spot_id", ids).eq("active", true).limit(1),
+    ]);
+    if (strips.data?.length || stacks.data?.length) fail(path, "Some of these have a clip strip or wing stack. Remove those first.");
+  }
+  const { error } = await supabase.from("spots").update({ other_department: other ? name : "" }).in("id", ids);
+  if (error) fail(path, "Could not save that.");
+  // Whatever was still open on them is closed, since they are no longer ours.
+  if (other) await supabase.from("flags").update({ fixed_at: new Date().toISOString() }).in("spot_id", ids).is("fixed_at", null);
+  await flash(other ? `${ids.length} marked as ${name}.` : `${ids.length} marked as ours again.`);
+  redirect(path);
 }
