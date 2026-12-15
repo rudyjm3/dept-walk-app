@@ -5,7 +5,7 @@ export type Strip = {
 };
 export type StackSku = { sku: string; description: string; other_department: string };
 export type Stack = {
-  id: string; spot_id: string; type_id: string; map_code: number | null; side: "left" | "right";
+  id: string; spot_id: string; type_id: string | null; map_code: number | null; side: "left" | "right";
   location: "home" | "secondary" | "none"; start_date: string | null; end_date: string | null;
   wing_stack_skus: StackSku[];
 };

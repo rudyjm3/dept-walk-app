@@ -88,7 +88,7 @@ export async function saveStack(form: FormData) {
   const end = text(form, "end") || null;
   if (start && end && end < start) fail(path, "The end date is before the start date.");
   const { error } = await supabase.rpc("save_wing_stack", {
-    p_spot: spot, p_type: text(form, "type"), p_code: Number(text(form, "code")) || null,
+    p_spot: spot, p_type: text(form, "type") || null, p_code: Number(text(form, "code")) || null,
     p_location: text(form, "location"), p_start: start, p_end: end, p_skus: skus,
     p_side: text(form, "side") === "right" ? "right" : "left",
   });

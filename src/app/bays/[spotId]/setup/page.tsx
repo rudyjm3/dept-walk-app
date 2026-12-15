@@ -85,7 +85,10 @@ export default async function BaySetup({ params, searchParams }: PageProps<"/bay
             <div className="flex items-end gap-2">
               {stack && <StackMark type={types.find((t) => t.id === stack.type_id)} code={stack.map_code} department="" size={44} />}
               <label className="field flex-1">Type
-                <select className="input" name="type" defaultValue={stack?.type_id}>{types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+                <select className="input" name="type" defaultValue={stack ? (stack.type_id ?? "") : types[0]?.id}>
+                  {stack && !stack.type_id && <option value="">Not set yet</option>}
+                  {types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                </select>
               </label>
               <label className="field w-24">Map WS-<input className="input" type="number" name="code" min={1} max={999} defaultValue={stack?.map_code ?? ""} /></label>
             </div>

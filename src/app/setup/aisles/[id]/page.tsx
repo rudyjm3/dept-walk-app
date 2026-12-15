@@ -6,6 +6,7 @@ import { shareWalkthroughs } from "@/lib/layout";
 import { loadWalkthroughs } from "@/lib/walkthroughs";
 import { sortSpots, spotCode, type Spot } from "@/lib/spots";
 import { requireUser } from "@/lib/supabase/server";
+import { BulkSetup } from "@/components/BulkSetup";
 import { deleteAisle, saveAisle, saveShelves, setAisleActive } from "../../actions";
 
 const SIDE_CAPS = ["front right", "front left", "far right", "far left"];
@@ -17,6 +18,20 @@ export default async function EditAisle({ params, searchParams }: PageProps<"/se
   if (!aisle) notFound();
   const { data } = await supabase.from("spots").select("id, kind, num, overhead_shelves, selling_shelves").eq("aisle_id", id).eq("active", true);
   const spots = sortSpots((data ?? []) as Spot[]);
+  const bayIds = spots.filter((s) => s.kind === "bay").map((s) => s.id);
+  const [strips, stacks] = await Promise.all([
+    supabase.from("clip_strips").select("spot_id, sku").in("spot_id", bayIds).eq("active", true),
+    supabase.from("wing_stacks").select("spot_id, type_id, wing_stack_skus(sku)").in("spot_id", bayIds).eq("active", true),
+  ]);
+  const bays = spots.filter((s) => s.kind === "bay").map((s) => {
+    const mine = (strips.data ?? []).filter((c) => c.spot_id === s.id);
+    const stack = (stacks.data ?? []).find((w) => w.spot_id === s.id);
+    return {
+      id: s.id, num: s.num, overhead: s.overhead_shelves, selling: s.selling_shelves,
+      strip: mine.length > 0, stripDone: mine.every((c) => c.sku !== ""),
+      stack: !!stack, stackDone: !!stack && !!stack.type_id && (stack.wing_stack_skus as unknown[]).length > 0,
+    };
+  });
   const has = (kind: string, num: number) => spots.some((s) => s.kind === kind && s.num === num);
   const { error } = await searchParams;
   // Walk-throughs of the aisles backing onto this one run through it too.
@@ -83,6 +98,8 @@ export default async function EditAisle({ params, searchParams }: PageProps<"/se
         <label className="chip pick"><input type="checkbox" name="clip" defaultChecked={aisle.has_clip_strips} />Has clip strips</label>
         <SubmitButton className="btn">Save aisle</SubmitButton>
       </form>
+
+      {bays.length > 0 && <BulkSetup key={JSON.stringify(bays)} aisle={aisle.id} bays={bays} clipStrips={aisle.has_clip_strips} />}
 
       <form key={JSON.stringify(spots)} action={saveShelves} className="card">
         <h2>Shelves</h2>
