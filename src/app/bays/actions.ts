@@ -81,6 +81,22 @@ export async function updateStrip(form: FormData) {
   redirect(path);
 }
 
+/** Moves a clip strip or wing stack to another bay of the department. */
+export async function moveFixture(form: FormData) {
+  const supabase = await requireUser();
+  const kind = text(form, "kind") === "strip" ? "strip" : "stack";
+  const id = text(form, "id");
+  const here = `/fixtures/${kind}/${id}`;
+  const spot = text(form, "spot");
+  if (!spot) fail(here, "Choose the bay to move it to.");
+  const { error } = await supabase.rpc("move_fixture", {
+    p_kind: kind, p_id: id, p_spot: spot, p_side: text(form, "side") === "right" ? "right" : "left",
+  });
+  if (error) fail(here, "Could not move it. It needs a bay in the same department.");
+  await flash("Moved.");
+  redirect(here);
+}
+
 /** Removing keeps the history, and closes anything still open on it. */
 export async function removeFixture(form: FormData) {
   const supabase = await requireUser();
@@ -113,6 +129,7 @@ export async function saveStack(form: FormData) {
     p_spot: spot, p_type: text(form, "type") || null, p_code: Number(text(form, "code")) || null,
     p_location: text(form, "location"), p_start: start, p_end: end, p_skus: skus,
     p_side: text(form, "side") === "right" ? "right" : "left",
+    p_id: text(form, "id") || null,
   });
   if (error) fail(path, "Could not save the wing stack.");
   await flash("Wing stack saved.");

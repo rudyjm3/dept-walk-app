@@ -23,6 +23,14 @@ export const STRIP_COLUMNS = "id, spot_id, post, mapped, cs_number, sku, item, o
 export const STACK_COLUMNS = "id, spot_id, type_id, map_code, side, location, start_date, end_date, wing_stack_skus(sku, description, other_department)";
 export const FLAG_COLUMNS = "id, spot_id, place, issues, sku, note, created_at";
 
+/** Warnings for a bay that has two of something where there should be one. */
+export function fixtureConflicts(strips: Pick<Strip, "post">[], stacks: unknown[]): string[] {
+  return [
+    ...(["left", "right"] as const).filter((p) => strips.filter((s) => s.post === p).length > 1).map((p) => `Two clip strips on the ${p} post`),
+    ...(stacks.length > 1 ? ["Two wing stacks in this bay"] : []),
+  ];
+}
+
 export const stripLabel = (s: Pick<Strip, "mapped" | "cs_number">) =>
   s.mapped && s.cs_number ? `CS-${s.cs_number}` : "CS";
 

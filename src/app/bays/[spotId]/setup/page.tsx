@@ -2,6 +2,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 import Link from "next/link";
 import { Back } from "@/components/Back";
 import { StripMark } from "@/components/Marks";
+import { fixtureConflicts } from "@/lib/fixtures";
 import { StackForm, StripForm } from "@/components/FixtureForms";
 import { Notice } from "@/components/Notice";
 import { loadBay } from "@/lib/bay-data";
@@ -12,7 +13,7 @@ import { addStrip, removeFixture, saveBayShelves } from "../../actions";
 export default async function BaySetup({ params, searchParams }: PageProps<"/bays/[spotId]/setup">) {
   const { spotId } = await params;
   const supabase = await requireUser();
-  const { spot, strips, stack, types, mappedColor } = await loadBay(supabase, spotId);
+  const { spot, strips, stacks, types, mappedColor } = await loadBay(supabase, spotId);
   const { error } = await searchParams;
   const code = spotCode(spot.aisles.label, spot.kind, spot.num);
   const isBay = spot.kind === "bay";
@@ -82,15 +83,20 @@ export default async function BaySetup({ params, searchParams }: PageProps<"/bay
       ) : (
         <section className="card">
           <h2>Wing stack</h2>
-          <StackForm stack={stack} types={types} spot={spot.id} />
-          {stack && (
-            <form action={removeFixture}>
-              <input type="hidden" name="spot" value={spot.id} />
-              <input type="hidden" name="id" value={stack.id} />
-              <input type="hidden" name="kind" value="stack" />
-              <SubmitButton busy="Removing…" confirm="Remove this wing stack?" className="btn-light w-full">Remove wing stack</SubmitButton>
-            </form>
-          )}
+          {fixtureConflicts(strips, stacks).map((w) => <p key={w} role="alert" className="font-semibold text-[#b91c1c]">⚠ {w}.</p>)}
+          {(stacks.length ? stacks : [undefined]).map((stack, i) => (
+            <div key={stack?.id ?? "new"} className={`flex flex-col gap-2 ${i ? "border-t border-[#d9ddd6] pt-2" : ""}`}>
+              <StackForm stack={stack} types={types} spot={spot.id} />
+              {stack && (
+                <form action={removeFixture}>
+                  <input type="hidden" name="spot" value={spot.id} />
+                  <input type="hidden" name="id" value={stack.id} />
+                  <input type="hidden" name="kind" value="stack" />
+                  <SubmitButton busy="Removing…" confirm="Remove this wing stack?" className="btn-light w-full">Remove wing stack</SubmitButton>
+                </form>
+              )}
+            </div>
+          ))}
         </section>
       ))}
     </main>

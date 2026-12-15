@@ -8,7 +8,7 @@ import { StackBox, StripMark } from "./Marks";
 type Props = {
   spot: Spot;
   strips: Strip[];
-  stack?: Stack;
+  stacks: Stack[];
   types: WingType[];
   flags: Pick<Flag, "place" | "issues">[];
   mappedColor: string;
@@ -17,7 +17,7 @@ type Props = {
   front: "left" | "right";
 };
 
-export function BayDiagram({ spot, strips, stack, types, flags, mappedColor, selected, front }: Props) {
+export function BayDiagram({ spot, strips, stacks, types, flags, mappedColor, selected, front }: Props) {
   const href = (place: string) => `/bays/${spot.id}?place=${encodeURIComponent(place)}`;
   const open = (place: string) => flags.find((f) => f.place === place);
   const ring = (place: string) => (selected === place ? "outline outline-[3px] outline-offset-2 outline-[#17212b]" : "");
@@ -28,22 +28,22 @@ export function BayDiagram({ spot, strips, stack, types, flags, mappedColor, sel
   const stackRow = rows[rows.length - 1];
 
   const post = (which: "left" | "right", level: string) => {
-    const strip = level === stripRow ? strips.find((s) => s.post === which) : undefined;
-    const showStack = level === stackRow && which === stack?.side && stack;
+    const onPost = level === stripRow ? strips.filter((s) => s.post === which) : [];
+    const standing = level === stackRow ? stacks.filter((s) => s.side === which) : [];
     return (
       <div className="flex flex-col items-center justify-end gap-1 pb-1">
-        {strip && (
-          <Link scroll={false} href={href(`strip:${strip.id}`)} aria-label={`Clip strip on the ${which} post`} className={`rounded-full ${ring(`strip:${strip.id}`)}`}>
+        {onPost.map((strip) => (
+          <Link key={strip.id} scroll={false} href={href(`strip:${strip.id}`)} aria-label={`Clip strip on the ${which} post`} className={`rounded-full ${ring(`strip:${strip.id}`)}`}>
             <StripMark strip={strip} color={mappedColor} flagged={!!open(`strip:${strip.id}`)} size={40} />
           </Link>
-        )}
-        {showStack && (
-          <Link scroll={false} href={href(`stack:${stack.id}`)} aria-label="Wing stack" className={`rounded ${ring(`stack:${stack.id}`)}`}>
+        ))}
+        {standing.map((stack) => (
+          <Link key={stack.id} scroll={false} href={href(`stack:${stack.id}`)} aria-label="Wing stack" className={`rounded ${ring(`stack:${stack.id}`)}`}>
             <StackBox front={front} type={types.find((t) => t.id === stack.type_id)} code={stack.map_code}
               department={stack.wing_stack_skus.find((k) => k.other_department)?.other_department ?? ""}
               flagged={!!open(`stack:${stack.id}`)} />
           </Link>
-        )}
+        ))}
       </div>
     );
   };

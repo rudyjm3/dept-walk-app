@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { stripLabel, type Flag, type Stack, type Strip, type WingType } from "@/lib/fixtures";
+import { fixtureConflicts, stripLabel, type Flag, type Stack, type Strip, type WingType } from "@/lib/fixtures";
 import { columns, type AisleShape } from "@/lib/layout";
 import { spotCode, type Spot } from "@/lib/spots";
 import { StackMark, StripMark } from "./Marks";
@@ -23,11 +23,13 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, mappedCol
 
   const tile = (spot: Spot, className: string, label = aisle.label, text?: string) => {
     const n = count(spot.id);
+    const warn = fixtureConflicts(strips.filter((s) => s.spot_id === spot.id), stacks.filter((s) => s.spot_id === spot.id));
     return (
       <Link key={spot.id} href={`/bays/${spot.id}`} aria-label={spotCode(label, spot.kind, spot.num)}
         className={`flex min-h-11 items-center justify-center gap-1 rounded-lg border text-sm font-bold ${n ? "!border-2 !border-[#9a3412]" : "border-[#d9ddd6]"} ${className}`}>
         {text ?? spotCode(label, spot.kind, spot.num)}
         {n > 0 && <span className="rounded bg-[#9a3412] px-1 text-[10px] text-white">{n}</span>}
+        {warn.length > 0 && <span role="img" aria-label={warn.join(". ")} className="rounded bg-[#b91c1c] px-1 text-[10px] text-white">!</span>}
       </Link>
     );
   };

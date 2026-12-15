@@ -5,13 +5,14 @@ import { RemoveItem } from "@/components/RemoveItem";
 import { StackForm, StripForm } from "@/components/FixtureForms";
 import { StackMark, StripMark } from "@/components/Marks";
 import { Notice } from "@/components/Notice";
+import { MoveFixture } from "@/components/MoveFixture";
 import { SubmitButton } from "@/components/SubmitButton";
 import { finishItem } from "@/app/open/actions";
 import { loadBay } from "@/lib/bay-data";
 import { FLAG_COLUMNS, stripLabel, type Flag } from "@/lib/fixtures";
 import { issuesFor } from "@/lib/issues";
 import { formatSku } from "@/lib/sku";
-import { spotCode } from "@/lib/spots";
+import { sortAisles, sortSpots, spotCode, type Spot } from "@/lib/spots";
 import { requireUser } from "@/lib/supabase/server";
 import { removeFixture, saveFlag } from "@/app/bays/actions";
 
@@ -22,14 +23,22 @@ export default async function FixturePage({ params, searchParams }: PageProps<"/
   const supabase = await requireUser();
   const { data: row } = await supabase.from(kind === "strip" ? "clip_strips" : "wing_stacks").select("spot_id").eq("id", id).eq("active", true).maybeSingle();
   if (!row) notFound();
-  const { spot, strips, stack, types, mappedColor } = await loadBay(supabase, row.spot_id);
+  const { spot, strips, stacks, types, mappedColor } = await loadBay(supabase, row.spot_id);
   const strip = kind === "strip" ? strips.find((s) => s.id === id) : undefined;
-  if (kind === "strip" ? !strip : stack?.id !== id) notFound();
+  const stack = kind === "stack" ? stacks.find((s) => s.id === id) : undefined;
+  if (!strip && !stack) notFound();
 
   const place = `${kind}:${id}`;
   const { data, error: loadError } = await supabase.from("flags").select(FLAG_COLUMNS).eq("spot_id", spot.id).eq("place", place).is("fixed_at", null);
   if (loadError) throw new Error(loadError.message);
   const current = ((data ?? []) as Flag[])[0];
+  const { data: aisleRows } = await supabase.from("aisles").select("id, label, spots(id, kind, num, active)")
+    .eq("department_id", spot.aisles.department_id).eq("active", true);
+  const aisles = sortAisles((aisleRows ?? []) as { id: string; label: string; spots: (Spot & { active: boolean })[] }[]).map((a) => ({
+    id: a.id, label: a.label,
+    spots: sortSpots(a.spots.filter((s) => s.active && (s.kind === "bay" || (strip && s.kind === "end_cap"))))
+      .map((s) => ({ id: s.id, code: spotCode(a.label, s.kind, s.num) })),
+  })).filter((a) => a.spots.length);
   const { error } = await searchParams;
   const here = `/fixtures/${kind}/${id}`;
   const code = spotCode(spot.aisles.label, spot.kind, spot.num);
@@ -83,6 +92,8 @@ export default async function FixturePage({ params, searchParams }: PageProps<"/
         <h2>Details</h2>
         {strip ? <StripForm strip={strip} spot={spot.id} back={here} /> : <StackForm stack={stack} types={types} spot={spot.id} back={here} />}
       </section>
+
+      <MoveFixture kind={kind} id={id} aisles={aisles} here={spot.id} side={strip?.post ?? stack?.side ?? "left"} />
 
       <form action={removeFixture} className="card">
         <input type="hidden" name="spot" value={spot.id} />
