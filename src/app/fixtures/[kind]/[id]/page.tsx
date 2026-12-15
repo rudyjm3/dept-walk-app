@@ -65,7 +65,7 @@ export default async function FixturePage({ params, searchParams }: PageProps<"/
             </label>
           ))}
         </div>
-        <label className="field">SKU (if different from the item's)<input className="input" name="sku" inputMode="numeric" defaultValue={formatSku(current?.sku ?? "")} /></label>
+        <label className="field">SKU (if different from the item)<input className="input" name="sku" inputMode="numeric" defaultValue={formatSku(current?.sku ?? "")} /></label>
         <label className="field">Note<textarea className="input py-2" name="note" rows={2} maxLength={1000} defaultValue={current?.note} /></label>
         <SubmitButton className="btn">Save flag</SubmitButton>
       </form>
