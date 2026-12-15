@@ -1,13 +1,13 @@
 import { SubmitButton } from "@/components/SubmitButton";
 import Link from "next/link";
 import { Back } from "@/components/Back";
-import { StackMark, StripMark } from "@/components/Marks";
+import { StripMark } from "@/components/Marks";
+import { StackForm, StripForm } from "@/components/FixtureForms";
 import { Notice } from "@/components/Notice";
 import { loadBay } from "@/lib/bay-data";
-import { formatSku } from "@/lib/sku";
 import { spotCode } from "@/lib/spots";
 import { requireUser } from "@/lib/supabase/server";
-import { addStrip, removeFixture, saveBayShelves, saveStack, updateStrip } from "../../actions";
+import { addStrip, removeFixture, saveBayShelves } from "../../actions";
 
 export default async function BaySetup({ params, searchParams }: PageProps<"/bays/[spotId]/setup">) {
   const { spotId } = await params;
@@ -21,9 +21,6 @@ export default async function BaySetup({ params, searchParams }: PageProps<"/bay
     ...(taken("left") ? [] : [{ value: "left", label: "Left (standard)" }]),
     ...(taken("right") ? [] : [{ value: "right", label: "Right" }]),
   ];
-  // One blank row is always offered, so SKUs are added one save at a time.
-  const rows = [...(stack?.wing_stack_skus ?? []), { sku: "", description: "", other_department: "" }];
-  if (!stack) rows.push({ sku: "", description: "", other_department: "" });
 
   return (
     <main className="page">
@@ -52,20 +49,7 @@ export default async function BaySetup({ params, searchParams }: PageProps<"/bay
                 <StripMark strip={s} color={mappedColor} size={36} />
                 <span className="flex-1 font-semibold">{s.post === "left" ? "Left" : "Right"} post{!s.sku && <span className="muted"> · details needed</span>}</span>
               </div>
-              <form key={JSON.stringify(s)} action={updateStrip} className="flex flex-col gap-2">
-                <input type="hidden" name="spot" value={spot.id} />
-                <input type="hidden" name="id" value={s.id} />
-                <div className="grid grid-cols-2 gap-2">
-                  <label className="field">Type<select className="input" name="kind" defaultValue={s.mapped ? "mapped" : "own"}><option value="own">Our choice</option><option value="mapped">CMAP (quarterly)</option></select></label>
-                  <label className="field">CS number (mapped)<input className="input" type="number" name="cs_number" min={1} max={999} defaultValue={s.cs_number ?? ""} /></label>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <label className="field">SKU<input className="input" name="sku" inputMode="numeric" defaultValue={formatSku(s.sku)} /></label>
-                  <label className="field">Other department<input className="input" name="department" inputMode="numeric" maxLength={6} defaultValue={s.other_department} /></label>
-                </div>
-                <label className="field">Item<input className="input" name="item" maxLength={120} defaultValue={s.item} /></label>
-                <SubmitButton className="btn-light">Save clip strip</SubmitButton>
-              </form>
+              <StripForm strip={s} spot={spot.id} />
               <form action={removeFixture}>
                 <input type="hidden" name="spot" value={spot.id} />
                 <input type="hidden" name="id" value={s.id} />
@@ -98,42 +82,7 @@ export default async function BaySetup({ params, searchParams }: PageProps<"/bay
       ) : (
         <section className="card">
           <h2>Wing stack</h2>
-          <form key={JSON.stringify(stack ?? null)} action={saveStack} className="flex flex-col gap-2">
-            <input type="hidden" name="spot" value={spot.id} />
-            <div className="flex items-end gap-2">
-              {stack && <StackMark type={types.find((t) => t.id === stack.type_id)} code={stack.map_code} department="" size={44} />}
-              <label className="field flex-1">Type
-                <select className="input" name="type" defaultValue={stack ? (stack.type_id ?? "") : types[0]?.id}>
-                  {stack && !stack.type_id && <option value="">Not set yet</option>}
-                  {types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-                </select>
-              </label>
-              <label className="field w-24">Map WS-<input className="input" type="number" name="code" min={1} max={999} defaultValue={stack?.map_code ?? ""} /></label>
-            </div>
-            <label className="field">Post
-              <select className="input" name="side" defaultValue={stack?.side ?? "left"}>
-                <option value="left">Left (standard)</option><option value="right">Right</option>
-              </select>
-            </label>
-            <label className="field">Location in system
-              <select className="input" name="location" defaultValue={stack?.location ?? "none"}>
-                <option value="home">Home location</option><option value="secondary">Secondary location</option><option value="none">None yet</option>
-              </select>
-            </label>
-            <div className="grid grid-cols-2 gap-2">
-              <label className="field">Start<input className="input" type="date" name="start" defaultValue={stack?.start_date ?? ""} /></label>
-              <label className="field">End<input className="input" type="date" name="end" defaultValue={stack?.end_date ?? ""} /></label>
-            </div>
-            {rows.map((k, i) => (
-              <div key={i} className="grid grid-cols-[1fr_1fr_4rem] gap-1">
-                <input className="input" name="sku" inputMode="numeric" placeholder="SKU" aria-label={`SKU ${i + 1}`} defaultValue={formatSku(k.sku)} />
-                <input className="input" name="description" placeholder="Description" aria-label={`Description ${i + 1}`} defaultValue={k.description} />
-                <input className="input !px-1" name="department" placeholder="Dept" aria-label={`Other department ${i + 1}`} defaultValue={k.other_department} />
-              </div>
-            ))}
-            <p className="muted">Save to get another blank SKU row. Clear a SKU to remove it.</p>
-            <SubmitButton className="btn">Save wing stack</SubmitButton>
-          </form>
+          <StackForm stack={stack} types={types} spot={spot.id} />
           {stack && (
             <form action={removeFixture}>
               <input type="hidden" name="spot" value={spot.id} />

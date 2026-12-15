@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { Flag, Stack, Strip, WingType } from "@/lib/fixtures";
+import { stripLabel, type Flag, type Stack, type Strip, type WingType } from "@/lib/fixtures";
 import { columns, type AisleShape } from "@/lib/layout";
 import { spotCode, type Spot } from "@/lib/spots";
 import { StackMark, StripMark } from "./Marks";
@@ -47,16 +47,16 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, mappedCol
       <div key={num} className="relative grid">
         {tile(spot, "min-h-20 bg-white")}
         {mine.map((s) => (
-          <span key={s.id} className={`pointer-events-none absolute z-10 ${side} ${edge(up(s.post))}`}>
+          <Link key={s.id} href={`/fixtures/strip/${s.id}`} aria-label={`Clip strip ${stripLabel(s)}`} className={`absolute z-10 ${side} ${edge(up(s.post))}`}>
             <StripMark strip={s} color={mappedColor} flagged={flagged(`strip:${s.id}`)} />
-          </span>
+          </Link>
         ))}
         {stack && (
-          <span className={`pointer-events-none absolute z-10 ${floor} ${up(stack.side) ? "-top-4" : "-bottom-4"}`}>
+          <Link href={`/fixtures/stack/${stack.id}`} aria-label="Wing stack" className={`absolute z-10 ${floor} ${up(stack.side) ? "-top-4" : "-bottom-4"}`}>
             <StackMark size={34} type={types.find((t) => t.id === stack.type_id)} code={stack.map_code}
               department={stack.wing_stack_skus.find((k) => k.other_department)?.other_department ?? ""}
               flagged={flagged(`stack:${stack.id}`)} />
-          </span>
+          </Link>
         )}
       </div>
     );

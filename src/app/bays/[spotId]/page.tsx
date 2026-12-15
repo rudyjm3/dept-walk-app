@@ -64,6 +64,7 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
         <form key={`${place}:${current?.id}`} action={saveFlag} className="card !border-2 !border-[#17212b]">
           <h2>{selected.where}</h2>
           {selected.info && <p className="muted">{selected.info}</p>}
+          {/^(strip|stack):/.test(place) && <Link href={`/fixtures/${place.replace(":", "/")}`} className="btn-light">Edit details or remove</Link>}
           <input type="hidden" name="spot" value={spot.id} />
           <input type="hidden" name="place" value={place} />
           <input type="hidden" name="id" value={current?.id ?? ""} />
