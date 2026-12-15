@@ -147,7 +147,7 @@ export async function loadDoneItems(
     : ["spots.aisles.department_id", where.department];
   const { data, count, error } = await supabase.from("flags")
     .select("id, place, issues, note, sku, fixed_at, fixed_by, spots!inner(id, kind, num, active, aisles!inner(id, label, department_id))", { count: "exact" })
-    .not("fixed_at", "is", null).neq("place", AUDIT_PLACE).eq(column, value)
+    .not("fixed_at", "is", null).neq("place", AUDIT_PLACE).eq("spots.other_department", "").eq(column, value)
     .order("fixed_at", { ascending: false }).limit(DONE_LIMIT);
   if (error) throw new Error(error.message);
   const rows = (data ?? []) as unknown as (FlagRow & { fixed_at: string; fixed_by: string | null })[];
