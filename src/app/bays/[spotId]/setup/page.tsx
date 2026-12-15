@@ -7,7 +7,7 @@ import { loadBay } from "@/lib/bay-data";
 import { formatSku } from "@/lib/sku";
 import { spotCode } from "@/lib/spots";
 import { requireUser } from "@/lib/supabase/server";
-import { addStrip, removeFixture, saveBayShelves, saveStack } from "../../actions";
+import { addStrip, removeFixture, saveBayShelves, saveStack, updateStrip } from "../../actions";
 
 export default async function BaySetup({ params, searchParams }: PageProps<"/bays/[spotId]/setup">) {
   const { spotId } = await params;
@@ -47,14 +47,32 @@ export default async function BaySetup({ params, searchParams }: PageProps<"/bay
         <section className="card">
           <h2>Clip strips</h2>
           {strips.map((s) => (
-            <form key={s.id} action={removeFixture} className="flex items-center gap-3 border-t border-[#d9ddd6] pt-2">
-              <input type="hidden" name="spot" value={spot.id} />
-              <input type="hidden" name="id" value={s.id} />
-              <input type="hidden" name="kind" value="strip" />
-              <StripMark strip={s} color={mappedColor} size={36} />
-              <span className="flex-1">{s.post === "left" ? "Left" : "Right"} post<br /><span className="muted">{[s.item, formatSku(s.sku)].filter(Boolean).join(" · ")}</span></span>
-              <SubmitButton busy="Removing…" confirm="Remove this clip strip?" className="btn-light">Remove</SubmitButton>
-            </form>
+            <div key={s.id} className="flex flex-col gap-2 border-t border-[#d9ddd6] pt-2">
+              <div className="flex items-center gap-3">
+                <StripMark strip={s} color={mappedColor} size={36} />
+                <span className="flex-1 font-semibold">{s.post === "left" ? "Left" : "Right"} post{!s.sku && <span className="muted"> · details needed</span>}</span>
+              </div>
+              <form key={JSON.stringify(s)} action={updateStrip} className="flex flex-col gap-2">
+                <input type="hidden" name="spot" value={spot.id} />
+                <input type="hidden" name="id" value={s.id} />
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="field">Type<select className="input" name="kind" defaultValue={s.mapped ? "mapped" : "own"}><option value="own">Our choice</option><option value="mapped">CMAP (quarterly)</option></select></label>
+                  <label className="field">CS number (mapped)<input className="input" type="number" name="cs_number" min={1} max={999} defaultValue={s.cs_number ?? ""} /></label>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="field">SKU<input className="input" name="sku" inputMode="numeric" defaultValue={formatSku(s.sku)} /></label>
+                  <label className="field">Other department<input className="input" name="department" inputMode="numeric" maxLength={6} defaultValue={s.other_department} /></label>
+                </div>
+                <label className="field">Item<input className="input" name="item" maxLength={120} defaultValue={s.item} /></label>
+                <SubmitButton className="btn-light">Save clip strip</SubmitButton>
+              </form>
+              <form action={removeFixture}>
+                <input type="hidden" name="spot" value={spot.id} />
+                <input type="hidden" name="id" value={s.id} />
+                <input type="hidden" name="kind" value="strip" />
+                <SubmitButton busy="Removing…" confirm="Remove this clip strip?" className="btn-light w-full">Remove clip strip</SubmitButton>
+              </form>
+            </div>
           ))}
           {posts.length > 0 ? (
             <form key={strips.length} action={addStrip} className="flex flex-col gap-2 border-t border-[#d9ddd6] pt-2">

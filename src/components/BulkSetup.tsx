@@ -18,7 +18,8 @@ export function BulkSetup({ aisle, bays, clipStrips }: { aisle: string; bays: Pi
     setTyped(value);
     const nums = parseBays(value, Math.max(...bays.map((b) => b.num)));
     setBad(nums === null);
-    if (nums) setPicked(new Set(nums.flatMap((n) => byNum.get(n) ?? [])));
+    // Nothing stays picked while the typing is not valid, so Apply never acts on an older pick.
+    setPicked(new Set(nums ? nums.flatMap((n) => byNum.get(n) ?? []) : []));
   };
   const toggle = (id: string) => {
     const next = new Set(picked);
@@ -27,7 +28,7 @@ export function BulkSetup({ aisle, bays, clipStrips }: { aisle: string; bays: Pi
     setTyped("");
   };
   const hidden = [...picked].map((id) => <input key={id} type="hidden" name="spot" value={id} />);
-  const none = picked.size === 0;
+  const none = picked.size === 0 || bad;
 
   return (
     <section className="card">
