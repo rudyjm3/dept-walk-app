@@ -15,3 +15,10 @@ it("keeps only known checks, and bays only for needs work", () => {
   const got = walkChecks(["clean", "stock", "made_up"], { clean: { status: "ok", spots: ["x"] }, stock: { status: "needs_work", spots: ["y"] } });
   expect(got.map((c) => [c.key, c.status, c.spots])).toEqual([["stock", "needs_work", ["y"]], ["clean", "ok", []]]);
 });
+
+describe("walkChecks excluded spots", () => {
+  it("drops bays that belong to another department", () => {
+    const got = walkChecks(["stock"], { stock: { status: "needs_work", spots: ["a", "b"] } }, new Set(["b"]));
+    expect(got[0].spots).toEqual(["a"]);
+  });
+});

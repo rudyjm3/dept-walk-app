@@ -98,6 +98,8 @@ export async function moveFixture(form: FormData) {
   const here = `/fixtures/${kind}/${id}`;
   const spot = text(form, "spot");
   if (!spot) fail(here, "Choose the bay to move it to.");
+  const { data: target } = await supabase.from("spots").select("other_department").eq("id", spot).maybeSingle();
+  if (!target || target.other_department) fail(here, "That bay belongs to another department.");
   const { error } = await supabase.rpc("move_fixture", {
     p_kind: kind, p_id: id, p_spot: spot, p_side: text(form, "side") === "right" ? "right" : "left",
   });

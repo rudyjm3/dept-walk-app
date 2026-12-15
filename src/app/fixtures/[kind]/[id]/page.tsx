@@ -32,11 +32,11 @@ export default async function FixturePage({ params, searchParams }: PageProps<"/
   const { data, error: loadError } = await supabase.from("flags").select(FLAG_COLUMNS).eq("spot_id", spot.id).eq("place", place).is("fixed_at", null);
   if (loadError) throw new Error(loadError.message);
   const current = ((data ?? []) as Flag[])[0];
-  const { data: aisleRows } = await supabase.from("aisles").select("id, label, spots(id, kind, num, active)")
+  const { data: aisleRows } = await supabase.from("aisles").select("id, label, spots(id, kind, num, active, other_department)")
     .eq("department_id", spot.aisles.department_id).eq("active", true);
   const aisles = sortAisles((aisleRows ?? []) as { id: string; label: string; spots: (Spot & { active: boolean })[] }[]).map((a) => ({
     id: a.id, label: a.label,
-    spots: sortSpots(a.spots.filter((s) => s.active && (s.kind === "bay" || (strip && s.kind === "end_cap"))))
+    spots: sortSpots(a.spots.filter((s) => s.active && !s.other_department && (s.kind === "bay" || (strip && s.kind === "end_cap"))))
       .map((s) => ({ id: s.id, code: spotCode(a.label, s.kind, s.num) })),
   })).filter((a) => a.spots.length);
   const { error } = await searchParams;

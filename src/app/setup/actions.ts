@@ -89,9 +89,13 @@ export async function applyShelves(form: FormData) {
 export async function tagBays(form: FormData) {
   const supabase = await requireUser();
   const path = `/setup/aisles/${text(form, "aisle")}`;
-  const ids = form.getAll("spot").map(String);
+  const picked = form.getAll("spot").map(String);
   const what = text(form, "what");
-  if (!ids.length) fail(path, "Pick at least one bay.");
+  if (!picked.length) fail(path, "Pick at least one bay.");
+  // Bays that belong to another department take no clip strips or wing stacks.
+  const { data: ours } = await supabase.from("spots").select("id").in("id", picked).eq("other_department", "");
+  const ids = (ours ?? []).map((r) => r.id as string);
+  if (!ids.length) fail(path, "Those bays belong to another department.");
   if (what.startsWith("remove_")) {
     const strips = what === "remove_strips";
     const table = strips ? "clip_strips" : "wing_stacks";
