@@ -57,7 +57,7 @@ export function DepartmentMap({ blocks, strips, stacks, types, flags, mappedColo
             style={{ background: s.mapped ? mappedColor : "#ffffff", borderColor: s.mapped ? mappedColor : "#4f5b66", boxShadow: ring(`strip:${s.id}`) }} />
         ))}
         {stack && (
-          <span aria-hidden className={`pointer-events-none absolute z-20 size-4 rounded-sm border-2 ${post("left")} ${up ? "-top-[18px]" : "-bottom-[18px]"}`}
+          <span aria-hidden className={`pointer-events-none absolute z-20 size-4 rounded-sm border-2 ${post(stack.side)} ${up ? "-top-[18px]" : "-bottom-[18px]"}`}
             style={{ background: color, borderColor: color === "#ffffff" ? "#4f5b66" : color, boxShadow: ring(`stack:${stack.id}`) }} />
         )}
       </div>

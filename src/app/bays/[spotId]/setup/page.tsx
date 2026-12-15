@@ -4,7 +4,6 @@ import { Back } from "@/components/Back";
 import { StackMark, StripMark } from "@/components/Marks";
 import { Notice } from "@/components/Notice";
 import { loadBay } from "@/lib/bay-data";
-import { rightPostFree } from "@/lib/layout";
 import { formatSku } from "@/lib/sku";
 import { spotCode } from "@/lib/spots";
 import { requireUser } from "@/lib/supabase/server";
@@ -20,7 +19,7 @@ export default async function BaySetup({ params, searchParams }: PageProps<"/bay
   const taken = (post: string) => strips.some((s) => s.post === post);
   const posts = [
     ...(taken("left") ? [] : [{ value: "left", label: "Left (standard)" }]),
-    ...(!taken("right") && isBay && rightPostFree(spot.aisles, spot.num) ? [{ value: "right", label: "Right (extra)" }] : []),
+    ...(taken("right") ? [] : [{ value: "right", label: "Right" }]),
   ];
   // One blank row is always offered, so SKUs are added one save at a time.
   const rows = [...(stack?.wing_stack_skus ?? []), { sku: "", description: "", other_department: "" }];
@@ -90,6 +89,11 @@ export default async function BaySetup({ params, searchParams }: PageProps<"/bay
               </label>
               <label className="field w-24">Map WS-<input className="input" type="number" name="code" min={1} max={999} defaultValue={stack?.map_code ?? ""} /></label>
             </div>
+            <label className="field">Post
+              <select className="input" name="side" defaultValue={stack?.side ?? "left"}>
+                <option value="left">Left (standard)</option><option value="right">Right</option>
+              </select>
+            </label>
             <label className="field">Location in system
               <select className="input" name="location" defaultValue={stack?.location ?? "none"}>
                 <option value="home">Home location</option><option value="secondary">Secondary location</option><option value="none">None yet</option>

@@ -5,7 +5,7 @@ export type Strip = {
 };
 export type StackSku = { sku: string; description: string; other_department: string };
 export type Stack = {
-  id: string; spot_id: string; type_id: string; map_code: number | null;
+  id: string; spot_id: string; type_id: string; map_code: number | null; side: "left" | "right";
   location: "home" | "secondary" | "none"; start_date: string | null; end_date: string | null;
   wing_stack_skus: StackSku[];
 };
@@ -20,7 +20,7 @@ export const DEFAULT_TYPES = [
 ];
 
 export const STRIP_COLUMNS = "id, spot_id, post, mapped, cs_number, sku, item, other_department";
-export const STACK_COLUMNS = "id, spot_id, type_id, map_code, location, start_date, end_date, wing_stack_skus(sku, description, other_department)";
+export const STACK_COLUMNS = "id, spot_id, type_id, map_code, side, location, start_date, end_date, wing_stack_skus(sku, description, other_department)";
 export const FLAG_COLUMNS = "id, spot_id, place, issues, sku, note, created_at";
 
 export const stripLabel = (s: Pick<Strip, "mapped" | "cs_number">) =>

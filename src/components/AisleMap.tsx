@@ -52,7 +52,7 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, mappedCol
           </span>
         ))}
         {stack && (
-          <span className={`pointer-events-none absolute z-10 ${floor} ${up("left") ? "-top-4" : "-bottom-4"}`}>
+          <span className={`pointer-events-none absolute z-10 ${floor} ${up(stack.side) ? "-top-4" : "-bottom-4"}`}>
             <StackMark size={34} type={types.find((t) => t.id === stack.type_id)} code={stack.map_code}
               department={stack.wing_stack_skus.find((k) => k.other_department)?.other_department ?? ""}
               flagged={flagged(`stack:${stack.id}`)} />
