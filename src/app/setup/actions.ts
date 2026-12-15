@@ -68,6 +68,51 @@ export async function saveShelves(form: FormData) {
   redirect(`${path}?saved=1`);
 }
 
+/** The same shelf counts for several bays; a blank field leaves that count alone. */
+export async function applyShelves(form: FormData) {
+  const supabase = await requireUser();
+  const path = `/setup/aisles/${text(form, "aisle")}`;
+  const ids = form.getAll("spot").map(String);
+  const counts = {
+    ...(text(form, "overhead") !== "" && { overhead_shelves: Number(text(form, "overhead")) }),
+    ...(text(form, "selling") !== "" && { selling_shelves: Number(text(form, "selling")) }),
+  };
+  if (!ids.length) fail(path, "Pick at least one bay.");
+  if (!Object.keys(counts).length) fail(path, "Enter overhead or selling shelves.");
+  const { error } = await supabase.from("spots").update(counts).in("id", ids).eq("kind", "bay");
+  if (error) fail(path, "Check the shelf counts.");
+  await flash(`Shelves saved for ${ids.length} bay${ids.length === 1 ? "" : "s"}.`);
+  redirect(path);
+}
+
+/** Tags bays with a clip strip or wing stack, or removes theirs, without any details. */
+export async function tagBays(form: FormData) {
+  const supabase = await requireUser();
+  const path = `/setup/aisles/${text(form, "aisle")}`;
+  const ids = form.getAll("spot").map(String);
+  const what = text(form, "what");
+  if (!ids.length) fail(path, "Pick at least one bay.");
+  if (what.startsWith("remove_")) {
+    const strips = what === "remove_strips";
+    const table = strips ? "clip_strips" : "wing_stacks";
+    const { data, error } = await supabase.from(table).update({ active: false }).in("spot_id", ids).eq("active", true).select("id");
+    if (error) fail(path, "Could not remove them.");
+    // Whatever was still open on a removed one is closed with it.
+    const places = (data ?? []).map((r) => `${strips ? "strip" : "stack"}:${r.id}`);
+    if (places.length) await supabase.from("flags").update({ fixed_at: new Date().toISOString() }).in("place", places).is("fixed_at", null);
+    await flash(`${places.length} removed.`);
+    redirect(path);
+  }
+  const [kind, side] = what.split("_");
+  if (!["strip", "stack"].includes(kind) || !["left", "right"].includes(side)) fail(path, "Choose what to add.");
+  const { data, error } = await supabase.rpc("tag_bays", {
+    p_spots: ids, ...(kind === "strip" ? { p_strip: side } : { p_stack: side }),
+  });
+  if (error) fail(path, "Could not add them.");
+  await flash(`${data} added. Fill in the details from each bay.`);
+  redirect(path);
+}
+
 export async function setAisleActive(form: FormData) {
   const supabase = await requireUser();
   const id = text(form, "id");

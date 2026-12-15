@@ -60,6 +60,24 @@ export async function addStrip(form: FormData) {
   redirect(path);
 }
 
+/** Fills in or changes a clip strip, such as one tagged in bulk with no details yet. */
+export async function updateStrip(form: FormData) {
+  const supabase = await requireUser();
+  const path = `/bays/${text(form, "spot")}/setup`;
+  const sku = parseSku(text(form, "sku"));
+  if (sku === null) fail(path, "A SKU is 6 or 10 digits.");
+  const mapped = text(form, "kind") === "mapped";
+  const { error } = await supabase.from("clip_strips").update({
+    mapped, sku,
+    cs_number: mapped ? Number(text(form, "cs_number")) || null : null,
+    item: text(form, "item").slice(0, 120),
+    other_department: text(form, "department").slice(0, 6),
+  }).eq("id", text(form, "id"));
+  if (error) fail(path, "Could not save the clip strip.");
+  await flash("Clip strip saved.");
+  redirect(path);
+}
+
 /** Removing keeps the history, and closes anything still open on it. */
 export async function removeFixture(form: FormData) {
   const supabase = await requireUser();
@@ -88,7 +106,7 @@ export async function saveStack(form: FormData) {
   const end = text(form, "end") || null;
   if (start && end && end < start) fail(path, "The end date is before the start date.");
   const { error } = await supabase.rpc("save_wing_stack", {
-    p_spot: spot, p_type: text(form, "type"), p_code: Number(text(form, "code")) || null,
+    p_spot: spot, p_type: text(form, "type") || null, p_code: Number(text(form, "code")) || null,
     p_location: text(form, "location"), p_start: start, p_end: end, p_skus: skus,
     p_side: text(form, "side") === "right" ? "right" : "left",
   });
