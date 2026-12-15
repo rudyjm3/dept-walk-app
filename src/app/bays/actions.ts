@@ -1,13 +1,11 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { loadWalkthroughs } from "@/lib/walkthroughs";
 import { today } from "@/lib/dates";
 import { startDayWalk } from "@/lib/day-walk";
 import { DEFAULT_TYPES } from "@/lib/fixtures";
 import { fail, text } from "@/lib/form";
 import { issuesFor } from "@/lib/issues";
-import { rightPostFree, shareWalkthroughs, type AisleShape } from "@/lib/layout";
 import { parseSku } from "@/lib/sku";
 import { flash } from "@/lib/flash";
 import { requireUser } from "@/lib/supabase/server";
@@ -50,12 +48,6 @@ export async function addStrip(form: FormData) {
   const post = text(form, "post") === "right" ? "right" : "left";
   const sku = parseSku(text(form, "sku"));
   if (sku === null) fail(path, "A SKU is 6 or 10 digits.");
-  if (post === "right") {
-    const { data } = await supabase.from("spots")
-      .select("num, aisles(department_id, label, bay_count, layout, walkthrough_side, walkthrough_after)").eq("id", spot).single();
-    const row = data as unknown as { num: number; aisles: AisleShape & { department_id: string; label: string } } | null;
-    if (!row || !rightPostFree(shareWalkthroughs(row.aisles, await loadWalkthroughs(supabase, row.aisles.department_id)), row.num)) fail(path, "That right post is another bay's left post.");
-  }
   const mapped = text(form, "kind") === "mapped";
   const { error } = await supabase.from("clip_strips").insert({
     spot_id: spot, post, mapped, sku,
@@ -98,6 +90,7 @@ export async function saveStack(form: FormData) {
   const { error } = await supabase.rpc("save_wing_stack", {
     p_spot: spot, p_type: text(form, "type"), p_code: Number(text(form, "code")) || null,
     p_location: text(form, "location"), p_start: start, p_end: end, p_skus: skus,
+    p_side: text(form, "side") === "right" ? "right" : "left",
   });
   if (error) fail(path, "Could not save the wing stack.");
   await flash("Wing stack saved.");

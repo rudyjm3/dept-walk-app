@@ -29,7 +29,7 @@ export function BayDiagram({ spot, strips, stack, types, flags, mappedColor, sel
 
   const post = (which: "left" | "right", level: string) => {
     const strip = level === stripRow ? strips.find((s) => s.post === which) : undefined;
-    const showStack = level === stackRow && which === "left" && stack;
+    const showStack = level === stackRow && which === stack?.side && stack;
     return (
       <div className="flex flex-col items-center justify-end gap-1 pb-1">
         {strip && (
