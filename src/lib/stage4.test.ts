@@ -24,3 +24,18 @@ describe("bear tag audit", () => {
     expect(nextUnchecked(spots, marks, "c")).toBeNull();
   });
 });
+
+describe("audit order", () => {
+  const mk = (n: number, kind: "bay" | "end_cap" = "bay") => ({ id: `${kind}${n}`, kind, num: n, overhead_shelves: 1, selling_shelves: 0 });
+  const spots = [mk(1), mk(2), mk(3), mk(4), mk(5), mk(1, "end_cap")];
+  it("walks odd bays then even bays, end caps last", async () => {
+    const { orderSpots } = await import("./audit");
+    expect(orderSpots(spots, "sides").map((s) => s.id)).toEqual(["bay1", "bay3", "bay5", "bay2", "bay4", "end_cap1"]);
+    expect(orderSpots(spots, "bay").map((s) => s.id)).toEqual(["bay1", "bay2", "bay3", "bay4", "bay5", "end_cap1"]);
+  });
+  it("goes to the next unchecked bay in that order", async () => {
+    const { nextUnchecked } = await import("./audit");
+    expect(nextUnchecked(spots, new Map(), "bay5", "sides")).toBe("bay2");
+    expect(nextUnchecked(spots, new Map(), "bay5", "bay")).toBe("end_cap1");
+  });
+});
