@@ -22,3 +22,10 @@ describe("walkChecks excluded spots", () => {
     expect(got[0].spots).toEqual(["a"]);
   });
 });
+
+describe("walkChecks with only excluded bays", () => {
+  it("does not turn them into an aisle-wide problem", () => {
+    const got = walkChecks(["stock"], { stock: { status: "needs_work", note: "x", spots: ["b"] } }, new Set(["b"]));
+    expect(got[0]).toMatchObject({ status: "not_checked", note: "", spots: [] });
+  });
+});

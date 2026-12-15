@@ -8,12 +8,13 @@ export function walkChecks(keys: unknown[], entries: Record<string, Entry>, excl
   const wanted = new Set(keys.map(String));
   return CHECKS.filter((c) => wanted.has(c.key)).map((c) => {
     const e = entries[c.key] ?? {};
-    const status: Status = STATUSES.find((s) => s === e.status) ?? "not_checked";
-    return {
-      key: c.key, label: c.label, status,
-      note: String(e.note ?? "").slice(0, 1000),
-      spots: status === "needs_work" && Array.isArray(e.spots) ? e.spots.filter((id) => !excluded.has(id)) : [],
-    };
+    let status: Status = STATUSES.find((s) => s === e.status) ?? "not_checked";
+    const sent = status === "needs_work" && Array.isArray(e.spots) ? e.spots : [];
+    const spots = sent.filter((id) => !excluded.has(id));
+    let note = String(e.note ?? "").slice(0, 1000);
+    // Only bays that are no longer ours were picked: nothing is left to fix, and it must not become an aisle-wide problem.
+    if (sent.length && !spots.length) { status = "not_checked"; note = ""; }
+    return { key: c.key, label: c.label, status, note, spots };
   });
 }
 

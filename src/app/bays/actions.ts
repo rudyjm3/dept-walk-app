@@ -52,6 +52,12 @@ export async function fixFlag(form: FormData) {
   redirect(path);
 }
 
+/** A bay that now belongs to another department takes nothing: a form opened before that may still be sent. */
+async function refuseOtherDepartment(supabase: Awaited<ReturnType<typeof requireUser>>, spot: string, path: string) {
+  const { data } = await supabase.from("spots").select("other_department").eq("id", spot).maybeSingle();
+  if (!data || data.other_department) fail(path, "That bay belongs to another department.");
+}
+
 export async function addStrip(form: FormData) {
   const supabase = await requireUser();
   const spot = text(form, "spot");
@@ -59,6 +65,7 @@ export async function addStrip(form: FormData) {
   const post = text(form, "post") === "right" ? "right" : "left";
   const sku = parseSku(text(form, "sku"));
   if (sku === null) fail(path, "A SKU is 6 or 10 digits.");
+  await refuseOtherDepartment(supabase, spot, path);
   const mapped = text(form, "kind") === "mapped";
   const { error } = await supabase.from("clip_strips").insert({
     spot_id: spot, post, mapped, sku,
@@ -133,6 +140,7 @@ export async function saveStack(form: FormData) {
     other_department: String(form.getAll("department")[i] ?? "").trim().slice(0, 6),
   })).filter((s) => s.sku !== "");
   if (skus.some((s) => s.sku === null)) fail(path, "A SKU is 6 or 10 digits.");
+  await refuseOtherDepartment(supabase, spot, path);
   const start = text(form, "start") || null;
   const end = text(form, "end") || null;
   if (start && end && end < start) fail(path, "The end date is before the start date.");
