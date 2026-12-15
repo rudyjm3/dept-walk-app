@@ -10,9 +10,9 @@ export type BaySpot = Spot & { aisles: AisleShape & { id: string; department_id:
 /** One bay or cap with what hangs on it. */
 export async function loadBay(supabase: SupabaseClient, spotId: string) {
   const { data: spot } = await supabase.from("spots")
-    .select("id, kind, num, overhead_shelves, selling_shelves, aisles(id, department_id, label, bay_count, layout, walkthrough_side, walkthrough_after, has_clip_strips)")
+    .select("id, kind, num, overhead_shelves, selling_shelves, other_department, aisles(id, department_id, label, bay_count, layout, walkthrough_side, walkthrough_after, has_clip_strips)")
     .eq("id", spotId).eq("active", true).maybeSingle();
-  if (!spot) notFound();
+  if (!spot || spot.other_department) notFound();
   const aisle = (spot as unknown as BaySpot).aisles;
   const [strips, stacks, types, others] = await Promise.all([
     supabase.from("clip_strips").select(STRIP_COLUMNS).eq("spot_id", spotId).eq("active", true),

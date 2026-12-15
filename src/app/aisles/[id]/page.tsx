@@ -19,7 +19,7 @@ export default async function MapPage({ params, searchParams }: PageProps<"/aisl
     .select("id, department_id, label, bay_count, layout, walkthrough_side, walkthrough_after").eq("id", id).eq("active", true).maybeSingle();
   if (!aisle) notFound();
   const { data: spotRows, error } = await supabase.from("spots")
-    .select("id, kind, num, overhead_shelves, selling_shelves").eq("aisle_id", id).eq("active", true);
+    .select("id, kind, num, overhead_shelves, selling_shelves, other_department").eq("aisle_id", id).eq("active", true);
   if (error) throw new Error(error.message);
   const spots = sortSpots((spotRows ?? []) as Spot[]);
   const ids = spots.map((s) => s.id);
@@ -39,7 +39,7 @@ export default async function MapPage({ params, searchParams }: PageProps<"/aisl
   // The left side of an aisle is the next rack over, so its end caps belong to the next aisle.
   const nextLabel = /^\d+$/.test(aisle.label) ? String(Number(aisle.label) + 1) : null;
   const next = nextLabel && aisle.layout === "odd_even"
-    ? (await supabase.from("aisles").select("label, spots(id, kind, num, overhead_shelves, selling_shelves, active)")
+    ? (await supabase.from("aisles").select("label, spots(id, kind, num, overhead_shelves, selling_shelves, active, other_department)")
         .eq("department_id", aisle.department_id).eq("label", nextLabel).eq("active", true).maybeSingle()).data
     : null;
   const nextCaps = next

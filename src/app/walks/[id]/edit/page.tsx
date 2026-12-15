@@ -24,7 +24,7 @@ export default async function EditWalk({ params, searchParams }: PageProps<"/wal
   if (!data) notFound();
   const walk = data as unknown as WalkRow;
   const aisle = walk.aisles;
-  const { data: rows } = await supabase.from("spots").select("id, kind, num, overhead_shelves, selling_shelves").eq("aisle_id", aisle.id).eq("active", true);
+  const { data: rows } = await supabase.from("spots").select("id, kind, num, overhead_shelves, selling_shelves").eq("aisle_id", aisle.id).eq("active", true).eq("other_department", "");
   const spots = sortSpots((rows ?? []) as Spot[]);
   const entries = Object.fromEntries(walk.walk_checks.map((c) =>
     [c.check_key, { status: c.status, note: c.note, spots: c.walk_check_spots.map((s) => s.spot_id) }]));

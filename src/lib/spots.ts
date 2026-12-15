@@ -6,7 +6,11 @@ export type Spot = {
   num: number;
   overhead_shelves: number;
   selling_shelves: number;
+  /** Set when another department owns this spot: it shows on the maps but is not ours to walk or audit. */
+  other_department?: string;
 };
+
+export const isOurs = (s: { other_department?: string }) => !s.other_department;
 
 /** 13-004 is aisle 13 bay 4, 12-EC3 an end cap, 10-SC3 a side cap. */
 export function spotCode(aisle: string, kind: SpotKind, num: number): string {
