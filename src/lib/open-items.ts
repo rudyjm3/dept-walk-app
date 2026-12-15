@@ -37,6 +37,8 @@ const placeName = (place: string) => {
   return "From walk";
 };
 
+/** What a strip or stack holds: the text to show, and its SKUs to tell a flag's own SKU against. */
+export type Product = { text: string; skus: string[] };
 const productText = (sku: string, description: string, department: string) =>
   [sku && `SKU ${formatSku(sku)}`, description, department && `dept ${department}`].filter(Boolean).join(" ");
 
@@ -52,11 +54,11 @@ export async function loadProducts(supabase: SupabaseClient, rows: FlagRow[]) {
   ]);
   const failed = strips.error ?? stacks.error;
   if (failed) throw new Error(failed.message);
-  const products = new Map<string, string>();
+  const products = new Map<string, Product>();
   for (const c of (strips.data ?? []) as { id: string; sku: string; item: string; other_department: string }[])
-    products.set(`strip:${c.id}`, productText(c.sku, c.item, c.other_department));
+    products.set(`strip:${c.id}`, { text: productText(c.sku, c.item, c.other_department), skus: c.sku ? [c.sku] : [] });
   for (const w of (stacks.data ?? []) as { id: string; wing_stack_skus: { sku: string; description: string; other_department: string }[] }[])
-    products.set(`stack:${w.id}`, w.wing_stack_skus.map((k) => productText(k.sku, k.description, k.other_department)).join("; "));
+    products.set(`stack:${w.id}`, { text: w.wing_stack_skus.map((k) => productText(k.sku, k.description, k.other_department)).join("; "), skus: w.wing_stack_skus.map((k) => k.sku) });
   return products;
 }
 
@@ -67,13 +69,13 @@ export async function flagItems(supabase: SupabaseClient, rows: FlagRow[]) {
 }
 
 /** `product` is what the strip or stack holds; a SKU typed on the flag itself is shown too, if it adds anything. */
-export function fromFlag(f: FlagRow, product = ""): OpenItem {
+export function fromFlag(f: FlagRow, product: Product = { text: "", skus: [] }): OpenItem {
   const { aisles } = f.spots;
   return {
     key: f.id, flagId: f.id, aisleId: aisles.id, aisle: aisles.label, spotId: f.spots.id,
     where: spotCode(aisles.label, f.spots.kind, f.spots.num),
     what: f.place.startsWith("walk:") ? f.issues.join(", ") : `${f.issues.join(", ")} (${placeName(f.place).toLowerCase()})`,
-    note: [product, f.sku && !product.includes(formatSku(f.sku)) ? `SKU ${formatSku(f.sku)}` : "", f.note].filter(Boolean).join(" · "),
+    note: [product.text, f.sku && !product.skus.includes(f.sku) ? `SKU ${formatSku(f.sku)}` : "", f.note].filter(Boolean).join(" · "),
     ...(f.place === AUDIT_PLACE && { href: `/audit?aisle=${aisles.id}&spot=${f.spots.id}` }),
     safety: f.place === "walk:safety" || f.issues.includes("Safety issue"),
   };

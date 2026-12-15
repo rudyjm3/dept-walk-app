@@ -31,15 +31,17 @@ describe("trends", () => {
 
 describe("flags on a clip strip or wing stack", () => {
   const flag = { id: "f", place: "strip:x", issues: ["Needs to be filled"], note: "", spots: { id: "s", kind: "bay" as const, num: 3, active: true, aisles: { id: "a", label: "10" } } };
+  const kit = { text: "SKU 1008-373-179 COMBO KIT dept 12", skus: ["1008373179"] };
   it("carries the saved SKU, description and department ahead of the note", () => {
-    const product = "SKU 1008-373-179 COMBO KIT dept 12";
-    expect(fromFlag({ ...flag, note: "two left" }, product).note).toBe(`${product} · two left`);
-    expect(fromFlag(flag, product).note).toBe(product);
+    expect(fromFlag({ ...flag, note: "two left" }, kit).note).toBe(`${kit.text} · two left`);
+    expect(fromFlag(flag, kit).note).toBe(kit.text);
     expect(fromFlag(flag).note).toBe("");
   });
-  it("adds a SKU typed on the flag only when it is new", () => {
-    expect(fromFlag({ ...flag, sku: "1008373179" }, "SKU 1008-373-179 COMBO KIT").note).toBe("SKU 1008-373-179 COMBO KIT");
-    expect(fromFlag({ ...flag, sku: "123456" }, "SKU 1008-373-179").note).toBe("SKU 1008-373-179 · SKU 123-456");
+  it("adds a SKU typed on the flag only when it is not one the strip or stack holds", () => {
+    expect(fromFlag({ ...flag, sku: "1008373179" }, kit).note).toBe(kit.text);
+    expect(fromFlag({ ...flag, sku: "123456" }, kit).note).toBe(`${kit.text} · SKU 123-456`);
+    // The end of a longer SKU is not the same SKU.
+    expect(fromFlag({ ...flag, sku: "373179" }, kit).note).toBe(`${kit.text} · SKU 373-179`);
     expect(fromFlag({ ...flag, sku: "123456" }).note).toBe("SKU 123-456");
   });
 });
