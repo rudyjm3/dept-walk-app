@@ -158,7 +158,7 @@ export async function renameAssociate(form: FormData) {
   const supabase = await requireUser();
   const id = text(form, "id");
   if (isFormer(text(form, "name"))) fail(`/setup/associates/${id}`, `"${FORMER}" is kept for deleted associates.`);
-  const { error } = await supabase.from("associates").update({ name: text(form, "name") }).eq("id", id);
+  const { error } = await supabase.from("associates").update({ name: text(form, "name") }).eq("id", id).neq("name", FORMER);
   if (error) fail(`/setup/associates/${id}`, "Could not save the name.");
   await flash("Name saved.");
   redirect(`/setup/associates/${id}`);
@@ -201,7 +201,7 @@ export async function deactivateAssociate(form: FormData) {
 export async function reactivateAssociate(form: FormData) {
   const supabase = await requireUser();
   const id = text(form, "id");
-  const { error } = await supabase.from("associates").update({ active: true }).eq("id", id);
+  const { error } = await supabase.from("associates").update({ active: true }).eq("id", id).neq("name", FORMER);
   if (error) fail(`/setup/associates/${id}`, "Could not reactivate them.");
   await flash("Associate reactivated.");
   redirect(`/setup/associates/${id}`);
