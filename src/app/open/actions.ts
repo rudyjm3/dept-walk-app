@@ -29,7 +29,7 @@ export async function reopenItem(form: FormData) {
   const [kind, fixtureId] = (flag.place as string).split(":");
   if (kind === "strip" || kind === "stack") {
     const { data } = await supabase.from(kind === "strip" ? "clip_strips" : "wing_stacks")
-      .select("spot_id").eq("id", fixtureId).eq("active", true).maybeSingle();
+      .select("spot_id, spots!inner(active)").eq("id", fixtureId).eq("active", true).eq("spots.active", true).maybeSingle();
     if (!data) fail(back, "That item was removed from its bay, so it cannot be reopened.");
     spot = data.spot_id;
   }

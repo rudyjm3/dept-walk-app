@@ -38,7 +38,9 @@ const placeName = (place: string) => {
 };
 
 /** What a strip or stack holds: the text to show, and its SKUs to tell a flag's own SKU against. */
-export type Product = { text: string; skus: string[]; /** Removed from its bay. */ gone?: boolean };
+export type Product = { text: string; skus: string[]; /** Still on a bay or cap of ours, so its completed items can be reopened. */ live?: boolean };
+type Holder = { active: boolean; spots: { active: boolean; other_department: string } };
+const isLive = (h: Holder) => h.active && h.spots.active && !h.spots.other_department;
 const productText = (sku: string, description: string, department: string) =>
   [sku && `SKU ${formatSku(sku)}`, description, department && `dept ${department}`].filter(Boolean).join(" ");
 
@@ -49,16 +51,16 @@ const productText = (sku: string, description: string, department: string) =>
 export async function loadProducts(supabase: SupabaseClient, rows: FlagRow[]) {
   const ids = (kind: string) => rows.flatMap((f) => (f.place.startsWith(`${kind}:`) ? [f.place.slice(kind.length + 1)] : []));
   const [strips, stacks] = await Promise.all([
-    ids("strip").length ? supabase.from("clip_strips").select("id, sku, item, other_department, active").in("id", ids("strip")) : { data: [], error: null },
-    ids("stack").length ? supabase.from("wing_stacks").select("id, active, wing_stack_skus(sku, description, other_department)").in("id", ids("stack")) : { data: [], error: null },
+    ids("strip").length ? supabase.from("clip_strips").select("id, sku, item, other_department, active, spots(active, other_department)").in("id", ids("strip")) : { data: [], error: null },
+    ids("stack").length ? supabase.from("wing_stacks").select("id, active, spots(active, other_department), wing_stack_skus(sku, description, other_department)").in("id", ids("stack")) : { data: [], error: null },
   ]);
   const failed = strips.error ?? stacks.error;
   if (failed) throw new Error(failed.message);
   const products = new Map<string, Product>();
-  for (const c of (strips.data ?? []) as { id: string; sku: string; item: string; other_department: string; active: boolean }[])
-    products.set(`strip:${c.id}`, { text: productText(c.sku, c.item, c.other_department), skus: c.sku ? [c.sku] : [], gone: !c.active });
-  for (const w of (stacks.data ?? []) as { id: string; active: boolean; wing_stack_skus: { sku: string; description: string; other_department: string }[] }[])
-    products.set(`stack:${w.id}`, { text: w.wing_stack_skus.map((k) => productText(k.sku, k.description, k.other_department)).join("; "), skus: w.wing_stack_skus.map((k) => k.sku), gone: !w.active });
+  for (const c of (strips.data ?? []) as unknown as (Holder & { id: string; sku: string; item: string; other_department: string })[])
+    products.set(`strip:${c.id}`, { text: productText(c.sku, c.item, c.other_department), skus: c.sku ? [c.sku] : [], live: isLive(c) });
+  for (const w of (stacks.data ?? []) as unknown as (Holder & { id: string; wing_stack_skus: { sku: string; description: string; other_department: string }[] })[])
+    products.set(`stack:${w.id}`, { text: w.wing_stack_skus.map((k) => productText(k.sku, k.description, k.other_department)).join("; "), skus: w.wing_stack_skus.map((k) => k.sku), live: isLive(w) });
   return products;
 }
 
@@ -162,7 +164,8 @@ export async function loadDoneItems(
     total: count ?? rows.length,
     items: rows.map((f) => ({
       ...fromFlag(f, products.get(f.place)), at: f.fixed_at, by: f.fixed_by, retired: !f.spots.active,
-      canUndo: f.spots.active && !f.spots.other_department && !products.get(f.place)?.gone,
+      // A strip or stack may have moved since: what counts is where it is now, not where it was done.
+      canUndo: /^(strip|stack):/.test(f.place) ? !!products.get(f.place)?.live : f.spots.active && !f.spots.other_department,
     })),
   };
 }
