@@ -74,17 +74,19 @@ export function NavBar() {
 
   useEffect(() => {
     if (hidden) return;
-    let stale = false;
+    // Only the newest reply counts, so a slow earlier one cannot put an old count back.
+    let latest = 0;
     const load = () => {
+      const mine = ++latest;
       fetch("/api/nav")
         .then((r) => (r.ok ? r.json() : null))
-        .then((data) => { if (data && !stale) setInfo(data); })
+        .then((data) => { if (data && mine === latest) setInfo(data); })
         .catch(() => {});
     };
     load();
-    // Saving something on the same screen can change the count.
+    // Saving or switching department on the same screen can change the count.
     window.addEventListener(SAVED_EVENT, load);
-    return () => { stale = true; window.removeEventListener(SAVED_EVENT, load); };
+    return () => { latest++; window.removeEventListener(SAVED_EVENT, load); };
   }, [path, hidden]);
 
   useEffect(() => {
