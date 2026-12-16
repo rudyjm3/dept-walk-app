@@ -1,10 +1,10 @@
 import { cookies } from "next/headers";
 import { Back } from "@/components/Back";
-import { BayToggle } from "@/components/BayToggle";
+import { Switch } from "@/components/Switch";
 import { DepartmentSwitcher } from "@/components/DepartmentSwitcher";
 import { ReportView } from "@/components/ReportView";
 import { SharePdf } from "@/components/SharePdf";
-import { BAY_ORDER_COOKIES } from "@/lib/bay-order";
+import { SWITCHES } from "@/lib/switches";
 import { addDays, shortDate, today, workWeek } from "@/lib/dates";
 import { getDepartments } from "@/lib/department";
 import { loadReport, reportPeople } from "@/lib/report-data";
@@ -20,9 +20,11 @@ export default async function Report({ searchParams }: PageProps<"/report">) {
   const who = typeof query.who === "string" ? query.who : "";
   const people = current ? await reportPeople(supabase, current.id) : [];
   const chosen = who === "all" || people.some((p) => p.id === who) ? who : "";
-  const byBay = (await cookies()).get(BAY_ORDER_COOKIES.report)?.value === "1";
+  const jar = await cookies();
+  const byBay = jar.get(SWITCHES["report-bays"])?.value === "1";
+  const colors = jar.get(SWITCHES["report-colors"])?.value === "1";
   const pages = current && chosen ? await loadReport(supabase, current, week, chosen, byBay) : [];
-  const url = `/report/pdf?who=${chosen}&week=${week}${byBay ? "&bays=1" : ""}`;
+  const url = `/report/pdf?who=${chosen}&week=${week}${byBay ? "&bays=1" : ""}${colors ? "&colors=1" : ""}`;
 
   return (
     <main className="page">
@@ -45,11 +47,14 @@ export default async function Report({ searchParams }: PageProps<"/report">) {
       </form>
       {pages.length > 0 && (
         <>
-          <div className="card"><BayToggle screen="report" on={byBay} /></div>
+          <div className="card">
+            <Switch name="report-bays" on={byBay} label="Group by bay, lowest first" />
+            <Switch name="report-colors" on={colors} label="Color tags (off for black and white)" />
+          </div>
           <p className="muted">Open items are as they stand now. Sales are from the latest review saved.</p>
           <SharePdf url={url} name={`${pages.length === 1 ? pages[0].name : `Department ${current!.number}`} ${week}`} />
           <a href={url} className="btn-light" download>Download PDF</a>
-          {pages.map((p, n) => <ReportView key={n} page={p} />)}
+          {pages.map((p, n) => <ReportView key={n} page={p} colors={colors} />)}
         </>
       )}
       {current && people.length === 0 && <p className="muted">Add associates first.</p>}

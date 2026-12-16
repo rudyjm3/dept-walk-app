@@ -4,6 +4,7 @@ import { AssignForm } from "@/components/AssignForm";
 import { Back } from "@/components/Back";
 import { Notice } from "@/components/Notice";
 import { getDepartments } from "@/lib/department";
+import { FORMER, isFormer } from "@/lib/associates";
 import { sortAisles } from "@/lib/spots";
 import { requireUser } from "@/lib/supabase/server";
 import { deactivateAssociate, deleteAssociate, endAssignment, reactivateAssociate, renameAssociate } from "../../actions";
@@ -20,7 +21,7 @@ export default async function Associate({ params, searchParams }: PageProps<"/se
   const supabase = await requireUser();
   const { list, current } = await getDepartments(supabase);
   const { data: person } = await supabase.from("associates").select("id, name, active").eq("id", id).maybeSingle();
-  if (!person) notFound();
+  if (!person || isFormer(person.name)) notFound();
   const { data, error: loadError } = await supabase
     .from("aisles")
     .select("id, label, department_id, assignments(id, associate_id, role, end_date, associates(name))")
@@ -88,7 +89,8 @@ export default async function Associate({ params, searchParams }: PageProps<"/se
 
       <form action={deleteAssociate}>
         <input type="hidden" name="id" value={id} />
-        <SubmitButton busy="Deleting…" confirm={`Delete ${person.name}? This only works if they have no history.`} className="btn-light w-full">Delete</SubmitButton>
+        <SubmitButton busy="Deleting…" confirm={`Permanently delete ${person.name}? Their name is erased and their aisles are ended. Past records stay, shown as "${FORMER}". This cannot be undone.`}
+          className="min-h-11 w-full cursor-pointer rounded-lg border border-[#b91c1c] bg-white font-semibold text-[#b91c1c]">Delete permanently</SubmitButton>
       </form>
     </main>
   );

@@ -7,6 +7,7 @@ import { ClearDraft } from "@/components/ClearDraft";
 import { Notice } from "@/components/Notice";
 import { DoneList } from "@/components/DoneList";
 import { OpenList } from "@/components/OpenList";
+import { Tags } from "@/components/Tags";
 import { CHECKS, STATUS_LABEL, type Status } from "@/lib/checks";
 import { shortDate } from "@/lib/dates";
 import { loadBayViewItems, loadDoneItems, loadOpenItems } from "@/lib/open-items";
@@ -90,8 +91,10 @@ export default async function WalkSummary({ params, searchParams }: PageProps<"/
           {marked.map((i) => (
             <Link key={i.key} href={`/bays/${i.spotId}`} className="border-t border-[#d9ddd6] pt-2">
               <strong>{i.where}</strong>{i.done && <span className="muted"> · done</span>}
-              <br />{i.what}
-              {i.note && <span className="muted"> · {i.note}</span>}
+              <span className="mt-1 flex flex-wrap items-center gap-1.5">
+                <Tags tags={i.tags} />
+                {(i.place || i.note) && <span className="muted">{[i.place, i.note].filter(Boolean).join(" · ")}</span>}
+              </span>
             </Link>
           ))}
         </section>

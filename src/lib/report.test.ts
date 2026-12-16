@@ -4,7 +4,7 @@ import { renderReport } from "./report-pdf";
 import { buildPage, helpFirst, ordinal, rank, toFix, type ReportAisle } from "./report";
 
 const item = (where: string, what: string, extra: Partial<ReportAisle["items"][number]> = {}) => ({
-  key: where + what, flagId: "f", aisleId: "a", aisle: "13", spotId: "s", where, what, note: "", safety: false, repeat: false, ...extra,
+  key: where + what, flagId: "f", aisleId: "a", aisle: "13", spotId: "s", where, what, tags: [what], place: "", note: "", safety: false, repeat: false, ...extra,
 });
 const aisle = (id: string, label: string, items: ReportAisle["items"] = []): ReportAisle =>
   ({ id, label, main: "Main Person", support: [], items, fixed: 1, added: 2, sales: null });
@@ -22,13 +22,13 @@ describe("report", () => {
   });
   it("groups problems and picks what to help with first", () => {
     expect(toFix([item("13-EC1", "Clean"), item("13-010", "Clean"), item("13-003", "Clean", { note: "boxes" }), item("13-010", "Front")], true)).toEqual([
-      { lead: "13-003", rows: [{ text: "Clean", note: "boxes" }] },
-      { lead: "13-010", rows: [{ text: "Clean" }, { text: "Front" }] },
-      { lead: "13-EC1", rows: [{ text: "Clean" }] },
+      { lead: "13-003", rows: [{ tags: ["Clean"], text: "", note: "boxes" }] },
+      { lead: "13-010", rows: [{ tags: ["Clean"], text: "" }, { tags: ["Front"], text: "" }] },
+      { lead: "13-EC1", rows: [{ tags: ["Clean"], text: "" }] },
     ]);
     expect(toFix([item("13-010", "Clean"), item("13-003", "Front"), item("13-003", "Clean", { note: "boxes" })], false)).toEqual([
-      { rows: [{ text: "Clean: 13-003, 13-010", note: "13-003: boxes" }] },
-      { rows: [{ text: "Front: 13-003" }] },
+      { rows: [{ tags: ["Clean"], text: "13-003, 13-010", note: "13-003: boxes" }] },
+      { rows: [{ tags: ["Front"], text: "13-003" }] },
     ]);
     const items = [item("1", "old"), item("2", "again", { repeat: true }), item("3", "trip", { safety: true }), item("4", "new")];
     expect(helpFirst(items, 3).map((i) => i.where)).toEqual(["3", "2", "1"]);
