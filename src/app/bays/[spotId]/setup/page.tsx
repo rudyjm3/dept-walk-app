@@ -16,7 +16,6 @@ export default async function BaySetup({ params, searchParams }: PageProps<"/bay
   const { spot, strips, stacks, types, mappedColor } = await loadBay(supabase, spotId);
   const { error } = await searchParams;
   const code = spotCode(spot.aisles.label, spot.kind, spot.num);
-  const isBay = spot.kind === "bay";
   const taken = (post: string) => strips.some((s) => s.post === post);
   const posts = [
     ...(taken("left") ? [] : [{ value: "left", label: "Left (standard)" }]),
@@ -78,7 +77,7 @@ export default async function BaySetup({ params, searchParams }: PageProps<"/bay
         </section>
       )}
 
-      {isBay && (types.length === 0 ? (
+      {spot.kind !== "side_cap" && (types.length === 0 ? (
         <Link href="/setup/wing-types" className="card muted">Add wing stack types first →</Link>
       ) : (
         <section className="card">

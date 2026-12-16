@@ -97,20 +97,20 @@ export async function updateStrip(form: FormData) {
   redirect(path);
 }
 
-/** Moves a clip strip or wing stack to another bay of the department. */
+/** Moves a clip strip or wing stack to another bay or end cap of the department. */
 export async function moveFixture(form: FormData) {
   const supabase = await requireUser();
   const kind = text(form, "kind") === "strip" ? "strip" : "stack";
   const id = text(form, "id");
   const here = `/fixtures/${kind}/${id}`;
   const spot = text(form, "spot");
-  if (!spot) fail(here, "Choose the bay to move it to.");
+  if (!spot) fail(here, "Choose where to move it.");
   const { data: target } = await supabase.from("spots").select("other_department").eq("id", spot).maybeSingle();
   if (!target || target.other_department) fail(here, "That bay belongs to another department.");
   const { error } = await supabase.rpc("move_fixture", {
     p_kind: kind, p_id: id, p_spot: spot, p_side: text(form, "side") === "right" ? "right" : "left",
   });
-  if (error) fail(here, "Could not move it. It needs a bay in the same department.");
+  if (error) fail(here, "Could not move it. It needs a bay or end cap in the same department.");
   await flash("Moved.");
   redirect(here);
 }

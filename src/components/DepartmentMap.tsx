@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Fragment } from "react";
 import { rackCaps, type Block, type MapAisle, type Row } from "@/lib/dept-map";
 import { fixtureConflicts, textOn, type Stack, type Strip, type WingType } from "@/lib/fixtures";
+import { byPost } from "@/lib/posts";
 import { spotCode, type Spot } from "@/lib/spots";
 
 type Props = {
@@ -15,7 +16,24 @@ type Props = {
 
 /** The whole department at once, laid out for a tablet. */
 export function DepartmentMap({ blocks, strips, stacks, types, flags, mappedColor }: Props) {
-  /** Bays draw their clip strips and wing stack outside the box; caps show dots inside. */
+  const ring = (place: string) => (flags.some((f) => f.place === place) ? "0 0 0 2px #b91c1c" : undefined);
+  const stripDot = (s: Strip) => {
+    const bg = s.mapped ? mappedColor : "#ffffff";
+    return (
+      <Link key={s.id} href={`/fixtures/strip/${s.id}`} aria-label="Clip strip" className="flex size-[18px] flex-none items-center justify-center rounded-full border-2 text-[8px] font-bold leading-none"
+        style={{ background: bg, color: textOn(bg), borderColor: s.mapped ? mappedColor : "#4f5b66", boxShadow: ring(`strip:${s.id}`) }}>CS</Link>
+    );
+  };
+  const stackSquare = (s: Stack) => {
+    const bg = types.find((t) => t.id === s.type_id)?.color ?? "#ffffff";
+    return (
+      <Link key={s.id} href={`/fixtures/stack/${s.id}`} aria-label="Wing stack" className="flex size-[18px] flex-none items-center justify-center rounded-sm border-2 text-[8px] font-bold leading-none"
+        style={{ background: bg, color: textOn(bg), borderColor: bg === "#ffffff" ? "#4f5b66" : bg, boxShadow: ring(`stack:${s.id}`) }}>WS</Link>
+    );
+  };
+  const hung = (spot?: Spot) => !!spot && (strips.some((s) => s.spot_id === spot.id) || stacks.some((s) => s.spot_id === spot.id));
+
+  /** The box itself. Clip strips and wing stacks are drawn over it by bayRun and capTile. */
   const tile = (spot: Spot, aisle: MapAisle, className: string, text: string, size = "min-h-14 flex-none") => {
     // Another department's bay: kept for orientation, not ours to open.
     if (spot.other_department) {
@@ -31,7 +49,6 @@ export function DepartmentMap({ blocks, strips, stacks, types, flags, mappedColo
     const open = flags.filter((f) => f.spot_id === spot.id).length;
     const mine = strips.filter((s) => s.spot_id === spot.id);
     const stack = stacks.find((s) => s.spot_id === spot.id);
-    const color = types.find((t) => t.id === stack?.type_id)?.color ?? "#ffffff";
     // Items from another department carry its number.
     const warn = fixtureConflicts(mine, stacks.filter((s) => s.spot_id === spot.id));
     const others = [...new Set([...mine.map((s) => s.other_department), ...(stack?.wing_stack_skus.map((k) => k.other_department) ?? [])].filter(Boolean))];
@@ -40,55 +57,80 @@ export function DepartmentMap({ blocks, strips, stacks, types, flags, mappedColo
         aria-label={`${spotCode(aisle.label, spot.kind, spot.num)}${open ? `, ${open} open` : ""}${mine.length ? `, ${mine.length} clip strips` : ""}${stack ? ", wing stack" : ""}`}
         className={`relative flex ${size} flex-col items-center justify-center gap-0.5 rounded-md border text-xs font-bold ${open ? "!border-2 !border-[#9a3412]" : "border-[#d9ddd6]"} ${className}`}>
         <span>{text}</span>
-        {spot.kind !== "bay" && (mine.length > 0 || stack) && (
-          <span className="flex gap-0.5" aria-hidden>
-            {mine.map((s) => <span key={s.id} className="size-2.5 rounded-full border" style={{ background: s.mapped ? mappedColor : "#ffffff", borderColor: s.mapped ? mappedColor : "#4f5b66" }} />)}
-            {stack && <span className="size-2.5 border" style={{ background: color, borderColor: color === "#ffffff" ? "#4f5b66" : color }} />}
-          </span>
-        )}
-        {others.length > 0 && <span className="rounded px-0.5 text-[9px] leading-3" style={{ background: "#17212b", color: textOn("#17212b") }} aria-hidden>{others.join(" ")}</span>}
+        {others.length > 0 && <span className="rounded px-0.5 text-[10px] font-bold leading-3" style={{ background: "#17212b", color: textOn("#17212b") }} aria-hidden>{others.join(" ")}</span>}
         {warn.length > 0 && <span role="img" aria-label={warn.join(". ")} className="absolute -left-1 -top-1 rounded bg-[#b91c1c] px-1 text-[10px] leading-3 text-white">!</span>}
         {open > 0 && <span className={`rounded bg-[#9a3412] px-1 text-[10px] leading-3 text-white ${spot.kind === "bay" ? "" : "absolute -right-1 -top-1"}`}>{open}</span>}
       </Link>
     );
   };
 
-  // A bay with its clip strips and wing stack. The walkway is above an odd side and
-  // below an even one, and the left post is to the screen right or left to match.
-  const bay = (spot: Spot, r: Row) => {
+  // A run of bays with their clip strips and wing stacks on the posts. The walkway is above
+  // an odd side and below an even one, and the left post is to the screen right or left to match.
+  const bayRun = (nums: number[], r: Row) => {
     const up = r.side !== "even";
     const onRight = (post: Strip["post"]) => up === (post === "left");
-    const post = (left: Strip["post"]) => (onRight(left) ? "right-0 translate-x-[65%]" : "left-0 -translate-x-[65%]");
-    const stack = stacks.find((s) => s.spot_id === spot.id);
-    const color = types.find((t) => t.id === stack?.type_id)?.color ?? "#ffffff";
-    const ring = (place: string) => (flags.some((f) => f.place === place) ? "0 0 0 2px #b91c1c" : undefined);
-    return (
+    const spots = nums.flatMap((num) => r.aisle.spots.find((s) => s.kind === "bay" && s.num === num) ?? []);
+    const ours = spots.map((s) => s.num);
+    const id = (num: number) => spots.find((s) => s.num === num)!.id;
+    const stripPosts = byPost(ours, (n) => strips.filter((s) => s.spot_id === id(n)), (_, s) => onRight(s.post));
+    const stackPosts = byPost(ours, (n) => stacks.filter((s) => s.spot_id === id(n)), (_, s) => onRight(s.side));
+    // Everything on one post sits side by side, centred on it.
+    const onPost = (n: number, edge: string) => (
+      <>
+        {stripPosts[n].length > 0 && (
+          <div className={`absolute z-10 flex gap-px ${edge} ${up ? "top-0.5" : "bottom-0.5"}`}>{stripPosts[n].map((x) => stripDot(x.item))}</div>
+        )}
+        {stackPosts[n].length > 0 && (
+          <div className={`absolute z-20 flex gap-px ${edge} ${up ? "-top-5" : "-bottom-5"}`}>{stackPosts[n].map((x) => stackSquare(x.item))}</div>
+        )}
+      </>
+    );
+    return spots.map((spot, i) => (
       <div key={spot.id} className="relative flex w-12 flex-none">
         {tile(spot, r.aisle, "w-12 bg-white", String(spot.num), "min-h-14")}
-        {strips.filter((s) => s.spot_id === spot.id).map((s) => (
-          <Link key={s.id} href={`/fixtures/strip/${s.id}`} aria-label="Clip strip" className={`absolute z-10 size-3 rounded-full border-2 before:absolute before:-inset-2 before:content-[''] ${post(s.post)} ${up ? "top-1" : "bottom-1"}`}
-            style={{ background: s.mapped ? mappedColor : "#ffffff", borderColor: s.mapped ? mappedColor : "#4f5b66", boxShadow: ring(`strip:${s.id}`) }}></Link>
-        ))}
-        {stack && (
-          <Link href={`/fixtures/stack/${stack.id}`} aria-label="Wing stack" className={`absolute z-20 size-4 rounded-sm border-2 before:absolute before:-inset-2 before:content-[''] ${post(stack.side)} ${up ? "-top-[18px]" : "-bottom-[18px]"}`}
-            style={{ background: color, borderColor: color === "#ffffff" ? "#4f5b66" : color, boxShadow: ring(`stack:${stack.id}`) }}></Link>
+        {onPost(i, "-left-0.5 -translate-x-1/2")}
+        {i === spots.length - 1 && onPost(i + 1, "-right-0.5 translate-x-1/2")}
+      </div>
+    ));
+  };
+
+  // A cap's markers sit on the face you stand at: the left of a front cap, the right of a
+  // back one. Looking at that face, its left post is up or down the screen to match.
+  const capTile = (spot: Spot, aisle: MapAisle, face: "left" | "right", wrap: string, className: string, text: string, size: string) => {
+    const group = (post: Strip["post"]) => (
+      <span className="flex flex-col gap-px">
+        {strips.filter((s) => s.spot_id === spot.id && s.post === post).map(stripDot)}
+        {stacks.filter((s) => s.spot_id === spot.id && s.side === post).map(stackSquare)}
+      </span>
+    );
+    return (
+      <div key={spot.id} className={`relative flex flex-col ${wrap}`}>
+        {tile(spot, aisle, className, text, size)}
+        {hung(spot) && (
+          <div className={`absolute inset-y-0 z-10 flex flex-col justify-between ${face === "left" ? "-left-2.5" : "-right-2.5"}`}>
+            {group(face === "left" ? "left" : "right")}
+            {group(face === "left" ? "right" : "left")}
+          </div>
         )}
       </div>
     );
   };
 
   // An end of a rack: the end cap, with each side's side cap on the edge facing its walkway.
-  const end = (cap: Spot | undefined, b: Extract<Block, { type: "rack" }>, at: "front" | "back") => (
-    <div className="flex w-14 flex-none flex-col gap-1">
-      {(["up", "cap", "down"] as const).map((part) => {
-        if (part === "cap")
-          return cap ? tile(cap, b.caps!, "w-14 bg-[#17212b] text-white !border-[#17212b]", `EC${cap.num}`, "min-h-14 flex-1") : <span key={part} className="flex-1" />;
-        const r = b.rows.find((x) => (x.side === "even") === (part === "down"));
-        const side = r?.[at];
-        return r && side ? tile(side, r.aisle, "w-14 bg-white", `SC${side.num}`, "min-h-7 flex-none") : null;
-      })}
-    </div>
-  );
+  const end = (cap: Spot | undefined, b: Extract<Block, { type: "rack" }>, at: "front" | "back") => {
+    const face = at === "front" ? "left" : "right";
+    return (
+      <div className="flex w-14 flex-none flex-col gap-1">
+        {(["up", "cap", "down"] as const).map((part) => {
+          if (part === "cap")
+            return cap ? capTile(cap, b.caps!, face, "w-14 flex-1", "w-14 bg-[#17212b] text-white !border-[#17212b]", `EC${cap.num}`, "min-h-14 flex-1") : <span key={part} className="flex-1" />;
+          const r = b.rows.find((x) => (x.side === "even") === (part === "down"));
+          const side = r?.[at];
+          return r && side ? capTile(side, r.aisle, face, "w-14 flex-none", "w-14 bg-white", `SC${side.num}`, "min-h-7 flex-none") : null;
+        })}
+      </div>
+    );
+  };
 
   // The rows are drawn section by section, so a walk-through cuts the whole rack once.
   const rack = (b: Extract<Block, { type: "rack" }>, i: number) => {
@@ -100,19 +142,16 @@ export function DepartmentMap({ blocks, strips, stacks, types, flags, mappedColo
         {Array.from({ length: sections }, (_, n) => (
           <Fragment key={n}>
             {n > 0 && (
-              <div className="flex items-stretch gap-1 border-x-2 border-dashed border-[#4f5b66] px-2">
-                {[ends.beforeCut, ends.afterCut].map((cap) =>
-                  cap && tile(cap, b.caps!, "w-11 bg-[#17212b] text-white", `EC${cap.num}`))}
+              <div className={`flex items-stretch border-x-2 border-dashed border-[#4f5b66] px-2.5 ${hung(ends.beforeCut) || hung(ends.afterCut) ? "gap-6" : "gap-1"}`}>
+                {ends.beforeCut && capTile(ends.beforeCut, b.caps!, "right", "w-11 flex-none", "w-11 bg-[#17212b] text-white", `EC${ends.beforeCut.num}`, "min-h-14 flex-1")}
+                {ends.afterCut && capTile(ends.afterCut, b.caps!, "left", "w-11 flex-none", "w-11 bg-[#17212b] text-white", `EC${ends.afterCut.num}`, "min-h-14 flex-1")}
                 <span className="sr-only">Walk-through</span>
               </div>
             )}
             <div className="flex flex-col gap-1">
               {b.rows.map((r) => (
                 <div key={`${r.aisle.id}:${r.side}`} className="flex flex-1 items-stretch gap-1">
-                  {(r.sections[n] ?? []).map((num) => {
-                    const spot = r.aisle.spots.find((s) => s.kind === "bay" && s.num === num);
-                    return spot ? bay(spot, r) : null;
-                  })}
+                  {bayRun(r.sections[n] ?? [], r)}
                 </div>
               ))}
             </div>
@@ -125,7 +164,7 @@ export function DepartmentMap({ blocks, strips, stacks, types, flags, mappedColo
   };
 
   return (
-    <div className="overflow-x-auto pb-2">
+    <div className="overflow-x-auto px-2.5 pb-2">
       <div className="flex min-w-max flex-col gap-1">
         {blocks.map((b, i) => b.type === "walkway" ? (
           <div key={i} className="flex items-center gap-3 rounded bg-[#e6e8e3] px-3 py-3">

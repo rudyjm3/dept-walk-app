@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { fixtureConflicts, stripLabel, type Flag, type Stack, type Strip, type WingType } from "@/lib/fixtures";
 import { columns, type AisleShape } from "@/lib/layout";
+import { byPost } from "@/lib/posts";
 import { spotCode, type Spot } from "@/lib/spots";
 import { StackMark, StripMark } from "./Marks";
 
@@ -44,31 +45,78 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, mappedCol
     );
   };
 
-  const bay = (num: number) => {
-    const spot = find("bay", num);
-    if (!spot) return null;
-    const stack = stacks.find((s) => s.spot_id === spot.id);
-    const mine = strips.filter((s) => s.spot_id === spot.id);
-    // Facing a bay, its left post is toward higher numbers on the odd side and lower on the even side.
-    const up = (post: Strip["post"]) => (num % 2 === 1 || aisle.layout === "one_run") === (post === "left");
-    const edge = (top: boolean) => (top ? "-top-3.5" : "-bottom-3.5");
-    const side = num % 2 === 0 && aisle.layout === "odd_even" ? "right-1" : "left-1";
-    // A wing stack stands on the sales floor, out from the bay on the walkway side.
-    const floor = side === "right-1" ? "left-full ml-1" : "right-full mr-1";
+  const stripLink = (s: Strip, className = "", size = 28) => (
+    <Link key={s.id} href={`/fixtures/strip/${s.id}`} aria-label={`Clip strip ${stripLabel(s)}`} className={className}>
+      <StripMark strip={s} color={mappedColor} flagged={flagged(`strip:${s.id}`)} size={size} />
+    </Link>
+  );
+  const stackLink = (stack: Stack, size: number) => (
+    <Link key={stack.id} href={`/fixtures/stack/${stack.id}`} aria-label="Wing stack" className="flex">
+      <StackMark size={size} type={types.find((t) => t.id === stack.type_id)} code={stack.map_code}
+        department={stack.wing_stack_skus.find((k) => k.other_department)?.other_department ?? ""}
+        flagged={flagged(`stack:${stack.id}`)} />
+    </Link>
+  );
+  const stacksOn = (spot?: Spot) => stacks.filter((s) => s.spot_id === spot?.id);
+
+  // Facing a bay, its left post is toward higher numbers on the odd side and lower on the even side.
+  const up = (num: number, post: Strip["post"]) => (num % 2 === 1 || aisle.layout === "one_run") === (post === "left");
+
+  // One unbroken run of bays, first bay at the bottom.
+  const run = (section: number[]) => {
+    const nums = section.filter((n) => find("bay", n));
+    const posts = byPost(nums, (n) => stacksOn(find("bay", n)), (n, s) => up(n, s.side));
+    return nums.map((num, i) => {
+      const spot = find("bay", num)!;
+      const mine = strips.filter((s) => s.spot_id === spot.id);
+      const side = num % 2 === 0 && aisle.layout === "odd_even" ? "right-1" : "left-1";
+      // A wing stack stands on the sales floor, out from the bay on the walkway side.
+      const floor = side === "right-1" ? "left-full ml-1" : "right-full mr-1";
+      // Stacks on the same post stand side by side, out into the walkway.
+      const row = (items: (typeof posts)[number], top: boolean) => {
+        if (!items.length) return null;
+        // Stacks from both bays on a post sit in the gap between them.
+        const between = items.some((x) => x.bay !== items[0].bay);
+        const at = between ? (top ? "-top-2.5 -translate-y-1/2" : "-bottom-2.5 translate-y-1/2") : (top ? "-top-4" : "-bottom-4");
+        return (
+          <div className={`absolute z-10 flex gap-0.5 ${floor} ${at}`}>
+            {items.map((x) => stackLink(x.item, items.length > 1 ? 28 : 34))}
+          </div>
+        );
+      };
+      // A post used from both sides of a gap is drawn once, by the bay above it.
+      const shared = (n: number) => new Set(posts[n].map((x) => x.bay)).size > 1;
+      const below = posts[i].some((x) => x.bay === num) || shared(i) ? posts[i] : [];
+      const above = i === nums.length - 1 || (!shared(i + 1) && posts[i + 1].some((x) => x.bay === num)) ? posts[i + 1] : [];
+      return (
+        <div key={num} className="relative grid">
+          {tile(spot, "min-h-20 bg-white")}
+          {mine.map((s) => stripLink(s, `absolute z-10 ${side} ${up(num, s.post) ? "-top-3.5" : "-bottom-3.5"}`))}
+          {row(below, false)}
+          {row(above, true)}
+        </div>
+      );
+    });
+  };
+
+  // Caps carry their markers along the face you stand at. Front caps (and the one past a
+  // walk-through) are faced from below, so their left post is on the screen left; others mirror.
+  const hung = (spot: Spot) => strips.some((s) => s.spot_id === spot.id) || stacks.some((s) => s.spot_id === spot.id);
+  const capTile = (spot: Spot, fromBelow: boolean, width: string, className: string, label?: string, text?: string) => {
+    const group = (post: Strip["post"]) => (
+      <span className="flex gap-0.5">
+        {strips.filter((s) => s.spot_id === spot.id && s.post === post).map((s) => stripLink(s, "flex items-center", 24))}
+        {stacksOn(spot).filter((s) => s.side === post).map((s) => stackLink(s, 26))}
+      </span>
+    );
     return (
-      <div key={num} className="relative grid">
-        {tile(spot, "min-h-20 bg-white")}
-        {mine.map((s) => (
-          <Link key={s.id} href={`/fixtures/strip/${s.id}`} aria-label={`Clip strip ${stripLabel(s)}`} className={`absolute z-10 ${side} ${edge(up(s.post))}`}>
-            <StripMark strip={s} color={mappedColor} flagged={flagged(`strip:${s.id}`)} />
-          </Link>
-        ))}
-        {stack && (
-          <Link href={`/fixtures/stack/${stack.id}`} aria-label="Wing stack" className={`absolute z-10 ${floor} ${up(stack.side) ? "-top-4" : "-bottom-4"}`}>
-            <StackMark size={34} type={types.find((t) => t.id === stack.type_id)} code={stack.map_code}
-              department={stack.wing_stack_skus.find((k) => k.other_department)?.other_department ?? ""}
-              flagged={flagged(`stack:${stack.id}`)} />
-          </Link>
+      <div key={spot.id} className={`relative grid ${width}`}>
+        {tile(spot, className, label, text)}
+        {hung(spot) && (
+          <div className={`absolute inset-x-0 z-10 flex items-center justify-between ${fromBelow ? "-bottom-5" : "-top-5"}`}>
+            {group(fromBelow ? "left" : "right")}
+            {group(fromBelow ? "right" : "left")}
+          </div>
         )}
       </div>
     );
@@ -92,9 +140,12 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, mappedCol
     const sideNum = position === "front" ? (isLeft(side) ? 2 : 1) : position === "back" ? (isLeft(side) ? 4 : 3) : null;
     const sideCap = sideNum ? find("side_cap", sideNum) : undefined;
     if (!found && !sideCap) return null;
-    const cap = found ? tile(found.cap, "flex-1 bg-[#17212b] text-white !border-[#17212b]", found.label) : <span className="flex-1" />;
-    const edge = sideCap ? tile(sideCap, "w-9 flex-none bg-white !text-xs", aisle.label, `SC${sideCap.num}`) : null;
-    return <div className="flex gap-1">{isLeft(side) ? <>{cap}{edge}</> : <>{edge}{cap}</>}</div>;
+    const fromBelow = position === "front" || position === "afterCut";
+    const cap = found ? capTile(found.cap, fromBelow, "flex-1", "bg-[#17212b] text-white !border-[#17212b]", found.label) : <span className="flex-1" />;
+    const edge = sideCap ? capTile(sideCap, fromBelow, "w-9 flex-none", "bg-white !text-xs", aisle.label, `SC${sideCap.num}`) : null;
+    // Room for the markers that stick out from the face.
+    const room = [found?.cap, sideCap].some((c) => c && hung(c)) ? (fromBelow ? "mb-4" : "mt-4") : "";
+    return <div className={`flex gap-1 ${room}`}>{isLeft(side) ? <>{cap}{edge}</> : <>{edge}{cap}</>}</div>;
   };
 
   const walkThrough = <p className="border-y-2 border-dashed border-[#4f5b66] py-2 text-center text-xs font-bold text-[#4f5b66]">Walk-through</p>;
@@ -119,7 +170,7 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, mappedCol
                       {capRow(c.side, "afterCut")}
                     </div>
                   )}
-                  {section.map(bay)}
+                  {run(section)}
                 </div>
               ))}
             </div>

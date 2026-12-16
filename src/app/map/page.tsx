@@ -25,7 +25,7 @@ export default async function WideMap() {
   const ids = aisles.flatMap((a) => a.spots.map((s) => s.id));
   const [strips, stacks, types, flags] = await Promise.all([
     supabase.from("clip_strips").select(STRIP_COLUMNS).in("spot_id", ids).eq("active", true),
-    supabase.from("wing_stacks").select(STACK_COLUMNS).in("spot_id", ids).eq("active", true),
+    supabase.from("wing_stacks").select(STACK_COLUMNS).in("spot_id", ids).eq("active", true).order("id"),
     supabase.from("wing_stack_types").select("id, name, color"),
     supabase.from("flags").select("spot_id, place").in("spot_id", ids).neq("place", AUDIT_PLACE).is("fixed_at", null),
   ]);
