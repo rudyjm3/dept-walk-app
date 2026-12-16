@@ -109,7 +109,7 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
           ))}
         </section>
       )}
-      <DoneList done={done} />
+      <DoneList done={done} back={`/bays/${spot.id}`} />
       <Link href={`/bays/${spot.id}/setup`} className="btn-light">Set up shelves, clip strips and wing stack</Link>
     </main>
   );
