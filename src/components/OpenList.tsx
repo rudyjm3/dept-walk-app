@@ -2,32 +2,53 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { RemoveItem } from "@/components/RemoveItem";
 import Link from "next/link";
 import { finishItem } from "@/app/open/actions";
+import { groupByBay } from "@/lib/bay-order";
 import type { OpenItem } from "@/lib/open-items";
 
-/** A list of open items with buttons to mark each done. */
-export function OpenList({ items, back }: { items: OpenItem[]; back: string }) {
+/** A list of open items with buttons to mark each done. `byBay` puts each bay's items together, lowest bay first. */
+export function OpenList({ items, back, byBay }: { items: OpenItem[]; back: string; byBay?: boolean }) {
+  if (!byBay) return <>{items.map((i) => <Item key={i.key} item={i} back={back} />)}</>;
   return (
     <>
-      {items.map((i) => (
-        <div key={i.key} className="flex flex-col gap-1 border-t border-[#d9ddd6] pt-2">
-          <Link href={i.href ?? (i.spotId ? `/bays/${i.spotId}` : `/walk/${i.aisleId}`)}>
-            <strong className={i.safety ? "text-[#b91c1c]" : ""}>{i.safety ? "Safety · " : ""}{i.where}</strong>
-            <br />{i.what}
-            {i.note && <span className="muted"> · {i.note}</span>}
-          </Link>
-          {i.flagId ? (
-            <form action={finishItem} className="grid grid-cols-2 gap-1">
-              <input type="hidden" name="id" value={i.flagId} />
-              <input type="hidden" name="back" value={back} />
-              <SubmitButton name="by" value="associate" className="chip">Associate did it</SubmitButton>
-              <SubmitButton name="by" value="me" className="chip">I did it</SubmitButton>
-              <RemoveItem />
-            </form>
-          ) : (
-            <p className="muted">Closes when a walk marks this check OK.</p>
-          )}
-        </div>
+      {groupByBay(items).map((g) => (
+        <section key={g.where} className="flex flex-col gap-2 border-t-2 border-[#17212b] pt-2">
+          <h3 className="font-bold">{g.where}{g.items.length > 1 && <span className="muted"> · {g.items.length} items</span>}</h3>
+          {g.items.map((i) => <Item key={i.key} item={i} back={back} inBay />)}
+        </section>
       ))}
     </>
+  );
+}
+
+/** `inBay` leaves out the bay number, which the group's heading already shows. */
+function Item({ item: i, back, inBay }: { item: OpenItem; back: string; inBay?: boolean }) {
+  return (
+    <div className="flex flex-col gap-1 border-t border-[#d9ddd6] pt-2">
+      <Link href={i.href ?? (i.spotId ? `/bays/${i.spotId}` : `/walk/${i.aisleId}`)}>
+        {inBay ? (
+          <>
+            {i.safety && <strong className="text-[#b91c1c]">Safety · </strong>}
+            {i.what}
+          </>
+        ) : (
+          <>
+            <strong className={i.safety ? "text-[#b91c1c]" : ""}>{i.safety ? "Safety · " : ""}{i.where}</strong>
+            <br />{i.what}
+          </>
+        )}
+        {i.note && <span className="muted"> · {i.note}</span>}
+      </Link>
+      {i.flagId ? (
+        <form action={finishItem} className="grid grid-cols-2 gap-1">
+          <input type="hidden" name="id" value={i.flagId} />
+          <input type="hidden" name="back" value={back} />
+          <SubmitButton name="by" value="associate" className="chip">Associate did it</SubmitButton>
+          <SubmitButton name="by" value="me" className="chip">I did it</SubmitButton>
+          <RemoveItem />
+        </form>
+      ) : (
+        <p className="muted">Closes when a walk marks this check OK.</p>
+      )}
+    </div>
   );
 }

@@ -38,7 +38,7 @@ const placeName = (place: string) => {
 };
 
 /** What a strip or stack holds: the text to show, and its SKUs to tell a flag's own SKU against. */
-export type Product = { text: string; skus: string[] };
+export type Product = { text: string; skus: string[]; /** Removed from its bay. */ gone?: boolean };
 const productText = (sku: string, description: string, department: string) =>
   [sku && `SKU ${formatSku(sku)}`, description, department && `dept ${department}`].filter(Boolean).join(" ");
 
@@ -49,16 +49,16 @@ const productText = (sku: string, description: string, department: string) =>
 export async function loadProducts(supabase: SupabaseClient, rows: FlagRow[]) {
   const ids = (kind: string) => rows.flatMap((f) => (f.place.startsWith(`${kind}:`) ? [f.place.slice(kind.length + 1)] : []));
   const [strips, stacks] = await Promise.all([
-    ids("strip").length ? supabase.from("clip_strips").select("id, sku, item, other_department").in("id", ids("strip")) : { data: [], error: null },
-    ids("stack").length ? supabase.from("wing_stacks").select("id, wing_stack_skus(sku, description, other_department)").in("id", ids("stack")) : { data: [], error: null },
+    ids("strip").length ? supabase.from("clip_strips").select("id, sku, item, other_department, active").in("id", ids("strip")) : { data: [], error: null },
+    ids("stack").length ? supabase.from("wing_stacks").select("id, active, wing_stack_skus(sku, description, other_department)").in("id", ids("stack")) : { data: [], error: null },
   ]);
   const failed = strips.error ?? stacks.error;
   if (failed) throw new Error(failed.message);
   const products = new Map<string, Product>();
-  for (const c of (strips.data ?? []) as { id: string; sku: string; item: string; other_department: string }[])
-    products.set(`strip:${c.id}`, { text: productText(c.sku, c.item, c.other_department), skus: c.sku ? [c.sku] : [] });
-  for (const w of (stacks.data ?? []) as { id: string; wing_stack_skus: { sku: string; description: string; other_department: string }[] }[])
-    products.set(`stack:${w.id}`, { text: w.wing_stack_skus.map((k) => productText(k.sku, k.description, k.other_department)).join("; "), skus: w.wing_stack_skus.map((k) => k.sku) });
+  for (const c of (strips.data ?? []) as { id: string; sku: string; item: string; other_department: string; active: boolean }[])
+    products.set(`strip:${c.id}`, { text: productText(c.sku, c.item, c.other_department), skus: c.sku ? [c.sku] : [], gone: !c.active });
+  for (const w of (stacks.data ?? []) as { id: string; active: boolean; wing_stack_skus: { sku: string; description: string; other_department: string }[] }[])
+    products.set(`stack:${w.id}`, { text: w.wing_stack_skus.map((k) => productText(k.sku, k.description, k.other_department)).join("; "), skus: w.wing_stack_skus.map((k) => k.sku), gone: !w.active });
   return products;
 }
 
@@ -134,25 +134,37 @@ export async function loadBayViewItems(supabase: SupabaseClient, aisle: string, 
 }
 
 export const DONE_LIMIT = 50;
-export type DoneItems = { total: number; /** `retired` marks a bay or cap since taken off the aisle, which has no bay view. */
-  items: (OpenItem & { at: string; by: string | null; retired: boolean })[] };
+export type DoneItems = { total: number; items: (OpenItem & { at: string; by: string | null;
+  /** A bay or cap since taken off the aisle, which has no bay view. */ retired: boolean;
+  canUndo: boolean })[] };
 
-/** What was completed in a department, an aisle or one bay, newest first. */
+/**
+ * What was completed in a department, an aisle or one bay, newest first. Aisle walk
+ * items, unless `audit` asks for the bear tag audit's own.
+ */
 export async function loadDoneItems(
   supabase: SupabaseClient,
   where: { department: string } | { aisle: string } | { spot: string },
+  audit = false,
 ): Promise<DoneItems> {
   const [column, value] = "spot" in where ? ["spots.id", where.spot]
     : "aisle" in where ? ["spots.aisles.id", where.aisle]
     : ["spots.aisles.department_id", where.department];
-  const { data, count, error } = await supabase.from("flags")
-    .select("id, place, issues, note, sku, fixed_at, fixed_by, spots!inner(id, kind, num, active, aisles!inner(id, label, department_id))", { count: "exact" })
-    .not("fixed_at", "is", null).neq("place", AUDIT_PLACE).eq(column, value)
+  const query = supabase.from("flags")
+    .select("id, place, issues, note, sku, fixed_at, fixed_by, spots!inner(id, kind, num, active, other_department, aisles!inner(id, label, department_id))", { count: "exact" })
+    .not("fixed_at", "is", null).eq(column, value)
     .order("fixed_at", { ascending: false }).limit(DONE_LIMIT);
+  const { data, count, error } = await (audit ? query.eq("place", AUDIT_PLACE) : query.neq("place", AUDIT_PLACE));
   if (error) throw new Error(error.message);
-  const rows = (data ?? []) as unknown as (FlagRow & { fixed_at: string; fixed_by: string | null })[];
-  const items = await flagItems(supabase, rows);
-  return { total: count ?? rows.length, items: items.map((item, i) => ({ ...item, at: rows[i].fixed_at, by: rows[i].fixed_by, retired: !rows[i].spots.active })) };
+  const rows = (data ?? []) as unknown as (FlagRow & { fixed_at: string; fixed_by: string | null; spots: { other_department: string } })[];
+  const products = await loadProducts(supabase, rows);
+  return {
+    total: count ?? rows.length,
+    items: rows.map((f) => ({
+      ...fromFlag(f, products.get(f.place)), at: f.fixed_at, by: f.fixed_by, retired: !f.spots.active,
+      canUndo: f.spots.active && !f.spots.other_department && !products.get(f.place)?.gone,
+    })),
+  };
 }
 
 /** Everything from aisle walks still open in a department, or in one aisle. */

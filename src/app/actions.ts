@@ -2,6 +2,7 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { BAY_ORDER_COOKIES } from "@/lib/bay-order";
 import { AWAKE_COOKIE, AWAKE_OPTIONS } from "@/lib/env";
 import { DEPARTMENT_COOKIE } from "@/lib/department";
 import { fail, safePath, text } from "@/lib/form";
@@ -75,4 +76,11 @@ export async function switchDepartment(form: FormData) {
     path: "/", sameSite: "lax", maxAge: 60 * 60 * 24 * 365,
   });
   redirect(safePath(text(form, "back")));
+}
+
+/** Saves a "Group by bay" switch. Setting a cookie re-draws the screen where it is. */
+export async function setBayOrder(form: FormData) {
+  await requireUser();
+  const name = BAY_ORDER_COOKIES[text(form, "screen") === "report" ? "report" : "map"];
+  (await cookies()).set(name, text(form, "on") ? "1" : "", { path: "/", sameSite: "lax", maxAge: 60 * 60 * 24 * 365 });
 }

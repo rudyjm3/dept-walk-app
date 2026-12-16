@@ -5,10 +5,11 @@ import { Back } from "@/components/Back";
 import { deleteWalk } from "@/app/walk/actions";
 import { ClearDraft } from "@/components/ClearDraft";
 import { Notice } from "@/components/Notice";
+import { DoneList } from "@/components/DoneList";
 import { OpenList } from "@/components/OpenList";
 import { CHECKS, STATUS_LABEL, type Status } from "@/lib/checks";
 import { shortDate } from "@/lib/dates";
-import { loadBayViewItems, loadOpenItems } from "@/lib/open-items";
+import { loadBayViewItems, loadDoneItems, loadOpenItems } from "@/lib/open-items";
 import { sortSpots, spotCode, type SpotKind } from "@/lib/spots";
 import { requireUser } from "@/lib/supabase/server";
 
@@ -36,6 +37,7 @@ export default async function WalkSummary({ params, searchParams }: PageProps<"/
   const { saved, error } = await searchParams;
   // Everything still open in the aisle, however it was flagged, as under the map.
   const items = await loadOpenItems(supabase, { aisle: walk.aisles.id });
+  const done = await loadDoneItems(supabase, { aisle: walk.aisles.id });
   const marked = await loadBayViewItems(supabase, walk.aisles.id, walk.walked_on);
   const found = CHECKS.flatMap((c) => {
     const row = walk.walk_checks.find((r) => r.check_key === c.key);
@@ -67,6 +69,7 @@ export default async function WalkSummary({ params, searchParams }: PageProps<"/
         <p className="muted">From this walk, earlier walks and bay view.</p>
         {items.length > 0 && <OpenList items={items} back={`/walks/${id}`} />}
       </section>
+      <DoneList done={done} back={`/walks/${id}`} />
       <h2>What this walk recorded</h2>
       {found.every((r) => r.status === "not_checked") && <p className="muted">No walk form answers yet.</p>}
       {found.map((r) => (

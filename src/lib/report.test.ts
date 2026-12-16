@@ -21,10 +21,14 @@ describe("report", () => {
     expect([1, 2, 3, 4, 11, 21].map(ordinal)).toEqual(["1st", "2nd", "3rd", "4th", "11th", "21st"]);
   });
   it("groups problems and picks what to help with first", () => {
-    expect(toFix([item("13-EC1", "Clean"), item("13-010", "Clean"), item("13-003", "Clean", { note: "boxes" }), item("13-010", "Front")])).toEqual([
+    expect(toFix([item("13-EC1", "Clean"), item("13-010", "Clean"), item("13-003", "Clean", { note: "boxes" }), item("13-010", "Front")], true)).toEqual([
       { lead: "13-003", rows: [{ text: "Clean", note: "boxes" }] },
       { lead: "13-010", rows: [{ text: "Clean" }, { text: "Front" }] },
       { lead: "13-EC1", rows: [{ text: "Clean" }] },
+    ]);
+    expect(toFix([item("13-010", "Clean"), item("13-003", "Front"), item("13-003", "Clean", { note: "boxes" })], false)).toEqual([
+      { rows: [{ text: "Clean: 13-003, 13-010", note: "13-003: boxes" }] },
+      { rows: [{ text: "Front: 13-003" }] },
     ]);
     const items = [item("1", "old"), item("2", "again", { repeat: true }), item("3", "trip", { safety: true }), item("4", "new")];
     expect(helpFirst(items, 3).map((i) => i.where)).toEqual(["3", "2", "1"]);

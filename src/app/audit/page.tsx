@@ -4,12 +4,13 @@ import { Fragment } from "react";
 import { Back } from "@/components/Back";
 import { DepartmentSwitcher } from "@/components/DepartmentSwitcher";
 import { Notice } from "@/components/Notice";
+import { DoneList } from "@/components/DoneList";
 import { OpenList } from "@/components/OpenList";
 import { AUDIT_ISSUES, auditOrder, orderSpots } from "@/lib/audit";
 import { loadAudit } from "@/lib/audit-data";
 import { addDays, shortDate, today, workWeek } from "@/lib/dates";
 import { getDepartments } from "@/lib/department";
-import { loadAuditItems } from "@/lib/open-items";
+import { loadAuditItems, loadDoneItems } from "@/lib/open-items";
 import { spotCode } from "@/lib/spots";
 import { requireUser } from "@/lib/supabase/server";
 import { markAisle, markSpot } from "./actions";
@@ -27,6 +28,7 @@ export default async function Audit({ searchParams }: PageProps<"/audit">) {
   const spot = walk.find((s) => s.id === spotId) ?? walk.find((s) => !aisle!.marks.has(s.id)) ?? walk[0];
   const mark = spot && aisle.marks.get(spot.id);
   const problems = current ? await loadAuditItems(supabase, current.id) : [];
+  const completed = current ? await loadDoneItems(supabase, { department: current.id }, true) : null;
   const done = aisles.filter((a) => a.checked === a.total).length;
 
   return (
@@ -140,6 +142,7 @@ export default async function Audit({ searchParams }: PageProps<"/audit">) {
           <OpenList items={problems} back="/audit" />
         </section>
       )}
+      {completed && <DoneList done={completed} back="/audit" />}
     </main>
   );
 }

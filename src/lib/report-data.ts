@@ -23,7 +23,7 @@ export async function reportPeople(supabase: SupabaseClient, department: string)
 }
 
 /** One page per chosen associate. `week` is the Monday of the week reported on. */
-export async function loadReport(supabase: SupabaseClient, department: { id: string; number: string }, week: string, who: string) {
+export async function loadReport(supabase: SupabaseClient, department: { id: string; number: string }, week: string, who: string, byBay: boolean) {
   const people = (await reportPeople(supabase, department.id)).filter((p) => who === "all" || p.id === who);
   const [aisleRes, numberRes, items] = await Promise.all([
     supabase.from("aisles").select("id, label, assignments(role, end_date, associate_id, associates(name))")
@@ -95,7 +95,7 @@ export async function loadReport(supabase: SupabaseClient, department: { id: str
 
   const assigned = (person: string, role: string) => aisles.filter((a) => open(a, role).some((x) => x.associate_id === person)).map((a) => a.id);
   return people.map((person) => buildPage({
-    person, department: department.number, week, aisles: data,
+    person, department: department.number, week, byBay, aisles: data,
     mains: assigned(person.id, "main"), supports: assigned(person.id, "support"),
     numbers: (numberRes.data ?? []) as NumberRow[],
   }));

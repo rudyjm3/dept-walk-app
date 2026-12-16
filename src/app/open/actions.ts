@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { safePath, text } from "@/lib/form";
+import { fail, safePath, text } from "@/lib/form";
 import { flash } from "@/lib/flash";
 import { dropEmptyWalk } from "@/lib/day-walk";
 import { AUDIT_PLACE } from "@/lib/open-items";
@@ -15,6 +15,32 @@ export async function finishItem(form: FormData) {
     .eq("id", text(form, "id"));
   if (!error) await flash("Marked done.");
   redirect(error ? `${back}?error=${encodeURIComponent("Could not mark it done.")}` : back);
+}
+
+/** Puts an item marked done by mistake back on the open list. */
+export async function reopenItem(form: FormData) {
+  const supabase = await requireUser();
+  const back = safePath(text(form, "back"), "/open");
+  const id = text(form, "id");
+  const { data: flag } = await supabase.from("flags").select("spot_id, place").eq("id", id).not("fixed_at", "is", null).maybeSingle();
+  if (!flag) fail(back, "That item is not marked done any more.");
+  // A clip strip or wing stack may have been moved since: the item goes where it is now.
+  let spot: string = flag.spot_id;
+  const [kind, fixtureId] = (flag.place as string).split(":");
+  if (kind === "strip" || kind === "stack") {
+    const { data } = await supabase.from(kind === "strip" ? "clip_strips" : "wing_stacks")
+      .select("spot_id").eq("id", fixtureId).eq("active", true).maybeSingle();
+    if (!data) fail(back, "That item was removed from its bay, so it cannot be reopened.");
+    spot = data.spot_id;
+  }
+  const { data, error } = await supabase.from("flags").update({ fixed_at: null, fixed_by: null, spot_id: spot })
+    .eq("id", id).select("fixed_at").maybeSingle();
+  if (error?.code === "23505") fail(back, "The same thing is already open there.");
+  if (error || !data) fail(back, "Could not undo it.");
+  // The database keeps items closed on a bay that now belongs to another department.
+  if (data.fixed_at) fail(back, "That bay belongs to another department.");
+  await flash("Back on the open list.");
+  redirect(back);
 }
 
 /** For an item entered by mistake: erased, so it never counts as done. */

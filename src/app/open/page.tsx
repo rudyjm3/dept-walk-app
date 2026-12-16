@@ -24,7 +24,7 @@ export default async function OpenItems({ searchParams }: PageProps<"/open">) {
       <section className="card">
         {items.length ? <OpenList items={items} back="/open" /> : <p className="muted">Nothing open.</p>}
       </section>
-      <DoneList done={done} />
+      <DoneList done={done} back="/open" />
     </main>
   );
 }
