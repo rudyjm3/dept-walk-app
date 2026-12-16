@@ -9,6 +9,9 @@ const STORE = "#2563eb";
 type Week = { week: string; mine: number; store: number };
 type Kind = "bar" | "pie";
 
+const LABELS = { bar: "Bar graph", pie: "Pie chart" };
+const ICONS = { bar: "M4 20h16M7 20v-7M12 20V5M17 20v-10", pie: "M12 3a9 9 0 1 0 9 9h-9zM15 3.5a9 9 0 0 1 5.5 5.5H15z" };
+
 // The choice is remembered on this device. Storage can be unavailable, so it is also held here.
 const KEY = "assist-chart";
 const listeners = new Set<() => void>();
@@ -35,12 +38,18 @@ export function AssistChart({ weeks, period }: { weeks: Week[]; period: Week[] }
   const kind = useSyncExternalStore(subscribe, saved, (): Kind => "bar");
   return (
     <>
-      <div className="grid grid-cols-2 gap-2" role="group" aria-label="Graph type">
-        {(["bar", "pie"] as const).map((k) => (
-          <button key={k} type="button" className={k === kind ? "btn" : "btn-light"} aria-pressed={k === kind} onClick={() => pick(k)}>
-            {k === "bar" ? "Bar graph" : "Pie chart"}
-          </button>
-        ))}
+      <div className="flex items-center justify-between gap-2 border-t border-[#d9ddd6] pt-2">
+        <span className="text-sm font-semibold text-[#4f5b66]">Completed assists</span>
+        <div className="flex gap-1" role="group" aria-label="Graph type">
+          {(["bar", "pie"] as const).map((k) => (
+            <button key={k} type="button" aria-label={LABELS[k]} title={LABELS[k]} aria-pressed={k === kind} onClick={() => pick(k)}
+              className={`flex size-11 cursor-pointer items-center justify-center rounded-lg border ${k === kind ? "border-[#0f5f52] bg-[#0f5f52] text-white" : "border-[#d9ddd6] bg-white text-[#0f5f52]"}`}>
+              <svg aria-hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d={ICONS[k]} />
+              </svg>
+            </button>
+          ))}
+        </div>
       </div>
       {kind === "bar" ? <Bars weeks={weeks} /> : <Pie weeks={period} />}
     </>
