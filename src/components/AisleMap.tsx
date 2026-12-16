@@ -24,9 +24,11 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, mappedCol
   const tile = (spot: Spot, className: string, label = aisle.label, text?: string) => {
     // Another department's bay: kept for orientation, not ours to open.
     if (spot.other_department) {
+      // Keep the size the map gives this kind of tile, so the rows still line up.
+      const size = className.split(" ").filter((c) => /^(min-h-\d+|flex-1|flex-none|w-\d+)$/.test(c)).join(" ");
       return (
         <div key={spot.id} role="img" aria-label={`${spotCode(label, spot.kind, spot.num)}, belongs to ${spot.other_department}`}
-          className="flex min-h-11 flex-col items-center justify-center rounded-lg border border-dashed border-[#9aa3ab] bg-[#e6e8e3] px-1 text-center text-sm font-bold leading-tight text-[#4f5b66]">
+          className={`flex flex-col items-center justify-center rounded-lg border border-dashed border-[#9aa3ab] bg-[#e6e8e3] px-1 text-center text-sm font-bold leading-tight text-[#4f5b66] ${size.includes("min-h") ? size : `min-h-11 ${size}`}`}>
           {text ?? spotCode(label, spot.kind, spot.num)}
           <span className="text-[10px] font-semibold">{spot.other_department}</span>
         </div>
