@@ -3,6 +3,9 @@
 import { useEffect, useState } from "react";
 import { FLASH_COOKIE, readFlash } from "@/lib/flash-cookie";
 
+/** Fired after each save, for anything that needs to refresh. */
+export const SAVED_EVENT = "app-saved";
+
 /** Shows each success message for 6 seconds, or until closed. */
 export function Toast() {
   const [toast, setToast] = useState<{ id: number; message: string } | null>(null);
@@ -14,6 +17,7 @@ export function Toast() {
       if (!message) return;
       document.cookie = `${FLASH_COOKIE}=; path=/; max-age=0`;
       setToast({ id: Date.now(), message });
+      window.dispatchEvent(new Event(SAVED_EVENT));
     }, 300);
     return () => clearInterval(timer);
   }, []);
