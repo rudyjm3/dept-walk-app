@@ -36,7 +36,7 @@ export default async function FixturePage({ params, searchParams }: PageProps<"/
     .eq("department_id", spot.aisles.department_id).eq("active", true);
   const aisles = sortAisles((aisleRows ?? []) as { id: string; label: string; spots: (Spot & { active: boolean })[] }[]).map((a) => ({
     id: a.id, label: a.label,
-    spots: sortSpots(a.spots.filter((s) => s.active && !s.other_department && (s.kind === "bay" || (strip && s.kind === "end_cap"))))
+    spots: sortSpots(a.spots.filter((s) => s.active && !s.other_department && (s.kind === "bay" || s.kind === "end_cap")))
       .map((s) => ({ id: s.id, code: spotCode(a.label, s.kind, s.num) })),
   })).filter((a) => a.spots.length);
   const { error } = await searchParams;

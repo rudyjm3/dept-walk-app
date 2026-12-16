@@ -22,20 +22,6 @@ export default async function MapPage({ params, searchParams }: PageProps<"/aisl
     .select("id, kind, num, overhead_shelves, selling_shelves, other_department").eq("aisle_id", id).eq("active", true);
   if (error) throw new Error(error.message);
   const spots = sortSpots((spotRows ?? []) as Spot[]);
-  const ids = spots.map((s) => s.id);
-  const [strips, stacks, types, flags] = await Promise.all([
-    supabase.from("clip_strips").select(STRIP_COLUMNS).in("spot_id", ids).eq("active", true),
-    supabase.from("wing_stacks").select(STACK_COLUMNS).in("spot_id", ids).eq("active", true),
-    supabase.from("wing_stack_types").select("id, name, color"),
-    supabase.from("flags").select("spot_id, place").in("spot_id", ids).neq("place", AUDIT_PLACE).is("fixed_at", null),
-  ]);
-  const failed = strips.error ?? stacks.error ?? types.error ?? flags.error;
-  if (failed) throw new Error(failed.message);
-  const wingTypes = (types.data ?? []) as WingType[];
-  const items = await loadOpenItems(supabase, { aisle: aisle.id });
-  const done = await loadDoneItems(supabase, { aisle: aisle.id });
-  const { error: problem } = await searchParams;
-
   // The left side of an aisle is the next rack over, so its end caps belong to the next aisle.
   const nextLabel = /^\d+$/.test(aisle.label) ? String(Number(aisle.label) + 1) : null;
   const next = nextLabel && aisle.layout === "odd_even"
@@ -45,6 +31,21 @@ export default async function MapPage({ params, searchParams }: PageProps<"/aisl
   const nextCaps = next
     ? (next.spots as (Spot & { active: boolean })[]).filter((s) => s.kind === "end_cap" && s.active)
     : [];
+
+  // The next rack's end caps are drawn here too, so their clip strips and wing stacks are needed.
+  const ids = [...spots, ...nextCaps].map((s) => s.id);
+  const [strips, stacks, types, flags] = await Promise.all([
+    supabase.from("clip_strips").select(STRIP_COLUMNS).in("spot_id", ids).eq("active", true),
+    supabase.from("wing_stacks").select(STACK_COLUMNS).in("spot_id", ids).eq("active", true).order("id"),
+    supabase.from("wing_stack_types").select("id, name, color"),
+    supabase.from("flags").select("spot_id, place").in("spot_id", ids).neq("place", AUDIT_PLACE).is("fixed_at", null),
+  ]);
+  const failed = strips.error ?? stacks.error ?? types.error ?? flags.error;
+  if (failed) throw new Error(failed.message);
+  const wingTypes = (types.data ?? []) as WingType[];
+  const items = await loadOpenItems(supabase, { aisle: aisle.id });
+  const done = await loadDoneItems(supabase, { aisle: aisle.id });
+  const { error: problem } = await searchParams;
 
   return (
     <main className="page">
