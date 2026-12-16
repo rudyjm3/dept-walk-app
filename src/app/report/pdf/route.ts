@@ -14,7 +14,7 @@ export async function GET(request: Request) {
   if (!pages.length) return new Response("No associate to report on.", { status: 404 });
   // Only plain characters in the file name.
   const name = (pages.length === 1 ? pages[0].name : `Department ${current!.number}`).replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "Report";
-  return new Response(Buffer.from(await renderReport(pages)), {
+  return new Response(Buffer.from(await renderReport(pages, query.get("colors") === "1")), {
     headers: {
       "Content-Type": "application/pdf",
       "Content-Disposition": `attachment; filename="report.pdf"; filename*=UTF-8''${encodeURIComponent(`${name} ${week}.pdf`)}`,

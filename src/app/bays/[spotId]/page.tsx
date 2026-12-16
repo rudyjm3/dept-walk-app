@@ -5,10 +5,12 @@ import { Back } from "@/components/Back";
 import { BackToWalk } from "@/components/BackToWalk";
 import { DoneList } from "@/components/DoneList";
 import { BayDiagram } from "@/components/BayDiagram";
+import { Tags } from "@/components/Tags";
 import { Notice } from "@/components/Notice";
 import { finishItem } from "@/app/open/actions";
 import { loadBay } from "@/lib/bay-data";
 import { FLAG_COLUMNS, fixtureConflicts, stripLabel, type Flag } from "@/lib/fixtures";
+import { issueName } from "@/lib/tags";
 import { issuesFor, levelName, ZONES } from "@/lib/issues";
 import { AUDIT_PLACE, loadDoneItems } from "@/lib/open-items";
 import { formatSku } from "@/lib/sku";
@@ -77,7 +79,7 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
           <div className="grid grid-cols-2 gap-1">
             {issuesFor(place).map((issue) => (
               <label key={issue} className="chip pick text-center">
-                <input type="checkbox" name="issue" value={issue} defaultChecked={current?.issues.includes(issue)} />{issue}
+                <input type="checkbox" name="issue" value={issue} defaultChecked={current?.issues.map(issueName).includes(issue)} />{issue}
               </label>
             ))}
           </div>
@@ -95,8 +97,10 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
             <div key={f.id} className="flex flex-col gap-1 border-t border-[#d9ddd6] pt-2">
               <Link scroll={false} href={`/bays/${spot.id}?place=${encodeURIComponent(f.place)}`}>
                 <strong>{describe(f.place)?.where ?? "Removed item"}</strong>
-                <br />{f.issues.join(", ")}
-                {f.note && <span className="muted"> · {f.note}</span>}
+                <span className="mt-1 flex flex-wrap items-center gap-1.5">
+                  <Tags tags={[...new Set(f.issues.map(issueName))]} />
+                  {f.note && <span className="muted">{f.note}</span>}
+                </span>
               </Link>
               <form action={finishItem} className="grid grid-cols-2 gap-1">
                 <input type="hidden" name="id" value={f.id} />

@@ -5,7 +5,7 @@ import { periodLabel, type Kind, type Rank } from "./sales";
 import { formatSku } from "./sku";
 
 /** A report is a list of pages; the preview and the PDF draw the same blocks. */
-export type Row = { text: string; note?: string };
+export type Row = { tags?: string[]; text: string; note?: string };
 /** Rows about one place. `lead` is its bay number, printed in bold down the left. */
 export type Entry = { lead?: string; rows: Row[] };
 /** `group` starts a new main section of the page, with its own title above the block. */
@@ -56,24 +56,25 @@ function byLead(rows: (Row & { lead: string })[]): Entry[] {
   return [...groups].map(([lead, list]) => ({ lead, rows: list }));
 }
 
-const itemRow = (i: OpenItem, mark = "") => ({ lead: i.where, text: `${mark}${i.what}`, ...(i.note && { note: i.note }) });
+const itemRow = (i: OpenItem) => ({ lead: i.where, tags: i.tags, text: i.place, ...(i.note && { note: i.note }) });
 const plain = (...texts: string[]): Entry[] => texts.map((text) => ({ rows: [{ text }] }));
 
 /** Open items bay by bay, lowest bay first, so the aisle can be worked from one end to the other. */
 function toFixByBay(items: OpenItem[]) {
-  return byLead(items.map((i) => itemRow(i))).sort((a, b) => byPlace(a.lead!, b.lead!));
+  return byLead(items.map(itemRow)).sort((a, b) => byPlace(a.lead!, b.lead!));
 }
 
 /** One entry per kind of problem, with every bay it was found in and their notes. */
 function toFixByIssue(items: OpenItem[]): Entry[] {
   const groups = new Map<string, OpenItem[]>();
   for (const i of items) groups.set(i.what, [...(groups.get(i.what) ?? []), i]);
-  return [...groups].map(([what, list]) => {
+  return [...groups.values()].map((list) => {
     const places = [...new Set(list.map((i) => i.where))].sort(byPlace).join(", ");
     // With several bays on the line, each note says which one it is about.
     const notes = list.filter((i) => i.note).sort((a, b) => byPlace(a.where, b.where))
       .map((i) => (list.length > 1 ? `${i.where}: ${i.note}` : i.note)).join("; ");
-    return { rows: [{ text: `${what}: ${places}`, ...(notes && { note: notes }) }] };
+    const { tags, place } = list[0];
+    return { rows: [{ tags, text: [place, places].filter(Boolean).join(": "), ...(notes && { note: notes }) }] };
   });
 }
 
@@ -113,7 +114,7 @@ function mainBlocks(a: ReportAisle, byBay: boolean): Block[] {
 }
 
 function helpEntries(items: OpenItem[], byBay: boolean) {
-  const entries = byLead(items.map((i) => itemRow(i, i.safety ? "SAFETY: " : "")));
+  const entries = byLead(items.map(itemRow));
   return byBay ? entries.sort((a, b) => byPlace(a.lead!, b.lead!)) : entries;
 }
 

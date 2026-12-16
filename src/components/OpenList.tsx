@@ -3,6 +3,7 @@ import { RemoveItem } from "@/components/RemoveItem";
 import Link from "next/link";
 import { finishItem } from "@/app/open/actions";
 import { groupByBay } from "@/lib/bay-order";
+import { Tags } from "@/components/Tags";
 import type { OpenItem } from "@/lib/open-items";
 
 /** A list of open items with buttons to mark each done. `byBay` puts each bay's items together, lowest bay first. */
@@ -25,18 +26,11 @@ function Item({ item: i, back, inBay }: { item: OpenItem; back: string; inBay?: 
   return (
     <div className="flex flex-col gap-1 border-t border-[#d9ddd6] pt-2">
       <Link href={i.href ?? (i.spotId ? `/bays/${i.spotId}` : `/walk/${i.aisleId}`)}>
-        {inBay ? (
-          <>
-            {i.safety && <strong className="text-[#b91c1c]">Safety · </strong>}
-            {i.what}
-          </>
-        ) : (
-          <>
-            <strong className={i.safety ? "text-[#b91c1c]" : ""}>{i.safety ? "Safety · " : ""}{i.where}</strong>
-            <br />{i.what}
-          </>
-        )}
-        {i.note && <span className="muted"> · {i.note}</span>}
+        {!inBay && <strong className={`block ${i.safety ? "text-[#b91c1c]" : ""}`}>{i.safety ? "Safety · " : ""}{i.where}</strong>}
+        <span className="flex flex-wrap items-center gap-1.5">
+          <Tags tags={i.tags} />
+          {(i.place || i.note) && <span className="muted">{[i.place, i.note].filter(Boolean).join(" · ")}</span>}
+        </span>
       </Link>
       {i.flagId ? (
         <form action={finishItem} className="grid grid-cols-2 gap-1">

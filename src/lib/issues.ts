@@ -1,6 +1,6 @@
 export const SHELF_ISSUES = [
   "Missing inventory tag", "Pull forward to show SKU", "Not striped",
-  "Safety issue", "Out of stock", "Shelf maintenance",
+  "Safety issue", "Out of stock", "Shelf maintenance", "Signage",
 ];
 export const STRIP_ISSUES = [
   "Needs filling", "Needs fixing", "Not located", "Wrong item", "Price sign missing", "Needs to be removed",

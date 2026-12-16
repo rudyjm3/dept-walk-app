@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Tags } from "@/components/Tags";
 import { reopenItem } from "@/app/open/actions";
 import { SubmitButton } from "@/components/SubmitButton";
 import { stamp } from "@/lib/dates";
@@ -17,9 +18,10 @@ export function DoneList({ done, back }: { done: DoneItems; back: string }) {
         const body = (
           <>
             <strong>{i.where}</strong>{i.retired && <span className="muted"> · no longer on the aisle</span>}
-            <br />{i.what}
-            {i.note && <span className="muted"> · {i.note}</span>}
-            <br /><span className="muted">{WHO[i.by ?? ""] ?? "Marked fixed"} · {stamp(i.at)}</span>
+            <span className="my-1 flex flex-wrap items-center gap-1.5">
+              <Tags tags={i.tags} />
+              {(i.place || i.note) && <span className="muted">{[i.place, i.note].filter(Boolean).join(" · ")}</span>}
+            </span><span className="muted">{WHO[i.by ?? ""] ?? "Marked fixed"} · {stamp(i.at)}</span>
           </>
         );
         return (

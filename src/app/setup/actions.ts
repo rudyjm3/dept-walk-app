@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { FORMER, isFormer } from "@/lib/associates";
 import { today } from "@/lib/dates";
 import { fail, text } from "@/lib/form";
 import { flash } from "@/lib/flash";
@@ -142,6 +143,7 @@ export async function addAssociate(form: FormData) {
   if (!id) {
     const name = text(form, "name");
     if (!name) fail("/setup/associates", "Enter a name.");
+    if (isFormer(name)) fail("/setup/associates", `"${FORMER}" is kept for deleted associates.`);
     const { data, error } = await supabase.from("associates").insert({ name }).select("id").single();
     if (error) fail("/setup/associates", "Could not add the associate.");
     id = data.id;
@@ -155,6 +157,7 @@ export async function addAssociate(form: FormData) {
 export async function renameAssociate(form: FormData) {
   const supabase = await requireUser();
   const id = text(form, "id");
+  if (isFormer(text(form, "name"))) fail(`/setup/associates/${id}`, `"${FORMER}" is kept for deleted associates.`);
   const { error } = await supabase.from("associates").update({ name: text(form, "name") }).eq("id", id);
   if (error) fail(`/setup/associates/${id}`, "Could not save the name.");
   await flash("Name saved.");
@@ -204,13 +207,25 @@ export async function reactivateAssociate(form: FormData) {
   redirect(`/setup/associates/${id}`);
 }
 
+/**
+ * Erases an associate for good. With no history the record goes; otherwise their name is
+ * overwritten and their aisles ended, so what they did stays on record without them.
+ */
 export async function deleteAssociate(form: FormData) {
   const supabase = await requireUser();
   const id = text(form, "id");
+  const path = `/setup/associates/${id}`;
   const { error } = await supabase.from("associates").delete().eq("id", id);
-  if (error) fail(`/setup/associates/${id}`, "They have assignment or stats history, so they can only be deactivated.");
+  if (error) {
+    // 23503: assignments or weekly numbers still point at them.
+    if (error.code !== "23503") fail(path, "Could not delete them.");
+    const ended = await supabase.rpc("deactivate_associate", { p_associate: id, p_takeovers: {}, p_on: today() });
+    if (ended.error) fail(path, "Could not delete them.");
+    const renamed = await supabase.from("associates").update({ name: FORMER }).eq("id", id);
+    if (renamed.error) fail(path, "Could not delete them. They are deactivated for now.");
+  }
   await flash("Associate deleted.");
-  redirect("/setup/associates");
+  redirect("/setup/associates?tab=deactivated");
 }
 
 /** Marks bays and caps as another department's (kept on the maps, left out of walks and audits), or as ours again. */

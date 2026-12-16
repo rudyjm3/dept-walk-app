@@ -1,7 +1,8 @@
+import { Tags } from "@/components/Tags";
 import type { Block, ReportPage } from "@/lib/report";
 
 /** One associate's report on screen, laid out like the PDF. */
-export function ReportView({ page }: { page: ReportPage }) {
+export function ReportView({ page, colors }: { page: ReportPage; colors: boolean }) {
   return (
     <article className="card !gap-3">
       <div>
@@ -11,7 +12,7 @@ export function ReportView({ page }: { page: ReportPage }) {
       {page.blocks.map((b, i) => (
         <div key={i} className="flex flex-col gap-2">
           {b.group && <h3 className="mt-3 border-b-2 border-[#0f5f52] pb-1 text-lg font-bold text-[#0f5f52]">{b.group}</h3>}
-          <Section block={b} />
+          <Section block={b} colors={colors} />
         </div>
       ))}
       <p className="muted border-t border-[#d9ddd6] pt-2">Sign-off: daily responsibilities, reviewed with, date</p>
@@ -19,7 +20,7 @@ export function ReportView({ page }: { page: ReportPage }) {
   );
 }
 
-function Section({ block: b }: { block: Block }) {
+function Section({ block: b, colors }: { block: Block; colors: boolean }) {
   return (
     <section className={`overflow-hidden rounded-lg border ${b.boxed ? "border-[#4f5b66]" : "border-[#d9ddd6]"} ${b.danger ? "text-[#b91c1c]" : ""}`}>
       <h4 className={`border-l-4 px-2.5 py-1.5 font-bold ${b.danger ? "border-[#b91c1c] bg-[#fbe8e8]" : "border-[#0f5f52] bg-[#e8ede6]"}`}>{b.heading}</h4>
@@ -30,7 +31,10 @@ function Section({ block: b }: { block: Block }) {
             <div className="flex min-w-0 flex-col gap-1.5">
               {e.rows.map((r, n) => (
                 <div key={n}>
-                  <p>{r.text}</p>
+                  <p className={r.tags ? "flex flex-wrap items-center gap-1.5" : ""}>
+                    {r.tags && <Tags tags={r.tags} plain={!colors} />}
+                    {r.text && <span>{r.text}</span>}
+                  </p>
                   {r.note && <p className={b.danger ? "" : "text-[#4f5b66]"}>{r.note}</p>}
                 </div>
               ))}

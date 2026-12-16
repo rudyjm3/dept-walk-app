@@ -3,8 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AisleMap } from "@/components/AisleMap";
 import { Back } from "@/components/Back";
-import { BayToggle } from "@/components/BayToggle";
-import { BAY_ORDER_COOKIES } from "@/lib/bay-order";
+import { Switch } from "@/components/Switch";
+import { SWITCHES } from "@/lib/switches";
 import { Notice } from "@/components/Notice";
 import { DoneList } from "@/components/DoneList";
 import { shareWalkthroughs } from "@/lib/layout";
@@ -49,7 +49,7 @@ export default async function MapPage({ params, searchParams }: PageProps<"/aisl
   const items = await loadOpenItems(supabase, { aisle: aisle.id });
   const done = await loadDoneItems(supabase, { aisle: aisle.id });
   const { error: problem } = await searchParams;
-  const byBay = (await cookies()).get(BAY_ORDER_COOKIES.map)?.value === "1";
+  const byBay = (await cookies()).get(SWITCHES["map-bays"])?.value === "1";
 
   return (
     <main className="page">
@@ -66,7 +66,7 @@ export default async function MapPage({ params, searchParams }: PageProps<"/aisl
       <Notice error={problem} />
       <section className="card">
         <h2>Open items: {items.length}</h2>
-        {items.length > 1 && <BayToggle screen="map" on={byBay} />}
+        {items.length > 1 && <Switch name="map-bays" on={byBay} label="Group by bay, lowest first" />}
         {items.length ? <OpenList items={items} back={`/aisles/${aisle.id}`} byBay={byBay} /> : <p className="muted">Nothing open in this aisle.</p>}
       </section>
       <DoneList done={done} back={`/aisles/${aisle.id}`} />

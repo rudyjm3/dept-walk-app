@@ -4,6 +4,7 @@ import { CHECKS } from "./checks";
 import { addDays, today } from "./dates";
 import { levelName, ZONES } from "./issues";
 import { formatSku } from "./sku";
+import { issueName } from "./tags";
 import { sortAisles, spotCode, type SpotKind } from "./spots";
 
 export type OpenItem = {
@@ -15,6 +16,9 @@ export type OpenItem = {
   spotId: string | null;
   where: string;
   what: string;
+  /** The issue names, shown as pills, and where on the bay they are (empty for a walk check). */
+  tags: string[];
+  place: string;
   note: string;
   safety: boolean;
   /** Where tapping the item goes, when not its bay. */
@@ -73,10 +77,13 @@ export async function flagItems(supabase: SupabaseClient, rows: FlagRow[]) {
 /** `product` is what the strip or stack holds; a SKU typed on the flag itself is shown too, if it adds anything. */
 export function fromFlag(f: FlagRow, product: Product = { text: "", skus: [] }): OpenItem {
   const { aisles } = f.spots;
+  const tags = [...new Set(f.issues.map(issueName))];
+  const place = f.place.startsWith("walk:") ? "" : placeName(f.place).toLowerCase();
   return {
+    tags, place,
     key: f.id, flagId: f.id, aisleId: aisles.id, aisle: aisles.label, spotId: f.spots.id,
     where: spotCode(aisles.label, f.spots.kind, f.spots.num),
-    what: f.place.startsWith("walk:") ? f.issues.join(", ") : `${f.issues.join(", ")} (${placeName(f.place).toLowerCase()})`,
+    what: place ? `${tags.join(", ")} (${place})` : tags.join(", "),
     note: [product.text, f.sku && !product.skus.includes(f.sku) ? `SKU ${formatSku(f.sku)}` : "", f.note].filter(Boolean).join(" · "),
     ...(f.place === AUDIT_PLACE && { href: `/audit?aisle=${aisles.id}&spot=${f.spots.id}` }),
     safety: f.place === "walk:safety" || f.issues.includes("Safety issue"),
@@ -95,7 +102,7 @@ export function aisleNotes(aisle: AisleWalks): OpenItem[] {
     if (latest?.status !== "needs_work" || latest.walk_check_spots.length) return [];
     return [{
       key: `${aisle.id}:${c.key}`, flagId: null, aisleId: aisle.id, aisle: aisle.label, spotId: null,
-      where: `Aisle ${aisle.label}`, what: c.label, note: latest.note, safety: c.key === "safety",
+      where: `Aisle ${aisle.label}`, what: c.label, tags: [c.label], place: "", note: latest.note, safety: c.key === "safety",
     }];
   });
 }
