@@ -31,7 +31,7 @@ export default async function Associates({ searchParams }: PageProps<"/setup/ass
   const inDept = (p: Person) => p.department_associates.some((d) => d.department_id === current.id);
   const others = people.filter((p) => !inDept(p) && p.active);
   const { error, tab } = await searchParams;
-  const gone = tab === "deactivated";
+  const gone = tab === "inactive";
   const mine = people.filter(inDept);
   const shown = mine.filter((p) => p.active !== gone);
 
@@ -47,14 +47,14 @@ export default async function Associates({ searchParams }: PageProps<"/setup/ass
       <Notice error={error} />
       <Link href="/report" className="btn-light">Associate report (PDF)</Link>
       <nav className="grid grid-cols-2 gap-1" aria-label="Which associates">
-        {([["Active", "/setup/associates", !gone, mine.filter((p) => p.active).length], ["Deactivated", "/setup/associates?tab=deactivated", gone, mine.filter((p) => !p.active).length]] as const).map(([label, href, on, count]) => (
+        {([["Active", "/setup/associates", !gone, mine.filter((p) => p.active).length], ["Inactive", "/setup/associates?tab=inactive", gone, mine.filter((p) => !p.active).length]] as const).map(([label, href, on, count]) => (
           <Link key={label} href={href} scroll={false} aria-current={on ? "page" : undefined}
             className={`chip ${on ? "!border-[#17212b] !bg-[#17212b] text-white" : ""}`}>
             {label} ({count})
           </Link>
         ))}
       </nav>
-      {shown.length === 0 && <p className="muted">{gone ? "No deactivated associates." : "No active associates."}</p>}
+      {shown.length === 0 && <p className="muted">{gone ? "No inactive associates." : "No active associates."}</p>}
       {shown.map((p) => (
         <Link key={p.id} href={`/setup/associates/${p.id}`} className="card">
           <strong>{p.name}</strong>

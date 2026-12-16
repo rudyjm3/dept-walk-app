@@ -71,7 +71,7 @@ export default async function Associate({ params, searchParams }: PageProps<"/se
 
       {person.active ? (
         <form action={deactivateAssociate} className="card">
-          <h2>Deactivate</h2>
+          <h2>Make inactive</h2>
           <input type="hidden" name="id" value={id} />
           {mains.map((m) => (
             <label key={m.aisle.id} className="field">Who takes over Aisle {m.aisle.label}?
@@ -81,10 +81,10 @@ export default async function Associate({ params, searchParams }: PageProps<"/se
               </select>
             </label>
           ))}
-          <SubmitButton confirm={`Deactivate ${person.name}?`} className="btn-light">Deactivate {person.name}</SubmitButton>
+          <SubmitButton confirm={`Make ${person.name} inactive?`} className="btn-light">Make {person.name} inactive</SubmitButton>
         </form>
       ) : (
-        <form action={reactivateAssociate}><input type="hidden" name="id" value={id} /><SubmitButton className="btn w-full">Reactivate</SubmitButton></form>
+        <form action={reactivateAssociate}><input type="hidden" name="id" value={id} /><SubmitButton className="btn w-full">Make active</SubmitButton></form>
       )}
 
       <form action={deleteAssociate}>

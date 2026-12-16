@@ -193,8 +193,8 @@ export async function deactivateAssociate(form: FormData) {
     if (key.startsWith("takeover_")) takeovers[key.slice("takeover_".length)] = String(value);
   }
   const { error } = await supabase.rpc("deactivate_associate", { p_associate: id, p_takeovers: takeovers, p_on: today() });
-  if (error) fail(`/setup/associates/${id}`, "Could not deactivate them.");
-  await flash("Associate deactivated.");
+  if (error) fail(`/setup/associates/${id}`, "Could not make them inactive.");
+  await flash("Associate is now inactive.");
   redirect("/setup/associates");
 }
 
@@ -202,8 +202,8 @@ export async function reactivateAssociate(form: FormData) {
   const supabase = await requireUser();
   const id = text(form, "id");
   const { error } = await supabase.from("associates").update({ active: true }).eq("id", id).neq("name", FORMER);
-  if (error) fail(`/setup/associates/${id}`, "Could not reactivate them.");
-  await flash("Associate reactivated.");
+  if (error) fail(`/setup/associates/${id}`, "Could not make them active.");
+  await flash("Associate is now active.");
   redirect(`/setup/associates/${id}`);
 }
 
@@ -222,10 +222,10 @@ export async function deleteAssociate(form: FormData) {
     const ended = await supabase.rpc("deactivate_associate", { p_associate: id, p_takeovers: {}, p_on: today() });
     if (ended.error) fail(path, "Could not delete them.");
     const renamed = await supabase.from("associates").update({ name: FORMER }).eq("id", id);
-    if (renamed.error) fail(path, "Could not delete them. They are deactivated for now.");
+    if (renamed.error) fail(path, "Could not delete them. They are inactive for now.");
   }
   await flash("Associate deleted.");
-  redirect("/setup/associates?tab=deactivated");
+  redirect("/setup/associates?tab=inactive");
 }
 
 /** Marks bays and caps as another department's (kept on the maps, left out of walks and audits), or as ours again. */
