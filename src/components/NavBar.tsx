@@ -1,0 +1,170 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import { lockNow } from "@/app/actions";
+import { SAVED_EVENT } from "@/components/Toast";
+
+const ICONS = {
+  home: "M3 11l9-8 9 8M5 10v10h14V10",
+  map: "M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14",
+  open: "M12 3l10 18H2zM12 10v5M12 18h.01",
+  menu: "M4 7h16M4 12h16M4 17h16",
+  close: "M6 6l12 12M18 6L6 18",
+  plus: "M12 5v14M5 12h14",
+};
+
+const WALK = [
+  ["Start aisle walk", "/walk"],
+  ["Bear tag audit", "/audit"],
+  ["Sales review", "/sales"],
+  ["Enter weekly stats", "/stats"],
+];
+
+const MENU = [
+  { title: "Reports and stats", links: [
+    ["Associate stats", "/stats"],
+    ["Associate report", "/report"],
+    ["Department results", "/results"],
+  ] },
+  { title: "Settings", links: [
+    ["Associates and aisle assignments", "/setup/associates"],
+    ["Aisles and bays", "/setup/aisles"],
+    ["Wing stack and clip strip types", "/setup/wing-types"],
+    ["Departments", "/setup"],
+    ["Sign-in and PIN", "/settings"],
+  ] },
+];
+
+/** Screens used before signing in or without signal have no navigation. */
+const HIDDEN = ["/login", "/unlock", "/offline"];
+
+const within = (path: string, roots: string[]) => roots.some((r) => path === r || path.startsWith(`${r}/`));
+
+function Icon({ name, size = 24 }: { name: keyof typeof ICONS; size?: number }) {
+  return (
+    <svg aria-hidden width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d={ICONS[name]} />
+    </svg>
+  );
+}
+
+function Links({ links, onPick }: { links: string[][]; onPick: () => void }) {
+  return (
+    <ul className="flex-none overflow-hidden rounded-xl border border-[#d9ddd6] bg-white">
+      {links.map(([label, href]) => (
+        <li key={href} className="border-b border-[#d9ddd6] last:border-b-0">
+          <Link href={href} onClick={onPick} className="flex min-h-12 items-center justify-between gap-2 px-3.5 font-semibold">
+            {label}<span aria-hidden className="text-[#4f5b66]">›</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function NavBar() {
+  const path = usePathname();
+  const hidden = HIDDEN.includes(path);
+  // Tied to the page it was opened on, so going back or forward closes it.
+  const [panel, setPanel] = useState<{ name: "walk" | "menu"; path: string } | null>(null);
+  const shown = panel?.path === path ? panel.name : null;
+  const [info, setInfo] = useState({ open: 0, hasPin: false });
+
+  useEffect(() => {
+    if (hidden) return;
+    // Only the newest reply counts, so a slow earlier one cannot put an old count back.
+    let latest = 0;
+    const load = () => {
+      const mine = ++latest;
+      fetch("/api/nav")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => { if (data && mine === latest) setInfo(data); })
+        .catch(() => {});
+    };
+    load();
+    // Saving or switching department on the same screen can change the count.
+    window.addEventListener(SAVED_EVENT, load);
+    return () => { latest++; window.removeEventListener(SAVED_EVENT, load); };
+  }, [path, hidden]);
+
+  useEffect(() => {
+    if (!shown) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setPanel(null); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [shown]);
+
+  if (hidden) return null;
+
+  const close = () => setPanel(null);
+  const toggle = (name: "walk" | "menu") => setPanel(shown === name ? null : { name, path });
+  const tone = (active: boolean) => (active ? "text-[#0f5f52]" : "text-[#4f5b66]");
+  const tab = "relative flex min-h-16 cursor-pointer flex-col items-center justify-center gap-0.5 text-xs font-semibold";
+  const item = (label: string, href: string, icon: keyof typeof ICONS, active: boolean, badge = 0) => (
+    <Link href={href} onClick={close} aria-current={!shown && active ? "page" : undefined} className={`${tab} ${tone(!shown && active)}`}>
+      <Icon name={icon} />{label}
+      {badge > 0 && (
+        <span className="absolute left-1/2 top-1.5 ml-1.5 min-w-[18px] rounded-full bg-[#b91c1c] px-1 text-center text-[11px] font-bold leading-[18px] text-white">{badge}</span>
+      )}
+    </Link>
+  );
+  const closeButton = (label: string) => (
+    <button type="button" aria-label={label} onClick={close} className="flex size-11 cursor-pointer items-center justify-center">
+      <Icon name="close" />
+    </button>
+  );
+
+  return (
+    <>
+      {/* Keeps the end of each page clear of the bar. */}
+      <div aria-hidden className="h-24" />
+      {shown === "walk" && (
+        <div className="fixed inset-0 z-30 flex flex-col justify-end bg-[#17212b]/50" onClick={close}>
+          <div role="dialog" aria-label="Walk and check" onClick={(e) => e.stopPropagation()}
+            className="mx-auto flex max-h-full w-full max-w-xl flex-col gap-2 overflow-y-auto rounded-t-2xl bg-[#f3f4f1] px-4 pb-28 pt-3">
+            <div className="flex items-center justify-between">
+              <h2 className="!text-lg">Walk and check</h2>
+              {closeButton("Close")}
+            </div>
+            <Links links={WALK} onPick={close} />
+          </div>
+        </div>
+      )}
+      {shown === "menu" && (
+        <div role="dialog" aria-label="Menu" className="fixed inset-0 z-40 overflow-y-auto bg-[#f3f4f1]">
+          <div className="mx-auto flex w-full max-w-xl flex-col gap-2 px-4 py-3">
+            <div className="flex items-center justify-between">
+              <h2 className="!text-2xl">Menu</h2>
+              {closeButton("Close menu")}
+            </div>
+            {MENU.map((group) => (
+              <section key={group.title} className="flex flex-col gap-1.5">
+                <h3 className="text-sm font-bold text-[#4f5b66]">{group.title}</h3>
+                <Links links={group.links} onPick={close} />
+              </section>
+            ))}
+            {info.hasPin && <form action={lockNow}><button className="btn-light mt-2 w-full">Lock app</button></form>}
+          </div>
+        </div>
+      )}
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 border-t border-[#d9ddd6] bg-white pb-[env(safe-area-inset-bottom)]">
+        <div className="mx-auto grid max-w-xl grid-cols-5">
+          {item("Home", "/", "home", path === "/")}
+          {item("Map", "/map", "map", within(path, ["/map", "/aisles", "/bays", "/fixtures"]))}
+          <button type="button" aria-expanded={shown === "walk"} onClick={() => toggle("walk")} className={`${tab} !justify-end pb-2 !font-bold text-[#0f5f52]`}>
+            <span className="absolute -top-6 flex size-16 items-center justify-center rounded-full border-4 border-white bg-[#0f5f52] text-white">
+              <Icon name="plus" size={30} />
+            </span>
+            Walk
+          </button>
+          {item("Open items", "/open", "open", path === "/open", info.open)}
+          <button type="button" aria-expanded={shown === "menu"} onClick={() => toggle("menu")} className={`${tab} ${tone(shown === "menu")}`}>
+            <Icon name="menu" />Menu
+          </button>
+        </div>
+      </nav>
+    </>
+  );
+}

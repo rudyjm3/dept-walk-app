@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { NavBar } from "@/components/NavBar";
 import { OfflineSync } from "@/components/OfflineSync";
 import { Toast } from "@/components/Toast";
 import { configured } from "@/lib/env";
@@ -24,6 +25,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <p>Add your Supabase URL and publishable key to <code>.env.local</code>, then restart. The README has the steps.</p>
           </main>
         )}
+        {configured && <NavBar />}
       </body>
     </html>
   );

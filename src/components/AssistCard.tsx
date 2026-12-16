@@ -4,7 +4,7 @@ import { inPeriod } from "@/lib/periods";
 import { byWeek, GOAL, rateOver, sum, totalsOver, type AssocWeek, type DeptWeek } from "@/lib/week-stats";
 import { AssistChart } from "./AssistChart";
 
-/** In-Aisle Assistance and packdowns for the period picked on the dashboard. */
+/** In-Aisle Assistance and packdowns for the period picked on the results page. */
 export function AssistCard({ range, depts, rows, names }: {
   range: { label: string; from: string; to: string }; depts: DeptWeek[]; rows: AssocWeek[]; names: Map<string, string>;
 }) {
