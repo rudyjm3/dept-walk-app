@@ -25,8 +25,9 @@ export function SubmitButton({ busy = "Saving…", confirm, children, onClick, d
     <button {...rest} disabled={disabled || pending} aria-busy={pending && tapped}
       onClick={(e) => {
         if (confirm && !window.confirm(confirm)) return e.preventDefault();
-        if (e.currentTarget.form?.checkValidity() ?? true) setTapped(true);
+        const form = e.currentTarget.form;
         onClick?.(e);
+        if (!e.defaultPrevented && (form?.checkValidity() ?? true)) setTapped(true);
       }}>
       {pending && tapped ? busy : children}
     </button>
