@@ -148,15 +148,17 @@ export function buildPage(input: {
   const main = pick(input.mains);
   const support = pick(input.supports);
   const dates = `${shortDate(week)} to ${shortDate(addDays(week, 6))}`;
+  // Numbers are for the week before the walk week.
+  const numbersDates = `${shortDate(addDays(week, -7))} to ${shortDate(addDays(week, -1))}`;
 
   const blocks: Block[] = main.flatMap((a) => mainBlocks(a, byBay));
   const mine = [["Assists", rank(numbers, person.id, "assists")], ["SKUs packed down", rank(numbers, person.id, "packdowns")]] as const;
   blocks.push({
     group: "Your numbers",
-    heading: dates,
+    heading: numbersDates,
     entries: plain(...(mine.some(([, r]) => r)
       ? mine.flatMap(([label, r]) => (r ? [`${label}: ${r.value} (${r.place} in the department)`] : []))
-      : ["Nothing entered for that week."])),
+      : ["Nothing entered for last week."])),
   });
   const help = support.map((a) => helpBlock(a, support.length > 1 ? 2 : 3, byBay));
   if (help.length) help[0].group = "Also help with";
