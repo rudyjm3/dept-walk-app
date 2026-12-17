@@ -16,7 +16,7 @@ export default async function Report({ searchParams }: PageProps<"/report">) {
   const query = await searchParams;
   const thisWeek = workWeek(today()).start;
   const weeks = Array.from({ length: 8 }, (_, i) => addDays(thisWeek, -7 * (i + 1))).concat(thisWeek).sort().reverse();
-  const week = typeof query.week === "string" && weeks.includes(query.week) ? query.week : addDays(thisWeek, -7);
+  const week = typeof query.week === "string" && weeks.includes(query.week) ? query.week : thisWeek;
   const who = typeof query.who === "string" ? query.who : "";
   const people = current ? await reportPeople(supabase, current.id) : [];
   const chosen = who === "all" || people.some((p) => p.id === who) ? who : "";

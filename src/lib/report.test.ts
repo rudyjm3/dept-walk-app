@@ -41,6 +41,9 @@ describe("report", () => {
     });
     expect(page.blocks.map((b) => b.heading.split(",")[0])).toEqual(["To fix", "Progress during the week", "Mon", "Aisle 14", "Aisle 10"]);
     expect(page.blocks.flatMap((b) => b.group ?? [])).toEqual(["Aisle 13: your main aisle", "Your numbers", "Also help with"]);
+    // Walk week is Dec 7 to 13; the numbers shown are the ones entered for the week before.
+    expect(page.subtitle).toContain("Mon, Dec 7 to Sun, Dec 13");
+    expect(page.blocks.find((b) => b.group === "Your numbers")!.heading).toBe("Mon, Nov 30 to Sun, Dec 6");
     expect(page.blocks.find((b) => b.heading === "Aisle 14")!.entries.at(-1)).toEqual({ rows: [{ text: "1 more open." }] });
   });
   it("makes one sheet for a normal page and copes with odd characters and a flood of items", async () => {

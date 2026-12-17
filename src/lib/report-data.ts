@@ -22,14 +22,17 @@ export async function reportPeople(supabase: SupabaseClient, department: string)
     .map((r) => r.associates).filter((a) => a.active).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** One page per chosen associate. `week` is the Monday of the week reported on. */
+/**
+ * One page per chosen associate. `week` is the Monday of the walk week: the fix list and progress are for that week,
+ * while "Your numbers" (assists, pack downs) are the associate's stats entered for the week before it.
+ */
 export async function loadReport(supabase: SupabaseClient, department: { id: string; number: string }, week: string, who: string, byBay: boolean) {
   const people = (await reportPeople(supabase, department.id)).filter((p) => who === "all" || p.id === who);
   const [aisleRes, numberRes, items] = await Promise.all([
     supabase.from("aisles").select("id, label, assignments(role, end_date, associate_id, associates(name))")
       .eq("department_id", department.id).eq("active", true),
     supabase.from("associate_weeks").select("associate_id, assists, packdowns")
-      .eq("department_id", department.id).eq("week_start", week),
+      .eq("department_id", department.id).eq("week_start", addDays(week, -7)),
     loadOpenItems(supabase, { department: department.id }),
   ]);
   if (aisleRes.error ?? numberRes.error) throw new Error((aisleRes.error ?? numberRes.error)!.message);
