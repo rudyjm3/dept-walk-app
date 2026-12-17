@@ -21,7 +21,7 @@ export async function markSpot(form: FormData) {
   const week = workWeek(today()).start;
   const { error } = await supabase.rpc("save_audit", {
     p_spot: spot, p_week: week, p_issues: what === "clear" ? null : issues,
-    p_tag: what === "problem" ? text(form, "tag") : "", p_note: what === "problem" ? text(form, "note") : "",
+    p_tag: what === "problem" ? text(form, "tag") : "", p_note: what === "problem" ? text(form, "note").replace(/\s+/g, " ") : "",
   });
   if (error) redirect(`${back}&error=That+did+not+save.+Try+again.`);
   await flash(what === "good" ? "Bay marked correct." : what === "problem" ? "Problem saved." : "Mark cleared.");

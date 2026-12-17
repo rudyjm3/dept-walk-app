@@ -2,6 +2,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 import Link from "next/link";
 import { Fragment } from "react";
 import { Back } from "@/components/Back";
+import { NoteBox, SaveProblem, TagNumber } from "@/components/AuditFields";
 import { DepartmentSwitcher } from "@/components/DepartmentSwitcher";
 import { Notice } from "@/components/Notice";
 import { DoneList } from "@/components/DoneList";
@@ -82,11 +83,9 @@ export default async function Audit({ searchParams }: PageProps<"/audit">) {
                   <input type="checkbox" name="issue" value={issue} defaultChecked={mark?.issues.includes(issue)} />{issue}
                 </label>
               ))}
-              <div className="grid grid-cols-2 gap-2">
-                <label className="field">Bear tag number<input className="input" name="tag" maxLength={40} defaultValue={mark?.tag_number} /></label>
-                <label className="field">Note<input className="input" name="note" maxLength={1000} defaultValue={mark?.note} /></label>
-              </div>
-              <SubmitButton className="btn-light" name="what" value="problem">Save problem and go to next</SubmitButton>
+              <TagNumber value={mark?.tag_number} />
+              <NoteBox value={mark?.note} />
+              <SaveProblem />
               {mark && <SubmitButton className="btn-light" name="what" value="clear">Clear this week&apos;s mark</SubmitButton>}
             </form>
           </section>

@@ -1,6 +1,6 @@
 import { sortSpots, type Spot } from "./spots";
 
-export const AUDIT_ISSUES = ["Tag still in system, product gone", "Product with no tag", "Tag on the wrong bay"];
+export const AUDIT_ISSUES = ["Tag still in system, product gone", "Product with no tag", "Tag on the wrong bay", "Bear tag not located"];
 
 export type Mark = { spot_id: string; issues: string[]; tag_number: string; note: string };
 
