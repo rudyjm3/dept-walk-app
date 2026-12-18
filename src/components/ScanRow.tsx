@@ -1,0 +1,93 @@
+"use client";
+
+import { useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
+import { findBarcode } from "@/app/bays/barcode-actions";
+import { BarcodeScanner } from "@/components/BarcodeScanner";
+import { parseBarcode } from "@/lib/barcode";
+import { formatSku } from "@/lib/sku";
+
+type Status = { tone: "found" | "new" | "error"; text: string };
+
+const TONE: Record<Status["tone"], string> = {
+  found: "border-[#9cc5ad] bg-[#e1efe6] text-[#1b4a32]",
+  new: "border-[#e0b866] bg-[#fdf0d8] text-[#5e4108]",
+  error: "border-[#9a3412] bg-white text-[#9a3412]",
+};
+
+/**
+ * One SKU and description on a clip strip or wing stack, with a Scan barcode button. The inputs
+ * stay ordinary form fields marked data-scan="sku" and data-scan="description"; a scan fills them in.
+ * A handheld scanner that types the barcode into the SKU box and presses Enter works the same way.
+ */
+export function ScanRow({ children, buttonBelow = false }: { children: ReactNode; buttonBelow?: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [scanning, setScanning] = useState(false);
+  const [status, setStatus] = useState<Status | null>(null);
+
+  const field = (name: string) => box.current?.querySelector<HTMLInputElement>(`[data-scan="${name}"]`) ?? null;
+
+  async function apply(raw: string) {
+    const barcode = parseBarcode(raw);
+    const sku = field("sku");
+    const description = field("description");
+    const keep = field("barcode");
+    if (!barcode || !sku || !keep) return setStatus({ tone: "error", text: "That did not read as a barcode. Try again." });
+    keep.value = barcode;
+    sku.value = "";
+    setStatus(null);
+    // Until the lookup is back the SKU box is empty, so the form must not be saved from here.
+    sku.setCustomValidity("Checking the barcode. Try again in a moment.");
+    let known: Awaited<ReturnType<typeof findBarcode>> = null;
+    try { known = await findBarcode(barcode); } catch { /* offline or locked: treat it as a new barcode */ }
+    finally { sku.setCustomValidity(""); }
+    if (known?.sku) {
+      sku.value = formatSku(known.sku);
+      if (description) description.value = known.description;
+      setStatus({ tone: "found", text: "Found it. SKU and description are filled in. Change them if the item is different now." });
+    } else {
+      sku.focus();
+      setStatus({
+        tone: known ? "new" : "error",
+        text: known
+          ? "New barcode. The barcode is not the SKU, so type the SKU from the label and a description once, then save. Next time they fill in."
+          : "Could not check saved items. Type the SKU and description, then save.",
+      });
+    }
+  }
+
+  // A handheld types the barcode into the SKU box. A SKU is never a barcode, so this is unambiguous.
+  const typed = (el: EventTarget) => (el instanceof HTMLInputElement && el.dataset.scan === "sku" && parseBarcode(el.value) ? el.value : null);
+  const onKeyDown = (e: KeyboardEvent) => {
+    const raw = e.key === "Enter" ? typed(e.target) : null;
+    if (raw) { e.preventDefault(); apply(raw); }
+  };
+  const onBlur = (e: FocusEvent) => {
+    const raw = typed(e.target);
+    if (raw) apply(raw);
+  };
+
+  const button = (
+    <button type="button" className="btn-light gap-2" onClick={() => { setStatus(null); setScanning(true); }}>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3" /><path d="M7 8v8M11 8v8M14 8v8M17 8v8" />
+      </svg>
+      Scan barcode
+    </button>
+  );
+
+  return (
+    <div ref={box} className="flex flex-col gap-1.5" onKeyDown={onKeyDown} onBlur={onBlur}>
+      <input type="hidden" name="barcode" data-scan="barcode" defaultValue="" />
+      {!buttonBelow && button}
+      {children}
+      {buttonBelow && button}
+      {status && <p role="status" className={`rounded-lg border p-2.5 text-sm ${TONE[status.tone]}`}>{status.text}</p>}
+      {scanning && (
+        <BarcodeScanner
+          onCode={(code) => { setScanning(false); apply(code); }}
+          onClose={(typeInstead) => { setScanning(false); if (typeInstead) setTimeout(() => field("sku")?.focus(), 0); }}
+        />
+      )}
+    </div>
+  );
+}
