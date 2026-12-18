@@ -35,4 +35,12 @@ describe("bayNeighbors", () => {
     expect(at("b4")).toEqual(["10-003", "10-EC4"]);
     expect(at("b1")).toEqual(["10-EC1", "10-002"]);
   });
+  it("keeps the other end caps in place when an outer one is another department's", () => {
+    const four = [spot("ec1", "end_cap", 1, "Millwork"), spot("ec2", "end_cap", 2), spot("ec3", "end_cap", 3), spot("ec4", "end_cap", 4),
+      spot("b1", "bay", 1), spot("b2", "bay", 2), spot("b3", "bay", 3), spot("b4", "bay", 4)];
+    const at = (id: string) => { const n = bayNeighbors("10", four, id, 2); return [n.prev?.code ?? null, n.next?.code ?? null]; };
+    expect(at("b1")).toEqual([null, "10-002"]);
+    expect(at("b2")).toEqual(["10-001", "10-EC2"]);
+    expect(at("ec3")).toEqual(["10-EC2", "10-003"]);
+  });
 });
