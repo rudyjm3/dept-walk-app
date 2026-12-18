@@ -6,6 +6,7 @@ import { startDayWalk } from "@/lib/day-walk";
 import { DEFAULT_TYPES } from "@/lib/fixtures";
 import { backTo, fail, text } from "@/lib/form";
 import { issuesFor } from "@/lib/issues";
+import { rememberBarcodes } from "@/lib/barcode-memory";
 import { parseSku } from "@/lib/sku";
 import { flash } from "@/lib/flash";
 import { requireUser } from "@/lib/supabase/server";
@@ -93,6 +94,7 @@ export async function updateStrip(form: FormData) {
     other_department: text(form, "department").slice(0, 6),
   }).eq("id", text(form, "id"));
   if (error) fail(path, "Could not save the clip strip.");
+  await rememberBarcodes(supabase, [{ barcode: text(form, "barcode"), sku: sku ?? "", description: text(form, "item") }]);
   await flash("Clip strip saved.");
   redirect(path);
 }
@@ -151,6 +153,11 @@ export async function saveStack(form: FormData) {
     p_id: text(form, "id") || null,
   });
   if (error) fail(path, "Could not save the wing stack.");
+  await rememberBarcodes(supabase, form.getAll("sku").map((value, i) => ({
+    barcode: String(form.getAll("barcode")[i] ?? ""),
+    sku: String(value),
+    description: String(form.getAll("description")[i] ?? ""),
+  })));
   await flash("Wing stack saved.");
   redirect(path);
 }
