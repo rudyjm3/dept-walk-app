@@ -18,16 +18,18 @@ export async function loadAudit(supabase: SupabaseClient, department: string, we
   const found = new Map<string, boolean>();
   for (let i = 0; i < ids.length; i += 200) {
     const { data: flags, error: flagError } = await supabase.from("flags").select("spot_id, fixed_at")
-      .eq("place", AUDIT_PLACE).gte("created_at", `${week}T00:00:00Z`).in("spot_id", ids.slice(i, i + 200));
+      .eq("place", AUDIT_PLACE).or(`created_at.gte.${week}T00:00:00Z,fixed_at.is.null`).in("spot_id", ids.slice(i, i + 200));
     if (flagError) throw new Error(flagError.message);
-    // A bay is fixed only when none of this week's problems on it is still open.
+    // Flags from this week, plus any still open from before: re-marking a bay keeps its older open flag.
+    // A bay is fixed only when none of its flags is still open.
     for (const f of flags ?? []) found.set(f.spot_id, (found.get(f.spot_id) ?? true) && !!f.fixed_at);
   }
   return rows.map((a) => {
     const spots = auditable(a.spots.filter((s) => s.active && !s.other_department));
     const marks = new Map(a.spots.flatMap((s) => s.tag_audits.map((m) => [m.spot_id, m] as const)));
-    const problem = spots.filter((s) => found.has(s.id));
-    const open = problem.filter((s) => !found.get(s.id)).map((s) => ({ id: s.id, code: spotCode(a.label, s.kind, s.num) }));
+    // This week's problem marks count even when their flag is older, and a mark without a flag stays open.
+    const problem = spots.filter((s) => found.has(s.id) || marks.get(s.id)?.issues.length);
+    const open = problem.filter((s) => !(found.get(s.id) ?? false)).map((s) => ({ id: s.id, code: spotCode(a.label, s.kind, s.num) }));
     return { id: a.id, label: a.label, spots, marks, ...progress(spots, marks), problems: problem.length, fixed: problem.length - open.length, open };
   }).filter((a) => a.total > 0);
 }
