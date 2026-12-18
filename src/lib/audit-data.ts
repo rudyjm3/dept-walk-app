@@ -15,21 +15,25 @@ export async function loadAudit(supabase: SupabaseClient, department: string, we
   const rows = sortAisles((data ?? []) as unknown as Row[]);
   // Tag problems found this week, open or already fixed, so an aisle can say "1 of 2 fixed".
   const ids = rows.flatMap((a) => a.spots.map((s) => s.id));
-  const found = new Map<string, boolean>();
+  const found = new Map<string, { open: boolean; fresh: boolean }>();
   for (let i = 0; i < ids.length; i += 200) {
-    const { data: flags, error: flagError } = await supabase.from("flags").select("spot_id, fixed_at")
+    const { data: flags, error: flagError } = await supabase.from("flags").select("spot_id, fixed_at, created_at")
       .eq("place", AUDIT_PLACE).or(`created_at.gte.${week}T00:00:00Z,fixed_at.is.null`).in("spot_id", ids.slice(i, i + 200));
     if (flagError) throw new Error(flagError.message);
-    // Flags from this week, plus any still open from before: re-marking a bay keeps its older open flag.
-    // A bay is fixed only when none of its flags is still open.
-    for (const f of flags ?? []) found.set(f.spot_id, (found.get(f.spot_id) ?? true) && !!f.fixed_at);
+    // Re-marking a bay keeps its older open flag, so open flags from before count too; a bay is
+    // fixed only when none of its flags is still open.
+    for (const f of flags ?? []) {
+      const was = found.get(f.spot_id) ?? { open: false, fresh: false };
+      found.set(f.spot_id, { open: was.open || !f.fixed_at, fresh: was.fresh || f.created_at >= `${week}T00:00:00Z` });
+    }
   }
   return rows.map((a) => {
     const spots = auditable(a.spots.filter((s) => s.active && !s.other_department));
     const marks = new Map(a.spots.flatMap((s) => s.tag_audits.map((m) => [m.spot_id, m] as const)));
-    // This week's problem marks count even when their flag is older, and a mark without a flag stays open.
-    const problem = spots.filter((s) => found.has(s.id) || marks.get(s.id)?.issues.length);
-    const open = problem.filter((s) => !(found.get(s.id) ?? false)).map((s) => ({ id: s.id, code: spotCode(a.label, s.kind, s.num) }));
+    // A new week starts clean: only bays with a problem found or marked this week show here (a problem
+    // left from an earlier week and not marked again stays on the open list below). A mark without a flag stays open.
+    const problem = spots.filter((s) => found.get(s.id)?.fresh || marks.get(s.id)?.issues.length);
+    const open = problem.filter((s) => found.get(s.id)?.open ?? true).map((s) => ({ id: s.id, code: spotCode(a.label, s.kind, s.num) }));
     return { id: a.id, label: a.label, spots, marks, ...progress(spots, marks), problems: problem.length, fixed: problem.length - open.length, open };
   }).filter((a) => a.total > 0);
 }
