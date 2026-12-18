@@ -51,7 +51,7 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
   const selected = place.startsWith("walk:") || place === AUDIT_PLACE ? null : describe(place);
   const current = flags.find((f) => f.place === place);
   const code = spotCode(spot.aisles.label, spot.kind, spot.num);
-  const { prev, next } = bayNeighbors(spot.aisles.label, aisleSpots ?? [], spot.id);
+  const { prev, next } = bayNeighbors(spot.aisles.label, aisleSpots ?? [], spot.id, spot.aisles.walkthrough_after);
   // Bay 001 is at the front: facing an even (left side) bay it is on your left, otherwise on your right.
   const front = spot.aisles.layout !== "one_run" && spot.num % 2 === 0 ? "left" : "right";
 
