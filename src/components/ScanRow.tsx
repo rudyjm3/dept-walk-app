@@ -35,8 +35,11 @@ export function ScanRow({ children, buttonBelow = false }: { children: ReactNode
     keep.value = barcode;
     sku.value = "";
     setStatus(null);
+    // Until the lookup is back the SKU box is empty, so the form must not be saved from here.
+    sku.setCustomValidity("Checking the barcode. Try again in a moment.");
     let known: Awaited<ReturnType<typeof findBarcode>> = null;
     try { known = await findBarcode(barcode); } catch { /* offline or locked: treat it as a new barcode */ }
+    finally { sku.setCustomValidity(""); }
     if (known?.sku) {
       sku.value = formatSku(known.sku);
       if (description) description.value = known.description;
