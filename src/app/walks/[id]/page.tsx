@@ -10,7 +10,7 @@ import { OpenList } from "@/components/OpenList";
 import { Tags } from "@/components/Tags";
 import { CHECKS, STATUS_LABEL, type Status } from "@/lib/checks";
 import { shortDate } from "@/lib/dates";
-import { loadBayViewItems, loadDoneItems, loadOpenItems } from "@/lib/open-items";
+import { inBayOrder, loadBayViewItems, loadDoneItems, loadEarlierOpen, loadOpenItems } from "@/lib/open-items";
 import { sortSpots, spotCode, type SpotKind } from "@/lib/spots";
 import { requireUser } from "@/lib/supabase/server";
 
@@ -21,7 +21,7 @@ type WalkRow = {
     check_key: string;
     status: Status;
     note: string;
-    walk_check_spots: { spots: { kind: SpotKind; num: number } }[];
+    walk_check_spots: { spots: { id: string; kind: SpotKind; num: number } }[];
   }[];
 };
 
@@ -30,20 +30,30 @@ export default async function WalkSummary({ params, searchParams }: PageProps<"/
   const supabase = await requireUser();
   const { data } = await supabase
     .from("walks")
-    .select("walked_on, aisles(id, label), walk_checks(check_key, status, note, walk_check_spots(spots(kind, num)))")
+    .select("walked_on, aisles(id, label), walk_checks(check_key, status, note, walk_check_spots(spots(id, kind, num)))")
     .eq("id", id)
     .maybeSingle();
   if (!data) notFound();
   const walk = data as unknown as WalkRow;
   const { saved, error } = await searchParams;
   // Everything still open in the aisle, however it was flagged, as under the map.
-  const items = await loadOpenItems(supabase, { aisle: walk.aisles.id });
+  const items = inBayOrder(await loadOpenItems(supabase, { aisle: walk.aisles.id }), true);
   const done = await loadDoneItems(supabase, { aisle: walk.aisles.id });
-  const marked = await loadBayViewItems(supabase, walk.aisles.id, walk.walked_on);
+  const marked = inBayOrder(await loadBayViewItems(supabase, walk.aisles.id, walk.walked_on));
+  const earlier = await loadEarlierOpen(supabase, walk.aisles.id);
   const found = CHECKS.flatMap((c) => {
     const row = walk.walk_checks.find((r) => r.check_key === c.key);
     return row ? [{ ...row, label: c.label }] : [];
   });
+  // Bays still open for a question from other walks, not repeated where this walk marked them itself.
+  const stillOpen = (checkKey: string, own: { spots: { id: string } }[]) => {
+    const mine = new Set(own.map((s) => s.spots.id));
+    const groups = new Map<string, typeof earlier>();
+    for (const e of sortSpots(earlier.filter((e) => e.checkKey === checkKey && !mine.has(e.spotId)))) {
+      groups.set(e.walkedOn ?? "", [...(groups.get(e.walkedOn ?? "") ?? []), e]);
+    }
+    return [...groups].sort(([a], [b]) => a.localeCompare(b)).map(([walkedOn, spots]) => ({ walkedOn, spots }));
+  };
 
   return (
     <main className="page">
@@ -83,6 +93,18 @@ export default async function WalkSummary({ params, searchParams }: PageProps<"/
             <p>{sortSpots(r.walk_check_spots.map((s) => s.spots)).map((s) => spotCode(walk.aisles.label, s.kind, s.num)).join(", ")}</p>
           )}
           {r.note && <p className="muted">{r.note}</p>}
+          {stillOpen(r.check_key, r.walk_check_spots).map((g) => (
+            <div key={g.walkedOn} className="flex flex-col gap-2 rounded-lg bg-[#f3f3f1] p-3">
+              <span className="muted">
+                {r.status === "needs_work" ? "Also still open" : "Still open"} from {g.walkedOn ? `the walk on ${shortDate(g.walkedOn)}` : "an earlier walk"}
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {g.spots.map((e) => (
+                  <Link key={e.spotId} href={`/bays/${e.spotId}`} className="chip px-3">{spotCode(walk.aisles.label, e.kind, e.num)}</Link>
+                ))}
+              </div>
+            </div>
+          ))}
         </section>
       ))}
       {marked.length > 0 && (
