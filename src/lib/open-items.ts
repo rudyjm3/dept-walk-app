@@ -115,10 +115,16 @@ export function aisleNotes(aisle: AisleWalks): OpenItem[] {
  * Lowest bay first, then end caps, then side caps; a note for the whole aisle goes last.
  * Items for the same bay keep the order they came in. With `safetyFirst`, safety items lead.
  */
+const bayCompare = (a: { kind?: SpotKind; num?: number }, b: { kind?: SpotKind; num?: number }) =>
+  a.kind && b.kind ? compareSpots({ kind: a.kind, num: a.num ?? 0 }, { kind: b.kind, num: b.num ?? 0 }) : Number(!a.kind) - Number(!b.kind);
+
 export function inBayOrder<T extends { safety?: boolean; kind?: SpotKind; num?: number }>(items: T[], safetyFirst = false): T[] {
-  return [...items].sort((a, b) =>
-    (safetyFirst ? Number(!!b.safety) - Number(!!a.safety) : 0)
-    || (a.kind && b.kind ? compareSpots({ kind: a.kind, num: a.num ?? 0 }, { kind: b.kind, num: b.num ?? 0 }) : Number(!a.kind) - Number(!b.kind)));
+  return [...items].sort((a, b) => (safetyFirst ? Number(!!b.safety) - Number(!!a.safety) : 0) || bayCompare(a, b));
+}
+
+/** Aisle 9 before 10, and within an aisle lowest bay first, the same way as `inBayOrder`. */
+export function inAisleBayOrder<T extends { aisle: string; kind?: SpotKind; num?: number }>(items: T[]): T[] {
+  return [...items].sort((a, b) => a.aisle.localeCompare(b.aisle, "en-US", { numeric: true }) || bayCompare(a, b));
 }
 
 export const sortItems = (items: OpenItem[]) =>

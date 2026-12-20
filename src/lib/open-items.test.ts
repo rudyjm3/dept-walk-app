@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aisleNotes, earlierOpen, fromFlag, inBayOrder } from "./open-items";
+import { aisleNotes, earlierOpen, fromFlag, inAisleBayOrder, inBayOrder } from "./open-items";
 import { repeatIssues, repeatSpots, type TrendWalk } from "./trends";
 
 const check = (status: string, spots: string[] = []) => ({ check_key: "clean", status, note: "n", walk_check_spots: spots.map((spot_id) => ({ spot_id })) });
@@ -78,5 +78,13 @@ describe("walk flags still open from other walks", () => {
   });
   it("has no date for a flag that no walk marked", () => {
     expect(earlierOpen([flag("clean", "s1", 1)], [walk("2026-12-14", [])])[0].walkedOn).toBeNull();
+  });
+});
+
+describe("items by aisle, then bay", () => {
+  const item = (id: string, aisle: string, num?: number) => ({ id, aisle, kind: num ? ("bay" as const) : undefined, num });
+  it("puts aisle 9 before 10 and the lowest bay first in each aisle", () => {
+    const list = [item("11-9", "11", 9), item("10-2", "10", 2), item("11-8", "11", 8), item("9-5", "9", 5), item("11-9b", "11", 9)];
+    expect(inAisleBayOrder(list).map((i) => i.id)).toEqual(["9-5", "10-2", "11-8", "11-9", "11-9b"]);
   });
 });
