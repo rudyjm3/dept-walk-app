@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aisleNotes, fromFlag } from "./open-items";
+import { aisleNotes, earlierOpen, fromFlag, inBayOrder } from "./open-items";
 import { repeatIssues, repeatSpots, type TrendWalk } from "./trends";
 
 const check = (status: string, spots: string[] = []) => ({ check_key: "clean", status, note: "n", walk_check_spots: spots.map((spot_id) => ({ spot_id })) });
@@ -43,5 +43,40 @@ describe("flags on a clip strip or wing stack", () => {
     // The end of a longer SKU is not the same SKU.
     expect(fromFlag({ ...flag, sku: "373179" }, kit).note).toBe(`${kit.text} · SKU 373-179`);
     expect(fromFlag({ ...flag, sku: "123456" }).note).toBe("SKU 123-456");
+  });
+});
+
+describe("items in bay order", () => {
+  const item = (id: string, kind?: "bay" | "end_cap" | "side_cap", num?: number, safety = false) => ({ id, kind, num, safety });
+  const ids = (items: { id: string }[]) => items.map((i) => i.id);
+  it("puts the lowest bay first, then end caps, then side caps, then notes for the whole aisle", () => {
+    const list = [item("note"), item("sc1", "side_cap", 1), item("ec1", "end_cap", 1), item("b12", "bay", 12), item("b3", "bay", 3), item("b9", "bay", 9)];
+    expect(ids(inBayOrder(list))).toEqual(["b3", "b9", "b12", "ec1", "sc1", "note"]);
+  });
+  it("keeps the order of items for the same bay", () => {
+    expect(ids(inBayOrder([item("a", "bay", 8), item("b", "bay", 5), item("c", "bay", 8)]))).toEqual(["b", "a", "c"]);
+  });
+  it("leads with safety items only when asked", () => {
+    const list = [item("b3", "bay", 3), item("b9", "bay", 9, true)];
+    expect(ids(inBayOrder(list))).toEqual(["b3", "b9"]);
+    expect(ids(inBayOrder(list, true))).toEqual(["b9", "b3"]);
+  });
+});
+
+describe("walk flags still open from other walks", () => {
+  const flag = (checkKey: string, id: string, num: number) => ({ place: `walk:${checkKey}`, spots: { id, kind: "bay" as const, num } });
+  const walk = (walked_on: string, checks: { check_key: string; status: string; spots: string[] }[]) => ({
+    walked_on, walk_checks: checks.map((c) => ({ check_key: c.check_key, status: c.status, note: "", walk_check_spots: c.spots.map((spot_id) => ({ spot_id })) })),
+  });
+  it("dates each flag by the newest walk that marked that bay for that question", () => {
+    const walks = [
+      walk("2026-12-17", [{ check_key: "overhead_tags", status: "not_checked", spots: [] }, { check_key: "stock", status: "needs_work", spots: ["s12"] }]),
+      walk("2026-12-14", [{ check_key: "overhead_tags", status: "needs_work", spots: ["s5", "s8"] }, { check_key: "stock", status: "needs_work", spots: ["s12"] }]),
+    ];
+    const found = earlierOpen([flag("overhead_tags", "s5", 5), flag("stock", "s12", 12)], walks);
+    expect(found.map((f) => [f.checkKey, f.num, f.walkedOn])).toEqual([["overhead_tags", 5, "2026-12-14"], ["stock", 12, "2026-12-17"]]);
+  });
+  it("has no date for a flag that no walk marked", () => {
+    expect(earlierOpen([flag("clean", "s1", 1)], [walk("2026-12-14", [])])[0].walkedOn).toBeNull();
   });
 });

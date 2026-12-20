@@ -20,8 +20,12 @@ export function spotCode(aisle: string, kind: SpotKind, num: number): string {
 
 const KIND_ORDER: Record<SpotKind, number> = { bay: 0, end_cap: 1, side_cap: 2 };
 
+/** Bays lowest first, then end caps, then side caps. */
+export const compareSpots = (a: { kind: SpotKind; num: number }, b: { kind: SpotKind; num: number }) =>
+  KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.num - b.num;
+
 export function sortSpots<T extends { kind: SpotKind; num: number }>(spots: T[]): T[] {
-  return [...spots].sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.num - b.num);
+  return [...spots].sort(compareSpots);
 }
 
 /** Aisle 9 before 10 before 28/27. */

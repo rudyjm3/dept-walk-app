@@ -5,7 +5,7 @@ import { addDays, today } from "./dates";
 import { levelName, ZONES } from "./issues";
 import { formatSku } from "./sku";
 import { issueName } from "./tags";
-import { sortAisles, spotCode, type SpotKind } from "./spots";
+import { compareSpots, sortAisles, spotCode, type SpotKind } from "./spots";
 
 export type OpenItem = {
   key: string;
@@ -23,6 +23,9 @@ export type OpenItem = {
   safety: boolean;
   /** Where tapping the item goes, when not its bay. */
   href?: string;
+  /** Which bay or cap, for putting items in bay order. Missing for a walk note with no bay. */
+  kind?: SpotKind;
+  num?: number;
 };
 
 type FlagRow = {
@@ -82,6 +85,7 @@ export function fromFlag(f: FlagRow, product: Product = { text: "", skus: [] }):
   return {
     tags, place,
     key: f.id, flagId: f.id, aisleId: aisles.id, aisle: aisles.label, spotId: f.spots.id,
+    kind: f.spots.kind, num: f.spots.num,
     where: spotCode(aisles.label, f.spots.kind, f.spots.num),
     what: place ? `${tags.join(", ")} (${place})` : tags.join(", "),
     note: [product.text, f.sku && !product.skus.includes(f.sku) ? `SKU ${formatSku(f.sku)}` : "", f.note].filter(Boolean).join(" · "),
@@ -107,6 +111,16 @@ export function aisleNotes(aisle: AisleWalks): OpenItem[] {
   });
 }
 
+/**
+ * Lowest bay first, then end caps, then side caps; a note for the whole aisle goes last.
+ * Items for the same bay keep the order they came in. With `safetyFirst`, safety items lead.
+ */
+export function inBayOrder<T extends { safety?: boolean; kind?: SpotKind; num?: number }>(items: T[], safetyFirst = false): T[] {
+  return [...items].sort((a, b) =>
+    (safetyFirst ? Number(!!b.safety) - Number(!!a.safety) : 0)
+    || (a.kind && b.kind ? compareSpots({ kind: a.kind, num: a.num ?? 0 }, { kind: b.kind, num: b.num ?? 0 }) : Number(!a.kind) - Number(!b.kind)));
+}
+
 export const sortItems = (items: OpenItem[]) =>
   sortAisles(items.map((i) => ({ ...i, label: i.aisle })))
     .sort((a, b) => Number(b.safety) - Number(a.safety));
@@ -127,6 +141,36 @@ export async function loadAuditItems(supabase: SupabaseClient, department: strin
   const { data, error } = await flagQuery(supabase, { department }).eq("place", AUDIT_PLACE);
   if (error) throw new Error(error.message);
   return sortItems(await flagItems(supabase, (data ?? []) as unknown as FlagRow[]));
+}
+
+export type EarlierOpen = { checkKey: string; spotId: string; kind: SpotKind; num: number; walkedOn: string | null };
+type EarlierFlag = { place: string; spots: { id: string; kind: SpotKind; num: number } };
+type EarlierWalk = { walked_on: string; walk_checks: CheckRow[] };
+
+/**
+ * Walk form flags still open, each with the newest walk that marked that bay for that question.
+ * `walks` must be newest first. A flag no walk marks, such as an old one, has no date.
+ */
+export function earlierOpen(flags: EarlierFlag[], walks: EarlierWalk[]): EarlierOpen[] {
+  return flags.map((f) => {
+    const checkKey = f.place.slice("walk:".length);
+    const walk = walks.find((w) => w.walk_checks.some((c) => c.check_key === checkKey && c.status === "needs_work"
+      && c.walk_check_spots.some((s) => s.spot_id === f.spots.id)));
+    return { checkKey, spotId: f.spots.id, kind: f.spots.kind, num: f.spots.num, walkedOn: walk?.walked_on ?? null };
+  });
+}
+
+/** What is still open from walk form answers in an aisle, to show under each question of a walk. */
+export async function loadEarlierOpen(supabase: SupabaseClient, aisle: string) {
+  const [flags, walks] = await Promise.all([
+    supabase.from("flags").select("place, spots!inner(id, kind, num, active, aisles!inner(id))")
+      .is("fixed_at", null).like("place", "walk:%").eq("spots.active", true).eq("spots.aisles.id", aisle),
+    supabase.from("walks").select("walked_on, walk_checks(check_key, status, note, walk_check_spots(spot_id))")
+      .eq("aisle_id", aisle).order("walked_on", { ascending: false }).order("created_at", { ascending: false }).limit(60),
+  ]);
+  const failed = flags.error ?? walks.error;
+  if (failed) throw new Error(failed.message);
+  return earlierOpen((flags.data ?? []) as unknown as EarlierFlag[], (walks.data ?? []) as unknown as EarlierWalk[]);
 }
 
 /** What was marked in bay view in an aisle on one day (store time), done or not. */
