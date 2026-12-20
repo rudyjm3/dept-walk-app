@@ -22,7 +22,7 @@ export function OpenList({ items, back, byBay }: { items: OpenItem[]; back: stri
 }
 
 /** `inBay` leaves out the bay number, which the group's heading already shows. */
-function Item({ item: i, back, inBay }: { item: OpenItem; back: string; inBay?: boolean }) {
+export function Item({ item: i, back, inBay }: { item: OpenItem; back: string; inBay?: boolean }) {
   return (
     <div className="flex flex-col gap-1 border-t border-[#d9ddd6] pt-2">
       <Link href={i.href ?? (i.spotId ? `/bays/${i.spotId}` : `/walk/${i.aisleId}`)}>
