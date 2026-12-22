@@ -257,7 +257,8 @@ export async function loadOpenItems(supabase: SupabaseClient, where: { departmen
       .select("id, label, walks(walked_on, walk_checks(check_key, status, note, walk_check_spots(spot_id)))")
       .eq(column, value).eq("active", true)
       .order("created_at", { referencedTable: "walks", ascending: false })
-      .limit(12, { referencedTable: "walks" }),
+      // Over a year of weekly walks, so "Open since" reaches back to when a note first appeared.
+      .limit(60, { referencedTable: "walks" }),
   ]);
   const failed = flags.error ?? aisles.error;
   if (failed) throw new Error(failed.message);
