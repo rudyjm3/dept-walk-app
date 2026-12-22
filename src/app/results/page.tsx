@@ -72,7 +72,7 @@ export default async function Results({ searchParams }: PageProps<"/results">) {
             <div className="flex justify-between gap-2 text-sm">
               <span>{i.label}</span>
               <strong className="whitespace-nowrap">
-                {i.rate}%{i.change ? ` · ${i.change > 0 ? "up" : "down"} ${Math.abs(i.change)}` : ""}
+                {i.needs} of {i.walks} {i.walks === 1 ? "walk" : "walks"}{i.change ? ` · ${i.change > 0 ? "up" : "down"}` : ""}
               </strong>
             </div>
             <div className="h-2 rounded bg-[#d9ddd6]">
@@ -80,7 +80,7 @@ export default async function Results({ searchParams }: PageProps<"/results">) {
             </div>
           </div>
         ))}
-        {issues.length > 0 && <p className="muted">Share of walks where the check needed work.</p>}
+        {issues.length > 0 && <p className="muted">Walks that marked Needs work. A blank answer counts as no problem; N/A walks are left out.</p>}
       </section>
       <section className="card">
         <h2>Most repeated bays</h2>

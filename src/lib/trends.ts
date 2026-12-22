@@ -10,19 +10,23 @@ export type TrendWalk = {
 
 type Range = { from: string; to: string };
 
-/** How often each check needed work in a period, against the same length of time before. */
+/**
+ * How many walks in a period marked each check as needing work, against the same length of
+ * time before. A question left blank counts as no problem found; N/A walks are left out.
+ */
 export function repeatIssues(walks: TrendWalk[], range: Range, previous: Range) {
-  const rate = (list: TrendWalk[], key: string) => {
-    const answers = list.flatMap((w) => w.walk_checks.filter((c) => c.check_key === key && (c.status === "ok" || c.status === "needs_work")));
-    return answers.length ? Math.round((100 * answers.filter((c) => c.status === "needs_work").length) / answers.length) : null;
+  const tally = (list: TrendWalk[], key: string) => {
+    const asked = list.flatMap((w) => w.walk_checks.filter((c) => c.check_key === key && c.status !== "na"));
+    const needs = asked.filter((c) => c.status === "needs_work").length;
+    return { needs, walks: asked.length, rate: asked.length ? Math.round((100 * needs) / asked.length) : null };
   };
   const recent = walks.filter((w) => inPeriod(w.walked_on, range));
   const prior = walks.filter((w) => inPeriod(w.walked_on, previous));
   return CHECKS.flatMap((c) => {
-    const now = rate(recent, c.key);
-    if (!now) return [];
-    const before = rate(prior, c.key);
-    return [{ label: c.label, rate: now, change: before === null ? null : now - before }];
+    const now = tally(recent, c.key);
+    if (!now.rate) return [];
+    const before = tally(prior, c.key).rate;
+    return [{ label: c.label, needs: now.needs, walks: now.walks, rate: now.rate, change: before === null ? null : now.rate - before }];
   }).sort((a, b) => b.rate - a.rate);
 }
 
