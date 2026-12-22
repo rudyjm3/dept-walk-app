@@ -75,7 +75,8 @@ export async function addStrip(form: FormData) {
     other_department: text(form, "department").slice(0, 6),
   });
   if (error) fail(path, error.code === DUPLICATE ? "That post already has a clip strip." : "Could not add the clip strip.");
-  await flash("Clip strip added.");
+  const remembered = await rememberBarcodes(supabase, [{ barcode: text(form, "barcode"), sku: sku ?? "", description: text(form, "item") }]);
+  await flash(`Clip strip added.${remembered}`);
   redirect(path);
 }
 
