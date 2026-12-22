@@ -63,7 +63,7 @@ export function StackForm({ stack, types, spot, back = "" }: { stack?: Stack; ty
         <label className="field">End<input className="input" type="date" name="end" defaultValue={stack?.end_date ?? ""} /></label>
       </div>
       {rows.map((k, i) => (
-        <ScanRow key={i} buttonBelow>
+        <ScanRow key={i}>
           <div className="grid grid-cols-[1fr_1fr_4rem] gap-1">
             <input className="input" name="sku" data-scan="sku" inputMode="numeric" placeholder="SKU" aria-label={`SKU ${i + 1}`} defaultValue={formatSku(k.sku)} />
             <input className="input" name="description" data-scan="description" placeholder="Description" aria-label={`Description ${i + 1}`} defaultValue={k.description} />
