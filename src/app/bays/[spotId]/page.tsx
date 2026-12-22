@@ -11,7 +11,7 @@ import { finishItem } from "@/app/open/actions";
 import { loadBay } from "@/lib/bay-data";
 import { FLAG_COLUMNS, fixtureConflicts, stripLabel, type Flag } from "@/lib/fixtures";
 import { issueName } from "@/lib/tags";
-import { issuesFor, levelName, ZONES } from "@/lib/issues";
+import { issuesFor, levelName, zoneName } from "@/lib/issues";
 import { AUDIT_PLACE, loadDoneItems } from "@/lib/open-items";
 import { formatSku } from "@/lib/sku";
 import { spotCode } from "@/lib/spots";
@@ -32,7 +32,7 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
 
   const describe = (p: string): { where: string; info: string } | null => {
     const [kind, a, b] = p.split(":");
-    if (kind === "shelf" && ZONES[Number(b)]) return { where: `${levelName(a)}, ${ZONES[Number(b)].toLowerCase()}`, info: "" };
+    if (kind === "shelf" && zoneName(a, b)) return { where: `${levelName(a)}, ${zoneName(a, b)}`, info: "" };
     if (kind === "strip") {
       const s = strips.find((x) => x.id === a);
       return s ? { where: `Clip strip ${stripLabel(s)}, ${s.post} post`, info: [s.item, formatSku(s.sku)].filter(Boolean).join(" · ") } : null;
