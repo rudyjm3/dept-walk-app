@@ -94,8 +94,8 @@ export async function updateStrip(form: FormData) {
     other_department: text(form, "department").slice(0, 6),
   }).eq("id", text(form, "id"));
   if (error) fail(path, "Could not save the clip strip.");
-  await rememberBarcodes(supabase, [{ barcode: text(form, "barcode"), sku: sku ?? "", description: text(form, "item") }]);
-  await flash("Clip strip saved.");
+  const remembered = await rememberBarcodes(supabase, [{ barcode: text(form, "barcode"), sku: sku ?? "", description: text(form, "item") }]);
+  await flash(`Clip strip saved.${remembered}`);
   redirect(path);
 }
 
@@ -153,12 +153,12 @@ export async function saveStack(form: FormData) {
     p_id: text(form, "id") || null,
   });
   if (error) fail(path, "Could not save the wing stack.");
-  await rememberBarcodes(supabase, form.getAll("sku").map((value, i) => ({
+  const remembered = await rememberBarcodes(supabase, form.getAll("sku").map((value, i) => ({
     barcode: String(form.getAll("barcode")[i] ?? ""),
     sku: String(value),
     description: String(form.getAll("description")[i] ?? ""),
   })));
-  await flash("Wing stack saved.");
+  await flash(`Wing stack saved.${remembered}`);
   redirect(path);
 }
 
