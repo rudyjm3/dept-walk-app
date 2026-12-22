@@ -21,8 +21,10 @@ export type OpenItem = {
   place: string;
   note: string;
   safety: boolean;
-  /** Where tapping the item goes, when not its bay. */
+  /** Where the edit button goes, when not its bay. */
   href?: string;
+  /** The spot on the bay, for a bay view mark that can be opened and changed. */
+  edit?: string;
   /** Which bay or cap, for putting items in bay order. Missing for a walk note with no bay. */
   kind?: SpotKind;
   num?: number;
@@ -89,6 +91,7 @@ export function fromFlag(f: FlagRow, product: Product = { text: "", skus: [] }):
     where: spotCode(aisles.label, f.spots.kind, f.spots.num),
     what: place ? `${tags.join(", ")} (${place})` : tags.join(", "),
     note: [product.text, f.sku && !product.skus.includes(f.sku) ? `SKU ${formatSku(f.sku)}` : "", f.note].filter(Boolean).join(" · "),
+    ...(/^(shelf|strip|stack):/.test(f.place) && { edit: f.place }),
     ...(f.place === AUDIT_PLACE && { href: `/audit?aisle=${aisles.id}&spot=${f.spots.id}` }),
     safety: f.place === "walk:safety" || f.issues.includes("Safety issue"),
   };

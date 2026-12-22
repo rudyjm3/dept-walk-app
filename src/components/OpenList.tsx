@@ -1,8 +1,8 @@
 import { SubmitButton } from "@/components/SubmitButton";
 import { RemoveItem } from "@/components/RemoveItem";
-import Link from "next/link";
 import { finishItem } from "@/app/open/actions";
 import { groupByBay } from "@/lib/bay-order";
+import { EditIcon } from "@/components/EditIcon";
 import { Tags } from "@/components/Tags";
 import type { OpenItem } from "@/lib/open-items";
 
@@ -25,13 +25,17 @@ export function OpenList({ items, back, byBay }: { items: OpenItem[]; back: stri
 export function Item({ item: i, back, inBay }: { item: OpenItem; back: string; inBay?: boolean }) {
   return (
     <div className="flex flex-col gap-1 border-t border-[#d9ddd6] pt-2">
-      <Link href={i.href ?? (i.spotId ? `/bays/${i.spotId}` : `/walk/${i.aisleId}`)}>
-        {!inBay && <strong className={`block ${i.safety ? "text-[#b91c1c]" : ""}`}>{i.safety ? "Safety · " : ""}{i.where}</strong>}
-        <span className="flex flex-wrap items-center gap-1.5">
-          <Tags tags={i.tags} />
-          {(i.place || i.note) && <span className="muted">{[i.place, i.note].filter(Boolean).join(" · ")}</span>}
-        </span>
-      </Link>
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          {!inBay && <strong className={`block ${i.safety ? "text-[#b91c1c]" : ""}`}>{i.safety ? "Safety · " : ""}{i.where}</strong>}
+          <span className="flex flex-wrap items-center gap-1.5">
+            <Tags tags={i.tags} />
+            {(i.place || i.note) && <span className="muted">{[i.place, i.note].filter(Boolean).join(" · ")}</span>}
+          </span>
+        </div>
+        <EditIcon href={i.href ?? (i.spotId ? `/bays/${i.spotId}${i.edit ? `?place=${encodeURIComponent(i.edit)}#edit` : ""}` : `/walk/${i.aisleId}`)}
+          label={`Edit ${i.where}: ${i.tags.join(", ")}`} />
+      </div>
       {i.flagId ? (
         <form action={finishItem} className="grid grid-cols-2 gap-1">
           <input type="hidden" name="id" value={i.flagId} />
