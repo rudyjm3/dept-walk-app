@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { Fragment } from "react";
 import { fixtureConflicts, stripLabel, type Flag, type Stack, type Strip, type WingType } from "@/lib/fixtures";
 import { columns, type AisleShape } from "@/lib/layout";
+import { CUT_FEET, FEET } from "@/lib/dept-map";
 import { byPost } from "@/lib/posts";
 import { spotCode, type Spot } from "@/lib/spots";
 import { StackMark, StripMark } from "./Marks";
@@ -14,10 +16,21 @@ type Props = {
   flags: Pick<Flag, "spot_id" | "place">[];
   mappedColor: string;
   nextRack: { label: string; caps: Spot[] } | null;
+  /** How long every aisle of the department is, in feet, so each one's map is the same length. */
+  feet: number;
+  /** The aisles backing onto each side. */
+  behind: Partial<Record<"odd" | "even", string>>;
 };
 
-/** Drawn as you walk it: bay 1 is at the bottom, odd bays on the right. */
-export function AisleMap({ aisle, spots, strips, stacks, types, flags, mappedColor, nextRack }: Props) {
+/** Screen pixels to a foot of store. */
+const PX = 14;
+const px = (feet: number) => feet * PX;
+
+/**
+ * Drawn to scale, as you walk it: bay 1 is at the bottom, odd bays on the right. A bay is 8 ft
+ * along the aisle and 4 ft deep; an end cap is 4 ft deep and spans its whole 8 ft rack.
+ */
+export function AisleMap({ aisle, spots, strips, stacks, types, flags, mappedColor, nextRack, feet, behind }: Props) {
   const find = (kind: Spot["kind"], num: number) => spots.find((s) => s.kind === kind && s.num === num);
   const flagged = (place: string) => flags.some((f) => f.place === place);
   const count = (id: string) => flags.filter((f) => f.spot_id === id).length;
@@ -27,7 +40,7 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, mappedCol
     if (spot.other_department) {
       return (
         <div key={spot.id} role="img" aria-label={`${spotCode(label, spot.kind, spot.num)}, belongs to ${spot.other_department}`}
-          className="flex min-h-11 flex-col items-center justify-center rounded-lg border border-dashed border-[#9aa3ab] bg-[#e6e8e3] px-1 text-center text-sm font-bold leading-tight text-[#4f5b66]">
+          className="flex h-full min-w-0 flex-col items-center justify-center overflow-hidden rounded-lg border border-dashed border-[#9aa3ab] bg-[#e6e8e3] text-center text-[13px] font-bold leading-tight text-[#4f5b66]">
           {text ?? spotCode(label, spot.kind, spot.num)}
           <span className="text-[10px] font-semibold">{spot.other_department}</span>
         </div>
@@ -37,7 +50,7 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, mappedCol
     const warn = fixtureConflicts(strips.filter((s) => s.spot_id === spot.id), stacks.filter((s) => s.spot_id === spot.id));
     return (
       <Link key={spot.id} href={`/bays/${spot.id}`} aria-label={spotCode(label, spot.kind, spot.num)}
-        className={`flex min-h-11 items-center justify-center gap-1 rounded-lg border text-sm font-bold ${n ? "!border-2 !border-[#9a3412]" : "border-[#d9ddd6]"} ${className}`}>
+        className={`flex h-full min-w-0 items-center justify-center gap-1 rounded-lg border text-[13px] font-bold ${n ? "!border-2 !border-[#9a3412]" : "border-[#d9ddd6]"} ${className}`}>
         {text ?? spotCode(label, spot.kind, spot.num)}
         {n > 0 && <span className="rounded bg-[#9a3412] px-1 text-[10px] text-white">{n}</span>}
         {warn.length > 0 && <span role="img" aria-label={warn.join(". ")} className="rounded bg-[#b91c1c] px-1 text-[10px] text-white">!</span>}
@@ -77,7 +90,7 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, mappedCol
         if (!items.length) return null;
         // Stacks from both bays on a post sit in the gap between them.
         const between = items.some((x) => x.bay !== items[0].bay);
-        const at = between ? (top ? "-top-2.5 -translate-y-1/2" : "-bottom-2.5 translate-y-1/2") : (top ? "-top-4" : "-bottom-4");
+        const at = between ? (top ? "-top-0.5 -translate-y-1/2" : "-bottom-0.5 translate-y-1/2") : (top ? "-top-4" : "-bottom-4");
         return (
           <div className={`absolute z-10 flex gap-0.5 ${floor} ${at}`}>
             {items.map((x) => stackLink(x.item, items.length > 1 ? 28 : 34))}
@@ -89,9 +102,9 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, mappedCol
       const below = posts[i].some((x) => x.bay === num) || shared(i) ? posts[i] : [];
       const above = i === nums.length - 1 || (!shared(i + 1) && posts[i + 1].some((x) => x.bay === num)) ? posts[i + 1] : [];
       return (
-        <div key={num} className="relative grid">
-          {tile(spot, "min-h-20 bg-white")}
-          {mine.map((s) => stripLink(s, `absolute z-10 ${side} ${up(num, s.post) ? "-top-3.5" : "-bottom-3.5"}`))}
+        <div key={num} className="relative min-h-0 flex-1 basis-0">
+          {tile(spot, "flex-col bg-white")}
+          {mine.map((s) => stripLink(s, `absolute z-10 ${side} ${up(num, s.post) ? "-top-1.5" : "-bottom-1.5"}`))}
           {row(below, false)}
           {row(above, true)}
         </div>
@@ -110,7 +123,7 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, mappedCol
       </span>
     );
     return (
-      <div key={spot.id} className={`relative grid ${width}`}>
+      <div key={spot.id} className={`relative min-w-0 ${width}`}>
         {tile(spot, className, label, text)}
         {hung(spot) && (
           <div className={`absolute inset-x-0 z-10 flex items-center justify-between ${fromBelow ? "-bottom-5" : "-top-5"}`}>
@@ -143,12 +156,25 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, mappedCol
     const fromBelow = position === "front" || position === "afterCut";
     const cap = found ? capTile(found.cap, fromBelow, "flex-1", "bg-[#17212b] text-white !border-[#17212b]", found.label) : <span className="flex-1" />;
     const edge = sideCap ? capTile(sideCap, fromBelow, "w-9 flex-none", "bg-white !text-xs", aisle.label, `SC${sideCap.num}`) : null;
-    // Room for the markers that stick out from the face.
-    const room = [found?.cap, sideCap].some((c) => c && hung(c)) ? (fromBelow ? "mb-4" : "mt-4") : "";
-    return <div className={`flex gap-1 ${room}`}>{isLeft(side) ? <>{cap}{edge}</> : <>{edge}{cap}</>}</div>;
+    return <div className="flex h-full gap-1">{isLeft(side) ? <>{cap}{edge}</> : <>{edge}{cap}</>}</div>;
   };
 
-  const walkThrough = <p className="border-y-2 border-dashed border-[#4f5b66] py-2 text-center text-xs font-bold text-[#4f5b66]">Walk-through</p>;
+  // The bays of one side, with the back of the rack behind them, away from the walkway.
+  const section = (side: string, bays: number[], last: boolean) => {
+    const back = side === "run" ? undefined : behind[side as "odd" | "even"];
+    return (
+      <div className={`flex min-h-0 py-0.5 ${isLeft(side) ? "flex-row-reverse" : ""} ${last ? "flex-1" : "flex-none"}`}
+        style={last ? undefined : { height: px(FEET.bay * bays.length) }}>
+        <div className="flex flex-none flex-col-reverse gap-1" style={{ width: px(FEET.depth) }}>{run(bays)}</div>
+        {back && (
+          <div className="flex flex-1 items-center justify-center rounded-md bg-[#eceee9]">
+            <span className="whitespace-nowrap text-[11px] font-semibold text-[#4f5b66] [writing-mode:vertical-rl]">Aisle {back} side</span>
+          </div>
+        )}
+      </div>
+    );
+  };
+  const walkThrough = <p className="flex flex-1 items-center justify-center border-y-2 border-dashed border-[#4f5b66] bg-[#e6e8e3] text-xs font-bold text-[#4f5b66]">Walk-through</p>;
 
   return (
     <div className="card !gap-3">
@@ -156,25 +182,24 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, mappedCol
       <div className={`flex text-sm font-bold ${cols.length === 2 ? "justify-between" : "justify-center"}`}>
         {cols.map((c) => <span key={c.title} className="w-28 text-center">{c.title}</span>)}
       </div>
-      <div className={`grid ${cols.length === 2 ? "grid-cols-[7rem_7rem] justify-between" : "grid-cols-[7rem] justify-center"}`}>
+      <div className={`grid py-4 ${cols.length === 2 ? "grid-cols-[7rem_7rem] justify-between" : "grid-cols-[7rem] justify-center"}`}
+        style={{ height: `calc(${px(feet)}px + 2rem)` }}>
         {cols.map((c) => (
-          <div key={c.side} className="flex flex-col-reverse justify-between gap-5">
-            {capRow(c.side, "front")}
-            <div className="flex flex-1 flex-col-reverse justify-start gap-5 py-2">
-              {c.sections.map((section, i) => (
-                <div key={i} className="flex flex-col-reverse gap-5">
-                  {i > 0 && (
-                    <div className="flex flex-col-reverse gap-2">
-                      {capRow(c.side, "beforeCut")}
-                      {walkThrough}
-                      {capRow(c.side, "afterCut")}
-                    </div>
-                  )}
-                  {run(section)}
-                </div>
-              ))}
-            </div>
-            {capRow(c.side, "back")}
+          <div key={c.side} className="flex min-h-0 flex-col-reverse">
+            <div className="flex-none" style={{ height: px(FEET.cap) }}>{capRow(c.side, "front")}</div>
+            {c.sections.map((bays, i) => (
+              <Fragment key={i}>
+                {i > 0 && (
+                  <div className="flex flex-none flex-col-reverse" style={{ height: px(CUT_FEET) }}>
+                    <div style={{ height: px(FEET.cap) }}>{capRow(c.side, "beforeCut")}</div>
+                    {walkThrough}
+                    <div style={{ height: px(FEET.cap) }}>{capRow(c.side, "afterCut")}</div>
+                  </div>
+                )}
+                {section(c.side, bays, i === c.sections.length - 1)}
+              </Fragment>
+            ))}
+            <div className="flex-none" style={{ height: px(FEET.cap) }}>{capRow(c.side, "back")}</div>
           </div>
         ))}
       </div>

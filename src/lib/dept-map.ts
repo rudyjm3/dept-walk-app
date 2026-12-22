@@ -1,4 +1,4 @@
-import { columns, type AisleShape } from "./layout";
+import { columns, shareWalkthroughs, type AisleShape } from "./layout";
 import type { Spot } from "./spots";
 
 export type MapAisle = AisleShape & { id: string; label: string; spots: Spot[] };
@@ -26,8 +26,8 @@ export function rackCaps(aisle: MapAisle | null) {
   return { front: at(1), back: at(broken ? 4 : 2), beforeCut: broken ? at(2) : undefined, afterCut: broken ? at(3) : undefined };
 }
 
-/** Store measurements in feet. Caps are 4 deep; a walk-through is a 4 ft walkway with a cap each side. */
-export const FEET = { bay: 8, cap: 4, walkway: 4 };
+/** Store measurements in feet. Bays are 8 along the aisle and 4 deep; caps are 4 deep; a walk-through is a 4 ft walkway with a cap each side. */
+export const FEET = { bay: 8, depth: 4, cap: 4, walkway: 4 };
 export const CUT_FEET = FEET.walkway + 2 * FEET.cap;
 
 type Rack = Extract<Block, { type: "rack" }>;
@@ -48,6 +48,10 @@ export function rackFeet(blocks: Block[]): number {
     return [2 * FEET.cap + (sections - 1) * CUT_FEET + bays * FEET.bay];
   }));
 }
+
+/** How long every aisle of a department is drawn, from its bay counts and walk-throughs alone. */
+export const aisleFeet = (aisles: (AisleShape & { label: string })[]) =>
+  rackFeet(departmentMap(aisles.map((a) => ({ ...shareWalkthroughs(a, aisles), id: a.label, spots: [] }))));
 
 /**
  * Top to bottom with the highest aisle first and the front of the aisles on the left.
