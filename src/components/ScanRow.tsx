@@ -2,7 +2,7 @@
 
 import { useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
-import { findBarcode } from "@/app/bays/barcode-actions";
+import { findBarcode, findDescription } from "@/app/bays/barcode-actions";
 import { BarcodeScanner } from "@/components/BarcodeScanner";
 import { parseBarcode } from "@/lib/barcode";
 import { formatSku, parseSku } from "@/lib/sku";
@@ -22,6 +22,8 @@ const TONE: Record<Status["tone"], string> = {
  */
 export function ScanRow({ children }: { children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
+  // The description this row filled in from a typed SKU, so it can be replaced if the SKU changes.
+  const filled = useRef("");
   const [scanning, setScanning] = useState(false);
   const [status, setStatus] = useState<Status | null>(null);
   // Held in state: React puts a hidden input's own value back on every redraw, so one set by hand is lost.
@@ -68,6 +70,22 @@ export function ScanRow({ children }: { children: ReactNode }) {
     }
   }
 
+  // Fills the description saved for a typed SKU. One typed by hand is never overwritten.
+  async function describe(sku: HTMLInputElement) {
+    const description = field("description");
+    const digits = parseSku(sku.value);
+    if (!description) return;
+    if (filled.current && description.value === filled.current) description.value = "";
+    filled.current = "";
+    if (!digits || description.value.trim()) return;
+    let known = "";
+    try { known = await findDescription(digits); } catch { /* offline or locked: leave it to be typed */ }
+    // The SKU may have changed, or a description been typed, while looking.
+    if (!known || parseSku(sku.value) !== digits || description.value.trim()) return;
+    description.value = filled.current = known;
+    setStatus({ tone: "found", text: "Filled in the description saved for this SKU. Save to keep it." });
+  }
+
   // A handheld types the barcode into the SKU box. No SKU starts 98, so a label code cannot be mistaken for one.
   const typed = (el: EventTarget) => (el instanceof HTMLInputElement && el.dataset.scan === "sku" && parseBarcode(el.value) ? el.value : null);
   const onKeyDown = (e: KeyboardEvent) => {
@@ -76,7 +94,8 @@ export function ScanRow({ children }: { children: ReactNode }) {
   };
   const onBlur = (e: FocusEvent) => {
     const raw = typed(e.target);
-    if (raw) apply(raw);
+    if (raw) return void apply(raw);
+    if (e.target instanceof HTMLInputElement && e.target.dataset.scan === "sku" && e.target.value !== e.target.defaultValue) describe(e.target);
   };
 
   const button = (

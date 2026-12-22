@@ -9,3 +9,10 @@ export function formatSku(digits: string): string {
   if (digits.length === 10) return `${digits.slice(0, 4)}-${digits.slice(4, 7)}-${digits.slice(7)}`;
   return digits;
 }
+
+/** A 6 digit SKU is printed on shelf labels as 0000-XXX-XXX, so both ways of writing it are the same item. */
+export function skuForms(digits: string): string[] {
+  if (digits.length === 6) return [digits, `0000${digits}`];
+  if (digits.length === 10 && digits.startsWith("0000")) return [digits, digits.slice(4)];
+  return digits ? [digits] : [];
+}

@@ -1,6 +1,7 @@
 "use server";
 
 import { parseBarcode } from "@/lib/barcode";
+import { parseSku, skuForms } from "@/lib/sku";
 import { requireUser } from "@/lib/supabase/server";
 
 /** What a scanned barcode was saved as before, or null for one never entered. */
@@ -10,4 +11,17 @@ export async function findBarcode(scanned: string): Promise<{ barcode: string; s
   const supabase = await requireUser();
   const { data } = await supabase.from("barcode_items").select("sku, description").eq("barcode", barcode).maybeSingle();
   return data ? { barcode, sku: data.sku, description: data.description } : { barcode, sku: "", description: "" };
+}
+
+/** The description last saved for a SKU, from scanned barcodes, clip strips or wing stacks. Blank when there is none. */
+export async function findDescription(typed: string): Promise<string> {
+  const forms = skuForms(parseSku(typed) ?? "");
+  if (!forms.length) return "";
+  const supabase = await requireUser();
+  const [scanned, strips, stacked] = await Promise.all([
+    supabase.from("barcode_items").select("description").in("sku", forms).neq("description", "").order("updated_at", { ascending: false }).limit(1),
+    supabase.from("clip_strips").select("item").in("sku", forms).neq("item", "").limit(1),
+    supabase.from("wing_stack_skus").select("description").in("sku", forms).neq("description", "").limit(1),
+  ]);
+  return scanned.data?.[0]?.description ?? strips.data?.[0]?.item ?? stacked.data?.[0]?.description ?? "";
 }
