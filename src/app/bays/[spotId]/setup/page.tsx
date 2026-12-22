@@ -5,6 +5,7 @@ import { StripMark } from "@/components/Marks";
 import { fixtureConflicts } from "@/lib/fixtures";
 import { StackForm, StripForm } from "@/components/FixtureForms";
 import { Notice } from "@/components/Notice";
+import { ScanRow } from "@/components/ScanRow";
 import { loadBay } from "@/lib/bay-data";
 import { spotCode } from "@/lib/spots";
 import { requireUser } from "@/lib/supabase/server";
@@ -69,8 +70,10 @@ export default async function BaySetup({ params, searchParams }: PageProps<"/bay
                 <label className="field">CS number (mapped)<input className="input" type="number" name="cs_number" min={1} max={999} /></label>
                 <label className="field">Other department<input className="input" name="department" inputMode="numeric" maxLength={6} /></label>
               </div>
-              <label className="field">SKU<input className="input" name="sku" inputMode="numeric" /></label>
-              <label className="field">Item<input className="input" name="item" maxLength={120} /></label>
+              <ScanRow>
+                <label className="field">SKU<input className="input" name="sku" data-scan="sku" inputMode="numeric" /></label>
+                <label className="field">Item<input className="input" name="item" data-scan="description" maxLength={120} /></label>
+              </ScanRow>
               <SubmitButton className="btn">Add clip strip</SubmitButton>
             </form>
           ) : <p className="muted">Both usable posts are taken.</p>}
