@@ -6,6 +6,7 @@ import { levelName, zoneName } from "./issues";
 import { formatSku } from "./sku";
 import { issueName } from "./tags";
 import { compareSpots, sortAisles, spotCode, type SpotKind } from "./spots";
+import { dayStart, thisMonday } from "./done-weeks";
 
 export type OpenItem = {
   key: string;
@@ -196,38 +197,78 @@ export async function loadBayViewItems(supabase: SupabaseClient, aisle: string, 
 }
 
 export const DONE_LIMIT = 50;
-export type DoneItems = { total: number; items: (OpenItem & { at: string; by: string | null;
+export type DoneItem = OpenItem & { at: string; by: string | null;
   /** A bay or cap since taken off the aisle, which has no bay view. */ retired: boolean;
-  canUndo: boolean })[] };
+  canUndo: boolean };
+/** This week's completed items, and where to find the weeks before. */
+export type DoneItems = { total: number; items: DoneItem[]; lastWeek: number; earlier: number; history: string };
+export type DoneScope = { department: string } | { aisle: string } | { spot: string };
+
+const DONE_COLUMNS = "id, place, issues, note, sku, fixed_at, fixed_by, spots!inner(id, kind, num, active, other_department, aisles!inner(id, label, department_id))";
+type DoneRow = FlagRow & { fixed_at: string; fixed_by: string | null; spots: { other_department: string } };
+
+const scopeOf = (where: DoneScope): [string, string] => "spot" in where ? ["spots.id", where.spot]
+  : "aisle" in where ? ["spots.aisles.id", where.aisle]
+  : ["spots.aisles.department_id", where.department];
+
+async function doneItems(supabase: SupabaseClient, rows: DoneRow[]): Promise<DoneItem[]> {
+  const products = await loadProducts(supabase, rows);
+  return rows.map((f) => ({
+    ...fromFlag(f, products.get(f.place)), at: f.fixed_at, by: f.fixed_by, retired: !f.spots.active,
+    // A strip or stack may have moved since: what counts is where it is now, not where it was done.
+    canUndo: /^(strip|stack):/.test(f.place) ? !!products.get(f.place)?.live : f.spots.active && !f.spots.other_department,
+  }));
+}
 
 /**
- * What was completed in a department, an aisle or one bay, newest first. Aisle walk
- * items, unless `audit` asks for the bear tag audit's own.
+ * What was completed this work week in a department, an aisle or one bay, newest first, with
+ * counts of what came before. Aisle walk items, unless `audit` asks for the bear tag audit's own.
  */
-export async function loadDoneItems(
-  supabase: SupabaseClient,
-  where: { department: string } | { aisle: string } | { spot: string },
-  audit = false,
-): Promise<DoneItems> {
-  const [column, value] = "spot" in where ? ["spots.id", where.spot]
-    : "aisle" in where ? ["spots.aisles.id", where.aisle]
-    : ["spots.aisles.department_id", where.department];
-  const query = supabase.from("flags")
-    .select("id, place, issues, note, sku, fixed_at, fixed_by, spots!inner(id, kind, num, active, other_department, aisles!inner(id, label, department_id))", { count: "exact" })
-    .not("fixed_at", "is", null).eq(column, value)
-    .order("fixed_at", { ascending: false }).limit(DONE_LIMIT);
-  const { data, count, error } = await (audit ? query.eq("place", AUDIT_PLACE) : query.neq("place", AUDIT_PLACE));
-  if (error) throw new Error(error.message);
-  const rows = (data ?? []) as unknown as (FlagRow & { fixed_at: string; fixed_by: string | null; spots: { other_department: string } })[];
-  const products = await loadProducts(supabase, rows);
-  return {
-    total: count ?? rows.length,
-    items: rows.map((f) => ({
-      ...fromFlag(f, products.get(f.place)), at: f.fixed_at, by: f.fixed_by, retired: !f.spots.active,
-      // A strip or stack may have moved since: what counts is where it is now, not where it was done.
-      canUndo: /^(strip|stack):/.test(f.place) ? !!products.get(f.place)?.live : f.spots.active && !f.spots.other_department,
-    })),
+export async function loadDoneItems(supabase: SupabaseClient, where: DoneScope, audit = false): Promise<DoneItems> {
+  const [column, value] = scopeOf(where);
+  const monday = thisMonday();
+  const [now, last] = [dayStart(monday), dayStart(addDays(monday, -7))];
+  const count = () => {
+    const query = supabase.from("flags").select("id, spots!inner(id, aisles!inner(id))", { count: "exact", head: true })
+      .not("fixed_at", "is", null).eq(column, value).lt("fixed_at", now);
+    return audit ? query.eq("place", AUDIT_PLACE) : query.neq("place", AUDIT_PLACE);
   };
+  const query = supabase.from("flags").select(DONE_COLUMNS, { count: "exact" })
+    .gte("fixed_at", now).eq(column, value).order("fixed_at", { ascending: false }).limit(DONE_LIMIT);
+  const [current, lastWeek, earlier] = await Promise.all([
+    audit ? query.eq("place", AUDIT_PLACE) : query.neq("place", AUDIT_PLACE), count().gte("fixed_at", last), count(),
+  ]);
+  const failed = current.error ?? lastWeek.error ?? earlier.error;
+  if (failed) throw new Error(failed.message);
+  const rows = (current.data ?? []) as unknown as DoneRow[];
+  const scope = "spot" in where ? `?spot=${where.spot}` : "aisle" in where ? `?aisle=${where.aisle}` : audit ? "?audit=1" : "";
+  return {
+    total: current.count ?? rows.length, items: await doneItems(supabase, rows),
+    lastWeek: lastWeek.count ?? 0, earlier: earlier.count ?? 0, history: `/done${scope}`,
+  };
+}
+
+/** When everything in a scope was completed, for counting by week. */
+export async function loadDoneTimes(supabase: SupabaseClient, where: DoneScope, audit = false): Promise<string[]> {
+  const [column, value] = scopeOf(where);
+  const rows = await allRows((from, to) => {
+    const query = supabase.from("flags").select("fixed_at, spots!inner(id, aisles!inner(id))")
+      .not("fixed_at", "is", null).eq(column, value);
+    return (audit ? query.eq("place", AUDIT_PLACE) : query.neq("place", AUDIT_PLACE)).order("id").range(from, to);
+  });
+  return rows.map((r) => r.fixed_at as string);
+}
+
+/** Everything completed in one work week, in aisle then bay order. */
+export async function loadDoneWeek(supabase: SupabaseClient, where: DoneScope, week: string, audit = false): Promise<DoneItem[]> {
+  const [column, value] = scopeOf(where);
+  const rows = await allRows((from, to) => {
+    const query = supabase.from("flags").select(DONE_COLUMNS)
+      .gte("fixed_at", dayStart(week)).lt("fixed_at", dayStart(addDays(week, 7))).eq(column, value);
+    return (audit ? query.eq("place", AUDIT_PLACE) : query.neq("place", AUDIT_PLACE))
+      .order("fixed_at", { ascending: false }).order("id").range(from, to);
+  });
+  return inAisleBayOrder(await doneItems(supabase, rows as unknown as DoneRow[]));
 }
 
 /** Everything from aisle walks still open in a department, or in one aisle. */
