@@ -69,7 +69,7 @@ export default async function Done({ searchParams }: PageProps<"/done">) {
           return (
             <section key={label} className="card">
               <h2>Aisle {label} <span className="muted">· {list.length} completed</span></h2>
-              {list.map((i) => <DoneRow key={i.key} item={i} back="/done" />)}
+              {list.map((i) => <DoneRow key={i.key} item={i} back={link(open.start)} />)}
             </section>
           );
         })}
