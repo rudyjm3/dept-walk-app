@@ -46,6 +46,20 @@ describe("report", () => {
     expect(page.blocks.find((b) => b.group === "Your numbers")!.heading).toBe("Mon, Nov 30 to Sun, Dec 6");
     expect(page.blocks.find((b) => b.heading === "Aisle 14")!.entries.at(-1)).toEqual({ rows: [{ text: "1 more open." }] });
   });
+  it("says whose aisles they are and shows the numbers with their names", () => {
+    const page = buildPage({
+      person: { id: "b", name: "Sam" }, department: "25", week: "2026-12-07", numbers,
+      aisles: [{ ...aisle("a", "13"), support: ["Pat"] }, { ...aisle("b", "14"), support: ["Pat", "Lee"] }, aisle("c", "10")],
+      mains: ["a", "b"], supports: ["c"],
+    });
+    expect(page.facts).toEqual([
+      { label: "Main aisles", value: "13, 14" }, { label: "Support aisle", value: "10" }, { label: "Your support", value: "Pat (13, 14), Lee (14)" },
+    ]);
+    expect(page.blocks.find((b) => b.stats)!.stats).toEqual([
+      { label: "Aisle assist", value: "6", place: "2nd of 3 in the department" },
+      { label: "SKUs packed down logged", value: "3", place: "1st of 2 in the department" },
+    ]);
+  });
   it("makes one sheet for a normal page and copes with odd characters and a flood of items", async () => {
     const make = (count: number) => buildPage({
       person: { id: "me", name: "Zoë 😀 →" }, department: "25", week: "2026-12-07", numbers,

@@ -1,5 +1,5 @@
 import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from "pdf-lib";
-import type { Block, Entry, ReportPage, Row } from "./report";
+import type { Block, Entry, ReportPage, Row, Stat } from "./report";
 import { tagColor } from "./tags";
 
 const [WIDTH, HEIGHT, MARGIN] = [612, 792, 40]; // US Letter, in points
@@ -135,7 +135,8 @@ function layout(page: ReportPage, regular: PDFFont, bold: PDFFont, scale: number
     const bar = 17 * scale;
     y -= (block.group ? 12 : 7) * scale;
     // A title never sits alone at the foot of a sheet.
-    const first = block.entries[0] ? heightOf(rowsOf(block.entries[0], inner(block.entries[0]))) : 0;
+    const statHeight = block.stats?.length ? 54 * scale : 0;
+    const first = statHeight || (block.entries[0] ? heightOf(rowsOf(block.entries[0], inner(block.entries[0]))) : 0);
     room((block.group ? 22 * scale : 0) + bar + first + 6);
     if (block.group) {
       write(block.group, 13 * scale, bold, ACCENT);
@@ -150,6 +151,14 @@ function layout(page: ReportPage, regular: PDFFont, bold: PDFFont, scale: number
     y += 5 * scale;
     put(clean(block.heading), MARGIN + 9, 11 * scale, bold, color);
     y -= 5 * scale;
+    if (block.stats?.length) {
+      const at = (size: number, down: number, pick: (s: Stat) => string, font: PDFFont, color: Color) =>
+        block.stats!.forEach((s, i) => push({ text: clean(pick(s)), x: MARGIN + 9 + (i * full) / 2, y: y - down * scale, size: size * scale, font, color }));
+      at(10, 14, (s) => s.label, bold, INK);
+      at(20, 34, (s) => s.value, bold, INK);
+      at(9, 47, (s) => s.place, regular, MUTED);
+      y -= statHeight;
+    }
     block.entries.forEach((entry, n) => {
       const rows = rowsOf(entry, inner(entry));
       room(heightOf(rows) + 4);
@@ -184,7 +193,21 @@ function layout(page: ReportPage, regular: PDFFont, bold: PDFFont, scale: number
   };
 
   write(page.title, 18 * scale, bold);
-  write(page.subtitle, 9.5 * scale, regular, MUTED);
+  write(page.subtitle, 10 * scale, regular, MUTED);
+  y -= 7 * scale;
+  push({ x: MARGIN, y, to: WIDTH - MARGIN, color: RULE, thickness: 0.75 });
+  y -= 2 * scale;
+  // Small muted labels down the left, what they say large and bold beside them.
+  const label = Math.max(...page.facts.map((f) => regular.widthOfTextAtSize(clean(f.label), text))) + 14;
+  for (const f of page.facts) {
+    wrap(clean(f.value), bold, 13 * scale, full - label).forEach((line, i) => {
+      y -= tall(13 * scale);
+      if (!i) put(clean(f.label), MARGIN, text, regular, MUTED);
+      put(line, MARGIN + label, 13 * scale, bold, INK);
+    });
+  }
+  y -= 7 * scale;
+  push({ x: MARGIN, y, to: WIDTH - MARGIN, color: RULE, thickness: 0.75 });
   page.blocks.forEach(draw);
   if (page.signOff) {
     room(70);
