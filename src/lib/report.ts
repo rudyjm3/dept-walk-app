@@ -9,8 +9,12 @@ export type Row = { tags?: string[]; text: string; note?: string };
 /** Rows about one place. `lead` is its bay number, printed in bold down the left. */
 export type Entry = { lead?: string; rows: Row[] };
 /** `group` starts a new main section of the page, with its own title above the block. */
-export type Block = { group?: string; heading: string; entries: Entry[]; danger?: boolean; boxed?: boolean };
-export type ReportPage = { name: string; title: string; subtitle: string; blocks: Block[]; signOff: boolean };
+/** A number shown large, such as aisle assists, with where it ranks. */
+export type Stat = { label: string; value: string; place: string };
+export type Block = { group?: string; heading: string; entries: Entry[]; stats?: Stat[]; danger?: boolean; boxed?: boolean };
+export type ReportPage = { name: string; title: string; subtitle: string;
+  /** Which aisles are theirs and who helps, as a label and its value. */
+  facts: { label: string; value: string }[]; blocks: Block[]; signOff: boolean };
 
 type Figures = { sales: number | null; comp: number | null; units: number | null; unit_comp: number | null };
 export type SalesData = {
@@ -153,27 +157,31 @@ export function buildPage(input: {
   const numbersDates = `${shortDate(addDays(week, -7))} to ${shortDate(addDays(week, -1))}`;
 
   const blocks: Block[] = main.flatMap((a) => mainBlocks(a, byBay));
-  const mine = [["Assists", rank(numbers, person.id, "assists")], ["SKUs packed down", rank(numbers, person.id, "packdowns")]] as const;
+  const mine = [["Aisle assist", rank(numbers, person.id, "assists")], ["SKUs packed down logged", rank(numbers, person.id, "packdowns")]] as const;
   blocks.push({
     group: "Your numbers",
     heading: numbersDates,
-    entries: plain(...(mine.some(([, r]) => r)
-      ? mine.flatMap(([label, r]) => (r ? [`${label}: ${r.value} (${r.place} in the department)`] : []))
-      : ["Nothing entered for last week."])),
+    entries: mine.some(([, r]) => r) ? [] : plain("Nothing entered for last week."),
+    stats: mine.flatMap(([label, r]) => (r ? [{ label, value: r.value.toLocaleString("en-US"), place: `${r.place} in the department` }] : [])),
   });
   const help = support.map((a) => helpBlock(a, support.length > 1 ? 2 : 3, byBay));
   if (help.length) help[0].group = "Also help with";
   blocks.push(...help);
 
-  const owns = [
-    main.length ? `Main: aisle ${main.map((a) => a.label).join(", ")}` : "",
-    support.length ? `Support: aisle ${support.map((a) => a.label).join(", ")}` : "",
-  ].filter(Boolean).join(" · ") || "No aisles assigned";
-  const helpers = main.filter((a) => a.support.length).map((a) => `Support on ${a.label}: ${a.support.join(", ")}`);
+  const labels = (list: ReportAisle[]) => list.map((a) => a.label).join(", ");
+  // One line per helper, with the aisles they help on.
+  const helpers = new Map<string, string[]>();
+  for (const a of main) for (const name of a.support) helpers.set(name, [...(helpers.get(name) ?? []), a.label]);
+  const facts = [
+    ...(main.length ? [{ label: main.length > 1 ? "Main aisles" : "Main aisle", value: labels(main) }] : []),
+    ...(support.length ? [{ label: support.length > 1 ? "Support aisles" : "Support aisle", value: labels(support) }] : []),
+    ...(helpers.size ? [{ label: "Your support", value: [...helpers].map(([name, on]) => (main.length > 1 ? `${name} (${on.join(", ")})` : name)).join(", ") }] : []),
+  ];
   return {
     name: person.name,
-    title: `${person.name}, department ${input.department}`,
-    subtitle: [owns, ...helpers, dates].join(" · "),
+    title: person.name,
+    subtitle: `Department ${input.department} · ${dates}`,
+    facts: facts.length ? facts : [{ label: "Aisles", value: "None assigned" }],
     blocks,
     signOff: true,
   };
