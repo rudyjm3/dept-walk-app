@@ -1,4 +1,9 @@
-/** Shelf labels carry a UPC or EAN barcode. It is not the SKU: the SKU is the 6 or 10 digit number printed above it. */
+/**
+ * Two kinds of barcode are read: the UPC or EAN on a product, and the store's own code on a printed
+ * shelf label (Code 128, 10 digits starting 98; the UPC printed under those bars is not what they hold).
+ * Neither is taken as the SKU: the SKU is typed once and remembered against the code.
+ */
+const LABEL_CODE = /^98\d{8}$/;
 
 /** True when the last digit is the right check digit for an 8, 12, 13 or 14 digit UPC or EAN. */
 export function hasValidCheckDigit(digits: string): boolean {
@@ -19,5 +24,5 @@ export function hasValidCheckDigit(digits: string): boolean {
 export function parseBarcode(input: string): string | null {
   let digits = input.replace(/[\s-]/g, "");
   if (digits.length === 13 && digits.startsWith("0")) digits = digits.slice(1);
-  return hasValidCheckDigit(digits) ? digits : null;
+  return LABEL_CODE.test(digits) || hasValidCheckDigit(digits) ? digits : null;
 }

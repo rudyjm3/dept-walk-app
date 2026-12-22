@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { hasValidCheckDigit, parseBarcode } from "./barcode";
-import { parseSku } from "./sku";
+import { parseSku, skuForms } from "./sku";
 
 describe("hasValidCheckDigit", () => {
   it("accepts the UPCs on real shelf labels", () => {
@@ -34,7 +34,21 @@ describe("parseBarcode", () => {
     expect(parseBarcode("456987")).toBeNull();
     expect(parseSku("1013003304")).toBe("1013003304");
   });
+  it("reads the store code on a printed shelf label", () => {
+    expect(parseBarcode("9807606517")).toBe("9807606517");
+  });
   it("is null for a bad check digit", () => {
     expect(parseBarcode("840254200815")).toBeNull();
+  });
+});
+
+describe("skuForms", () => {
+  it("treats a 6 digit SKU and its 0000 label form as one item", () => {
+    expect(skuForms("606517")).toEqual(["606517", "0000606517"]);
+    expect(skuForms("0000606517")).toEqual(["0000606517", "606517"]);
+  });
+  it("leaves a 10 digit SKU alone and gives nothing for a blank", () => {
+    expect(skuForms("1013003304")).toEqual(["1013003304"]);
+    expect(skuForms("")).toEqual([]);
   });
 });
