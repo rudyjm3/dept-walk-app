@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Fragment } from "react";
-import { rackCaps, type Block, type MapAisle, type Row } from "@/lib/dept-map";
+import { CUT_FEET, FEET, rackCaps, rackFeet, sectionFeet, type Block, type MapAisle, type Row } from "@/lib/dept-map";
 import { fixtureConflicts, textOn, type Stack, type Strip, type WingType } from "@/lib/fixtures";
 import { byPost } from "@/lib/posts";
 import { spotCode, type Spot } from "@/lib/spots";
@@ -13,6 +13,9 @@ type Props = {
   flags: { spot_id: string; place: string }[];
   mappedColor: string;
 };
+
+/** Screen pixels to a foot of store. */
+const PX = 12;
 
 /** The whole department at once, laid out for a tablet. */
 export function DepartmentMap({ blocks, strips, stacks, types, flags, mappedColor }: Props) {
@@ -37,7 +40,7 @@ export function DepartmentMap({ blocks, strips, stacks, types, flags, mappedColo
   const tile = (spot: Spot, aisle: MapAisle, className: string, text: string, size = "min-h-14 flex-none") => {
     // Another department's bay: kept for orientation, not ours to open.
     if (spot.other_department) {
-      const width = className.match(/\bw-\d+\b/)?.[0] ?? "";
+      const width = className.match(/\bw-(\d+|full)\b/)?.[0] ?? "";
       return (
         <div key={spot.id} role="img" aria-label={`${spotCode(aisle.label, spot.kind, spot.num)}, belongs to ${spot.other_department}`}
           className={`flex ${size} ${width} flex-col items-center justify-center overflow-hidden rounded-md border border-dashed border-[#9aa3ab] bg-[#e6e8e3] text-xs font-bold text-[#4f5b66]`}>
@@ -86,8 +89,8 @@ export function DepartmentMap({ blocks, strips, stacks, types, flags, mappedColo
       </>
     );
     return spots.map((spot, i) => (
-      <div key={spot.id} className="relative flex w-12 flex-none">
-        {tile(spot, r.aisle, "w-12 bg-white", String(spot.num), "min-h-14")}
+      <div key={spot.id} className="relative flex min-w-0 flex-1 basis-0">
+        {tile(spot, r.aisle, "w-full bg-white", String(spot.num), "min-h-14")}
         {onPost(i, "-left-0.5 -translate-x-1/2")}
         {i === spots.length - 1 && onPost(i + 1, "-right-0.5 translate-x-1/2")}
       </div>
@@ -120,44 +123,50 @@ export function DepartmentMap({ blocks, strips, stacks, types, flags, mappedColo
   const end = (cap: Spot | undefined, b: Extract<Block, { type: "rack" }>, at: "front" | "back") => {
     const face = at === "front" ? "left" : "right";
     return (
-      <div className="flex w-14 flex-none flex-col gap-1">
+      <div className="flex flex-none flex-col gap-1" style={{ width: FEET.cap * PX }}>
         {(["up", "cap", "down"] as const).map((part) => {
           if (part === "cap")
-            return cap ? capTile(cap, b.caps!, face, "w-14 flex-1", "w-14 bg-[#17212b] text-white !border-[#17212b]", `EC${cap.num}`, "min-h-14 flex-1") : <span key={part} className="flex-1" />;
+            return cap ? capTile(cap, b.caps!, face, "w-full flex-1", "w-full bg-[#17212b] text-white !border-[#17212b]", `EC${cap.num}`, "min-h-14 flex-1") : <span key={part} className="flex-1" />;
           const r = b.rows.find((x) => (x.side === "even") === (part === "down"));
           const side = r?.[at];
-          return r && side ? capTile(side, r.aisle, face, "w-14 flex-none", "w-14 bg-white", `SC${side.num}`, "min-h-7 flex-none") : null;
+          return r && side ? capTile(side, r.aisle, face, "w-full flex-none", "w-full bg-white", `SC${side.num}`, "min-h-7 flex-none") : null;
         })}
       </div>
     );
   };
 
   // The rows are drawn section by section, so a walk-through cuts the whole rack once.
+  const length = rackFeet(blocks) * PX;
   const rack = (b: Extract<Block, { type: "rack" }>, i: number) => {
     const ends = rackCaps(b.caps);
     const sections = Math.max(...b.rows.map((r) => r.sections.length));
+    const cutCap = (cap: Spot | undefined, face: "left" | "right") => (
+      <div className="flex flex-none flex-col" style={{ width: FEET.cap * PX }}>
+        {cap && capTile(cap, b.caps!, face, "w-full flex-1", "w-full bg-[#17212b] text-white", `EC${cap.num}`, "min-h-14 flex-1")}
+      </div>
+    );
     return (
-      <div key={i} className="flex items-stretch gap-1 rounded-lg border border-[#d9ddd6] bg-white p-1" aria-label={`Rack ${b.label}`} role="group">
+      <div key={i} className="box-content flex items-stretch rounded-lg border border-[#d9ddd6] bg-white p-1" style={{ width: length }} aria-label={`Rack ${b.label}`} role="group">
         {end(ends.front, b, "front")}
         {Array.from({ length: sections }, (_, n) => (
           <Fragment key={n}>
             {n > 0 && (
-              <div className={`flex items-stretch border-x-2 border-dashed border-[#4f5b66] px-2.5 ${hung(ends.beforeCut) || hung(ends.afterCut) ? "gap-6" : "gap-1"}`}>
-                {ends.beforeCut && capTile(ends.beforeCut, b.caps!, "right", "w-11 flex-none", "w-11 bg-[#17212b] text-white", `EC${ends.beforeCut.num}`, "min-h-14 flex-1")}
-                {ends.afterCut && capTile(ends.afterCut, b.caps!, "left", "w-11 flex-none", "w-11 bg-[#17212b] text-white", `EC${ends.afterCut.num}`, "min-h-14 flex-1")}
-                <span className="sr-only">Walk-through</span>
+              <div className="flex flex-none items-stretch" style={{ width: CUT_FEET * PX }}>
+                {cutCap(ends.beforeCut, "right")}
+                <div className="flex-1 border-x-2 border-dashed border-[#4f5b66] bg-[#e6e8e3]"><span className="sr-only">Walk-through</span></div>
+                {cutCap(ends.afterCut, "left")}
               </div>
             )}
-            <div className="flex flex-col gap-1">
+            <div className={`flex min-w-0 flex-col gap-1 px-0.5 ${n === sections - 1 ? "flex-1" : "flex-none"}`}
+              style={n === sections - 1 ? undefined : { width: sectionFeet(b, n) * PX }}>
               {b.rows.map((r) => (
-                <div key={`${r.aisle.id}:${r.side}`} className="flex flex-1 items-stretch gap-1">
+                <div key={`${r.aisle.id}:${r.side}`} className="flex flex-1 items-stretch gap-0.5">
                   {bayRun(r.sections[n] ?? [], r)}
                 </div>
               ))}
             </div>
           </Fragment>
         ))}
-        <span className="flex-1" />
         {end(ends.back, b, "back")}
       </div>
     );
