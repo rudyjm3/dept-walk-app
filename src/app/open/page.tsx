@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { Back } from "@/components/Back";
+import { CarriedCount } from "@/components/CarriedCount";
 import { DoneList } from "@/components/DoneList";
 import { DepartmentSwitcher } from "@/components/DepartmentSwitcher";
 import { Notice } from "@/components/Notice";
@@ -21,6 +22,7 @@ export default async function OpenItems({ searchParams }: PageProps<"/open">) {
       <h1>Open items</h1>
       <DepartmentSwitcher list={list} currentId={current.id} back="/open" />
       <Notice error={error} />
+      <CarriedCount items={items} />
       {items.length ? <OpenByAisle items={items} back="/open" /> : <section className="card"><p className="muted">Nothing open.</p></section>}
       <DoneList done={done} back="/open" />
     </main>

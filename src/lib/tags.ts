@@ -5,10 +5,11 @@ export const TAG_COLORS = {
   stock: { fill: "#F5E9D3", ink: "#73500F", edge: "#E4D0A8" },
   signs: { fill: "#EAE4F2", ink: "#553F77", edge: "#D3C7E4" },
   location: { fill: "#DFEDE9", ink: "#235A4E", edge: "#BFD9D2" },
+  carried: { fill: "#7A2E0E", ink: "#FFFFFF", edge: "#7A2E0E" },
   other: { fill: "#EAEAE5", ink: "#474B4C", edge: "#D2D2CA" },
 } as const;
 
-const FAMILIES: Record<Exclude<keyof typeof TAG_COLORS, "other">, string[]> = {
+const FAMILIES: Record<Exclude<keyof typeof TAG_COLORS, "other" | "carried">, string[]> = {
   safety: ["Safety issue"],
   overhead: ["Overhead: tags missing", "Overhead: different product behind", "Overhead condition"],
   stock: ["In stock / needs filling", "Out of stock", "Needs filling"],
@@ -17,6 +18,7 @@ const FAMILIES: Record<Exclude<keyof typeof TAG_COLORS, "other">, string[]> = {
 };
 
 export function tagColor(label: string) {
+  if (label.startsWith("Open since ")) return TAG_COLORS.carried;
   const family = (Object.keys(FAMILIES) as (keyof typeof FAMILIES)[]).find((k) => FAMILIES[k].includes(label));
   return TAG_COLORS[family ?? "other"];
 }

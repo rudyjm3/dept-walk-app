@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { allRows } from "./all-rows";
 import { CHECKS } from "./checks";
-import { addDays, today } from "./dates";
+import { addDays, dayName, today, workWeek } from "./dates";
 import { levelName, zoneName } from "./issues";
 import { formatSku } from "./sku";
 import { issueName } from "./tags";
@@ -21,6 +21,8 @@ export type OpenItem = {
   place: string;
   note: string;
   safety: boolean;
+  /** "Open since Dec 14" when it was first marked before this work week. */
+  carried?: string;
   /** Where the edit button goes, when not its bay. */
   href?: string;
   /** The spot on the bay, for a bay view mark that can be opened and changed. */
@@ -31,11 +33,16 @@ export type OpenItem = {
 };
 
 type FlagRow = {
-  id: string; place: string; issues: string[]; note: string; sku?: string;
+  id: string; place: string; issues: string[]; note: string; sku?: string; created_at?: string;
   spots: { id: string; kind: SpotKind; num: number; active: boolean; aisles: { id: string; label: string } };
 };
 type CheckRow = { check_key: string; status: string; note: string; walk_check_spots: { spot_id: string }[] };
-export type AisleWalks = { id: string; label: string; walks: { walk_checks: CheckRow[] }[] };
+export type AisleWalks = { id: string; label: string; walks: { walked_on?: string; walk_checks: CheckRow[] }[] };
+
+/** The tag for something first marked on `day` and still open, or nothing if that was this work week. */
+export const carriedTag = (day: string, now = today()) => (day < workWeek(now).start ? `Open since ${dayName(day)}` : undefined);
+/** The same, from the moment it was saved. */
+export const carriedAt = (at: string) => carriedTag(today(new Date(at)));
 
 const placeName = (place: string) => {
   const [kind, level, zone] = place.split(":");
@@ -76,7 +83,10 @@ export async function loadProducts(supabase: SupabaseClient, rows: FlagRow[]) {
 /** Flags as items, each with its product text ahead of its note. */
 export async function flagItems(supabase: SupabaseClient, rows: FlagRow[]) {
   const products = await loadProducts(supabase, rows);
-  return rows.map((f) => fromFlag(f, products.get(f.place)));
+  return rows.map((f) => {
+    const carried = f.created_at && carriedAt(f.created_at);
+    return { ...fromFlag(f, products.get(f.place)), ...(carried && { carried }) };
+  });
 }
 
 /** `product` is what the strip or stack holds; a SKU typed on the flag itself is shown too, if it adds anything. */
@@ -103,11 +113,18 @@ export function fromFlag(f: FlagRow, product: Product = { text: "", skus: [] }):
  */
 export function aisleNotes(aisle: AisleWalks): OpenItem[] {
   return CHECKS.flatMap((c) => {
-    const latest = aisle.walks
-      .map((w) => w.walk_checks.find((x) => x.check_key === c.key && x.status !== "not_checked"))
-      .find(Boolean);
+    const answers = aisle.walks.flatMap((w) => {
+      const check = w.walk_checks.find((x) => x.check_key === c.key && x.status !== "not_checked");
+      return check ? [{ ...check, on: w.walked_on }] : [];
+    });
+    const latest = answers[0];
     if (latest?.status !== "needs_work" || latest.walk_check_spots.length) return [];
+    // Open since the first of the walks in a row that said so.
+    const fixed = answers.findIndex((x) => x.status !== "needs_work");
+    const first = answers[(fixed < 0 ? answers.length : fixed) - 1].on;
+    const carried = first && carriedTag(first);
     return [{
+      ...(carried && { carried }),
       key: `${aisle.id}:${c.key}`, flagId: null, aisleId: aisle.id, aisle: aisle.label, spotId: null,
       where: `Aisle ${aisle.label}`, what: c.label, tags: [c.label], place: "", note: latest.note, safety: c.key === "safety",
     }];
@@ -141,7 +158,7 @@ const flagQuery = (supabase: SupabaseClient, where: { department: string } | { a
   const column = "aisle" in where ? "id" : "department_id";
   const value = "aisle" in where ? where.aisle : where.department;
   return supabase.from("flags")
-    .select("id, place, issues, note, sku, spots!inner(id, kind, num, active, aisles!inner(id, label, department_id))")
+    .select("id, place, issues, note, sku, created_at, spots!inner(id, kind, num, active, aisles!inner(id, label, department_id))")
     .is("fixed_at", null).eq("spots.active", true).eq(`spots.aisles.${column}`, value).order("created_at");
 };
 
@@ -192,7 +209,7 @@ export async function loadBayViewItems(supabase: SupabaseClient, aisle: string, 
     .order("created_at").order("id").range(from, to));
   const ofDay = (rows as unknown as (FlagRow & { created_at: string; fixed_at: string | null })[])
     .filter((f) => today(new Date(f.created_at)) === day);
-  return (await flagItems(supabase, ofDay)).map((item, i) => ({ ...item, done: !!ofDay[i].fixed_at }));
+  return (await flagItems(supabase, ofDay)).map((item, i) => ({ ...item, done: !!ofDay[i].fixed_at, ...(ofDay[i].fixed_at && { carried: undefined }) }));
 }
 
 export const DONE_LIMIT = 50;
@@ -237,7 +254,7 @@ export async function loadOpenItems(supabase: SupabaseClient, where: { departmen
   const [flags, aisles] = await Promise.all([
     flagQuery(supabase, where).neq("place", AUDIT_PLACE),
     supabase.from("aisles")
-      .select("id, label, walks(walk_checks(check_key, status, note, walk_check_spots(spot_id)))")
+      .select("id, label, walks(walked_on, walk_checks(check_key, status, note, walk_check_spots(spot_id)))")
       .eq(column, value).eq("active", true)
       .order("created_at", { referencedTable: "walks", ascending: false })
       .limit(12, { referencedTable: "walks" }),
