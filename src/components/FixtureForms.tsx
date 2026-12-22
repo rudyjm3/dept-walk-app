@@ -1,4 +1,5 @@
 import { StackMark } from "@/components/Marks";
+import { ScanRow } from "@/components/ScanRow";
 import { SubmitButton } from "@/components/SubmitButton";
 import { saveStack, updateStrip } from "@/app/bays/actions";
 import type { Stack, Strip, WingType } from "@/lib/fixtures";
@@ -15,11 +16,13 @@ export function StripForm({ strip, spot, back = "" }: { strip: Strip; spot: stri
         <label className="field">Type<select className="input" name="kind" defaultValue={strip.mapped ? "mapped" : "own"}><option value="own">Our choice</option><option value="mapped">CMAP (quarterly)</option></select></label>
         <label className="field">CS number (mapped)<input className="input" type="number" name="cs_number" min={1} max={999} defaultValue={strip.cs_number ?? ""} /></label>
       </div>
-      <div className="grid grid-cols-2 gap-2">
-        <label className="field">SKU<input className="input" name="sku" inputMode="numeric" defaultValue={formatSku(strip.sku)} /></label>
-        <label className="field">Other department<input className="input" name="department" inputMode="numeric" maxLength={6} defaultValue={strip.other_department} /></label>
-      </div>
-      <label className="field">Item<input className="input" name="item" maxLength={120} defaultValue={strip.item} /></label>
+      <ScanRow>
+        <div className="grid grid-cols-2 gap-2">
+          <label className="field">SKU<input className="input" name="sku" data-scan="sku" inputMode="numeric" defaultValue={formatSku(strip.sku)} /></label>
+          <label className="field">Other department<input className="input" name="department" inputMode="numeric" maxLength={6} defaultValue={strip.other_department} /></label>
+        </div>
+        <label className="field">Item<input className="input" name="item" data-scan="description" maxLength={120} defaultValue={strip.item} /></label>
+      </ScanRow>
       <SubmitButton className="btn-light">Save clip strip</SubmitButton>
     </form>
   );
@@ -60,11 +63,13 @@ export function StackForm({ stack, types, spot, back = "" }: { stack?: Stack; ty
         <label className="field">End<input className="input" type="date" name="end" defaultValue={stack?.end_date ?? ""} /></label>
       </div>
       {rows.map((k, i) => (
-        <div key={i} className="grid grid-cols-[1fr_1fr_4rem] gap-1">
-          <input className="input" name="sku" inputMode="numeric" placeholder="SKU" aria-label={`SKU ${i + 1}`} defaultValue={formatSku(k.sku)} />
-          <input className="input" name="description" placeholder="Description" aria-label={`Description ${i + 1}`} defaultValue={k.description} />
-          <input className="input !px-1" name="department" placeholder="Dept" aria-label={`Other department ${i + 1}`} defaultValue={k.other_department} />
-        </div>
+        <ScanRow key={i} buttonBelow>
+          <div className="grid grid-cols-[1fr_1fr_4rem] gap-1">
+            <input className="input" name="sku" data-scan="sku" inputMode="numeric" placeholder="SKU" aria-label={`SKU ${i + 1}`} defaultValue={formatSku(k.sku)} />
+            <input className="input" name="description" data-scan="description" placeholder="Description" aria-label={`Description ${i + 1}`} defaultValue={k.description} />
+            <input className="input !px-1" name="department" placeholder="Dept" aria-label={`Other department ${i + 1}`} defaultValue={k.other_department} />
+          </div>
+        </ScanRow>
       ))}
       <p className="muted">Save to get another blank SKU row. Clear a SKU to remove it.</p>
       <SubmitButton className="btn">Save wing stack</SubmitButton>
