@@ -3,6 +3,8 @@ import { RemoveItem } from "@/components/RemoveItem";
 import Link from "next/link";
 import { Back } from "@/components/Back";
 import { BackToWalk } from "@/components/BackToWalk";
+import { BayLinks } from "@/components/BayLinks";
+import { bayNeighbors } from "@/lib/bay-neighbors";
 import { DoneList } from "@/components/DoneList";
 import { BayDiagram } from "@/components/BayDiagram";
 import { Tags } from "@/components/Tags";
@@ -26,6 +28,9 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
     .eq("spot_id", spotId).neq("place", AUDIT_PLACE).is("fixed_at", null).order("created_at");
   if (loadError) throw new Error(loadError.message);
   const flags = (data ?? []) as Flag[];
+  const { data: aisleSpots, error: spotsError } = await supabase.from("spots")
+    .select("id, kind, num, other_department").eq("aisle_id", spot.aisles.id).eq("active", true);
+  if (spotsError) throw new Error(spotsError.message);
   const done = await loadDoneItems(supabase, { spot: spotId });
   const { place: raw, error } = await searchParams;
   const place = typeof raw === "string" ? raw : "";
@@ -46,6 +51,7 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
   const selected = place.startsWith("walk:") || place === AUDIT_PLACE ? null : describe(place);
   const current = flags.find((f) => f.place === place);
   const code = spotCode(spot.aisles.label, spot.kind, spot.num);
+  const { prev, next } = bayNeighbors(spot.aisles.label, aisleSpots ?? [], spot.id, spot.aisles.walkthrough_after);
   // Bay 001 is at the front: facing an even (left side) bay it is on your left, otherwise on your right.
   const front = spot.aisles.layout !== "one_run" && spot.num % 2 === 0 ? "left" : "right";
 
@@ -56,7 +62,10 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
         <Back href="/map" label="Department map" />
       </div>
       <div>
-        <h1>{code}</h1>
+        <div className="flex flex-wrap items-center gap-x-4">
+          <h1>{code}</h1>
+          <BayLinks prev={prev} next={next} />
+        </div>
         <p className="muted">Tap a shelf spot, clip strip or wing stack.</p>
       </div>
       <BackToWalk aisleId={spot.aisles.id} />
