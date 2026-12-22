@@ -88,3 +88,10 @@ describe("items by aisle, then bay", () => {
     expect(inAisleBayOrder(list).map((i) => i.id)).toEqual(["9-5", "10-2", "11-8", "11-9", "11-9b"]);
   });
 });
+
+it("names a mark on a whole shelf or overhead", () => {
+  const row = (place: string) => ({ id: "f", place, issues: ["Shelf maintenance"], note: "",
+    spots: { id: "s", kind: "bay" as const, num: 2, active: true, aisles: { id: "a", label: "10" } } });
+  expect(fromFlag(row("shelf:s2:all")).place).toBe("shelf 2, whole shelf");
+  expect(fromFlag(row("shelf:oh1:all")).place).toBe("overhead 1, whole overhead");
+});

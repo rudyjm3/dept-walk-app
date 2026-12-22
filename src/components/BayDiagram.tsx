@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Fragment } from "react";
 import type { Flag, Stack, Strip, WingType } from "@/lib/fixtures";
-import { levelName, levels, ZONES } from "@/lib/issues";
+import { levelName, levels, WHOLE, ZONES } from "@/lib/issues";
 import type { Spot } from "@/lib/spots";
 import { StackBox, StripMark } from "./Marks";
 
@@ -48,6 +48,19 @@ export function BayDiagram({ spot, strips, stacks, types, flags, mappedColor, se
     );
   };
 
+  const wholeButton = (level: string) => {
+    const place = `shelf:${level}:${WHOLE}`;
+    const flag = open(place);
+    const label = level.startsWith("oh") ? "Whole overhead" : "Whole shelf";
+    return (
+      <Link scroll={false} href={href(place)} aria-current={selected === place ? "true" : undefined}
+        aria-label={`${levelName(level)}, ${label.toLowerCase()}${flag ? `, ${flag.issues.join(", ")}` : ""}`}
+        className={`flex min-h-9 items-center rounded-md border px-3 text-xs font-bold ${flag ? "border-[#9a3412] bg-[#9a3412] text-white" : "border-[#0f5f52] bg-white text-[#0f5f52]"}`}>
+        {label}
+      </Link>
+    );
+  };
+
   return (
     <div className="card !grid !grid-cols-[2.75rem_1fr_2.75rem] !gap-x-1.5 !gap-y-1.5 !px-1.5">
       <span className="text-center text-xs text-[#4f5b66]">Left</span>
@@ -57,16 +70,21 @@ export function BayDiagram({ spot, strips, stacks, types, flags, mappedColor, se
         <Fragment key={level}>
           {post("left", level)}
           <div className="min-w-0 border-b-[5px] border-[#7c8591] pb-1">
-            <span className="text-xs text-[#4f5b66]">{levelName(level)}</span>
-            <div className="grid grid-cols-4 gap-1">
+            <div className="flex items-center justify-between gap-2 pb-1">
+              <span className="text-xs text-[#4f5b66]">{levelName(level)}</span>
+              {wholeButton(level)}
+            </div>
+            <div className={`grid grid-cols-4 gap-1 rounded-md ${ring(`shelf:${level}:${WHOLE}`)}`}>
               {ZONES.map((zone, i) => {
                 const place = `shelf:${level}:${i}`;
-                const flag = open(place);
+                const whole = `shelf:${level}:${WHOLE}`;
+                // A spot shows its own mark, or else the one on its whole shelf.
+                const flag = open(place) ?? open(whole);
                 const safety = flag?.issues.includes("Safety issue");
                 return (
                   <Link key={zone} scroll={false} href={href(place)}
                     aria-label={`${levelName(level)}, ${zone}${flag ? `, ${flag.issues.join(", ")}` : ""}`}
-                    className={`flex min-h-11 items-center justify-center rounded-md border border-[#d9ddd6] text-xs font-bold text-white ${level.startsWith("oh") ? "min-h-14" : ""} ${ring(place)}`}
+                    className={`flex min-h-11 items-center justify-center rounded-md border text-xs font-bold text-white ${selected === whole ? "border-2 border-[#17212b]" : "border-[#d9ddd6]"} ${level.startsWith("oh") ? "min-h-14" : ""} ${ring(place)}`}
                     style={{ background: flag ? (safety ? "#b91c1c" : "#9a3412") : level.startsWith("oh") ? "#efe6d6" : "#f3f4f1" }}>
                     {flag ? (safety ? "Safety" : "Flag") + (flag.issues.length > 1 ? ` ${flag.issues.length}` : "") : ""}
                   </Link>

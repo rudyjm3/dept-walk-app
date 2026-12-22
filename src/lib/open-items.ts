@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { allRows } from "./all-rows";
 import { CHECKS } from "./checks";
 import { addDays, today } from "./dates";
-import { levelName, ZONES } from "./issues";
+import { levelName, zoneName } from "./issues";
 import { formatSku } from "./sku";
 import { issueName } from "./tags";
 import { compareSpots, sortAisles, spotCode, type SpotKind } from "./spots";
@@ -39,7 +39,7 @@ export type AisleWalks = { id: string; label: string; walks: { walk_checks: Chec
 
 const placeName = (place: string) => {
   const [kind, level, zone] = place.split(":");
-  if (kind === "shelf") return `${levelName(level)}, ${ZONES[Number(zone)].toLowerCase()}`;
+  if (kind === "shelf") return `${levelName(level)}, ${zoneName(level, zone)}`;
   if (kind === "strip") return "Clip strip";
   if (kind === "stack") return "Wing stack";
   if (kind === "audit") return "Bear tag audit";

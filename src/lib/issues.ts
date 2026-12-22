@@ -22,6 +22,13 @@ export const levelName = (level: string) =>
 
 export const ZONES = ["Left", "Mid left", "Mid right", "Right"];
 
+/** Stands in for a spot number when the mark covers the whole shelf or overhead. */
+export const WHOLE = "all";
+
+/** "whole overhead", "mid left" and so on; empty for a spot that does not exist. */
+export const zoneName = (level: string, zone: string) =>
+  zone === WHOLE ? `whole ${level.startsWith("oh") ? "overhead" : "shelf"}` : (ZONES[Number(zone)] ?? "").toLowerCase();
+
 /** Levels from the top of the bay down. */
 export function levels(overhead: number, selling: number): string[] {
   return [
