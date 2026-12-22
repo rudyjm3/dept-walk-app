@@ -26,6 +26,29 @@ export function rackCaps(aisle: MapAisle | null) {
   return { front: at(1), back: at(broken ? 4 : 2), beforeCut: broken ? at(2) : undefined, afterCut: broken ? at(3) : undefined };
 }
 
+/** Store measurements in feet. Caps are 4 deep; a walk-through is a 4 ft walkway with a cap each side. */
+export const FEET = { bay: 8, cap: 4, walkway: 4 };
+export const CUT_FEET = FEET.walkway + 2 * FEET.cap;
+
+type Rack = Extract<Block, { type: "rack" }>;
+const sectionCount = (b: Rack) => Math.max(...b.rows.map((r) => r.sections.length));
+
+/** Feet of one section before a walk-through, at true size. The last section fills what is left. */
+export const sectionFeet = (b: Rack, n: number) => FEET.bay * Math.min(...b.rows.map((r) => r.sections[n]?.length ?? 0).filter(Boolean));
+
+/**
+ * Every rack is drawn this long, as the aisles are in the store. It is what the longest rack
+ * needs going by its side with fewer bays; a side with more draws them a little narrower.
+ */
+export function rackFeet(blocks: Block[]): number {
+  return Math.max(0, ...blocks.flatMap((b) => {
+    if (b.type !== "rack") return [];
+    const sections = sectionCount(b);
+    const bays = Math.min(...b.rows.map((r) => r.sections.flat().length));
+    return [2 * FEET.cap + (sections - 1) * CUT_FEET + bays * FEET.bay];
+  }));
+}
+
 /**
  * Top to bottom with the highest aisle first and the front of the aisles on the left.
  * Rack N holds the right (odd) side of aisle N and the left (even) side of aisle N-1,
