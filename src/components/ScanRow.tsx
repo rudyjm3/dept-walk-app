@@ -43,7 +43,8 @@ export function ScanRow({ children }: { children: ReactNode }) {
     if (!code || !sku) return setStatus({ tone: "error", text: "That did not read as a barcode. Try again." });
     setBarcode(code);
     // A SKU already in the box stays, so an item saved earlier only needs a scan and a save.
-    if (!parseSku(sku.value)) sku.value = "";
+    // A handheld leaves the scanned code in the box, and a label code is as long as a SKU.
+    if (!parseSku(sku.value) || parseBarcode(sku.value)) sku.value = "";
     setStatus(null);
     // The SKU box may be empty or about to change, so the form must not be saved until the lookup is back.
     sku.setCustomValidity("Checking the barcode. Try again in a moment.");
@@ -67,7 +68,7 @@ export function ScanRow({ children }: { children: ReactNode }) {
     }
   }
 
-  // A handheld types the barcode into the SKU box. A SKU is never a barcode, so this is unambiguous.
+  // A handheld types the barcode into the SKU box. No SKU starts 98, so a label code cannot be mistaken for one.
   const typed = (el: EventTarget) => (el instanceof HTMLInputElement && el.dataset.scan === "sku" && parseBarcode(el.value) ? el.value : null);
   const onKeyDown = (e: KeyboardEvent) => {
     const raw = e.key === "Enter" ? typed(e.target) : null;

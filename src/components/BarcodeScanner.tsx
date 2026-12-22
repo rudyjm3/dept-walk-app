@@ -19,6 +19,7 @@ export function BarcodeScanner({ onCode, onClose }: { onCode: (barcode: string) 
   const cancel = useRef<HTMLButtonElement>(null);
   const handlers = useRef({ onCode, onClose });
   const [problem, setProblem] = useState("");
+  const [unknown, setUnknown] = useState("");
   const [torch, setTorch] = useState<{ available: boolean; on: boolean; toggle: () => void }>({ available: false, on: false, toggle: () => {} });
 
   useEffect(() => { handlers.current = { onCode, onClose }; });
@@ -39,7 +40,8 @@ export function BarcodeScanner({ onCode, onClose }: { onCode: (barcode: string) 
     };
     const found = (raw: string) => {
       const barcode = parseBarcode(raw);
-      if (!barcode || finished) return;
+      if (finished) return;
+      if (!barcode) return setUnknown(raw.slice(0, 40));
       stopAll();
       handlers.current.onCode(barcode);
     };
@@ -118,7 +120,7 @@ export function BarcodeScanner({ onCode, onClose }: { onCode: (barcode: string) 
       <div className="flex flex-col gap-3 p-4">
         {problem
           ? <p role="alert" className="text-center text-base">{problem}</p>
-          : <p role="status" className="text-center text-base font-semibold">Hold steady over the barcode. It reads on its own.</p>}
+          : <p role="status" className="text-center text-base font-semibold">{unknown ? `Read "${unknown}", which is not a barcode this app knows.` : "Hold steady over the barcode. It reads on its own."}</p>}
         <button type="button" onClick={() => onClose(true)} className="min-h-12 cursor-pointer rounded-lg border border-[#9aa5b1] px-4 font-semibold">Type the SKU instead</button>
       </div>
     </div>

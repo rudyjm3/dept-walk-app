@@ -34,6 +34,9 @@ describe("parseBarcode", () => {
     expect(parseBarcode("456987")).toBeNull();
     expect(parseSku("1013003304")).toBe("1013003304");
   });
+  it("reads the store code on a printed shelf label", () => {
+    expect(parseBarcode("9807606517")).toBe("9807606517");
+  });
   it("is null for a bad check digit", () => {
     expect(parseBarcode("840254200815")).toBeNull();
   });
