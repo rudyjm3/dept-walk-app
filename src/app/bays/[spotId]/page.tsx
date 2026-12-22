@@ -5,6 +5,7 @@ import { Back } from "@/components/Back";
 import { BackToWalk } from "@/components/BackToWalk";
 import { DoneList } from "@/components/DoneList";
 import { BayDiagram } from "@/components/BayDiagram";
+import { EditIcon } from "@/components/EditIcon";
 import { Tags } from "@/components/Tags";
 import { Notice } from "@/components/Notice";
 import { finishItem } from "@/app/open/actions";
@@ -69,7 +70,7 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
       <BayDiagram spot={spot} strips={strips} stacks={stacks} types={types} flags={flags} mappedColor={mappedColor} selected={place} front={front} />
 
       {selected && (
-        <form key={`${place}:${current?.id}`} action={saveFlag} className="card !border-2 !border-[#17212b]">
+        <form id="edit" key={`${place}:${current?.id}`} action={saveFlag} className="card scroll-mt-2 !border-2 !border-[#17212b]">
           <h2>{selected.where}</h2>
           {selected.info && <p className="muted">{selected.info}</p>}
           {/^(strip|stack):/.test(place) && <Link href={`/fixtures/${place.replace(":", "/")}`} className="btn-light">Edit details or remove</Link>}
@@ -95,13 +96,19 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
           <h2>Still open here</h2>
           {flags.map((f) => (
             <div key={f.id} className="flex flex-col gap-1 border-t border-[#d9ddd6] pt-2">
-              <Link scroll={false} href={`/bays/${spot.id}?place=${encodeURIComponent(f.place)}`}>
-                <strong>{describe(f.place)?.where ?? "Removed item"}</strong>
-                <span className="mt-1 flex flex-wrap items-center gap-1.5">
-                  <Tags tags={[...new Set(f.issues.map(issueName))]} />
-                  {f.note && <span className="muted">{f.note}</span>}
-                </span>
-              </Link>
+              <div className="flex items-start gap-2">
+                <div className="min-w-0 flex-1">
+                  <strong>{describe(f.place)?.where ?? "Removed item"}</strong>
+                  <span className="mt-1 flex flex-wrap items-center gap-1.5">
+                    <Tags tags={[...new Set(f.issues.map(issueName))]} />
+                    {f.note && <span className="muted">{f.note}</span>}
+                  </span>
+                </div>
+                {!f.place.startsWith("walk:") && describe(f.place) && (
+                  <EditIcon href={`/bays/${spot.id}?place=${encodeURIComponent(f.place)}#edit`}
+                    label={`Edit ${describe(f.place)!.where}`} />
+                )}
+              </div>
               <form action={finishItem} className="grid grid-cols-2 gap-1">
                 <input type="hidden" name="id" value={f.id} />
                 <input type="hidden" name="back" value={`/bays/${spot.id}`} />
