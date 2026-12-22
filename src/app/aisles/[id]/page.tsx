@@ -2,12 +2,15 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AisleMap } from "@/components/AisleMap";
+import { BayLinks } from "@/components/BayLinks";
 import { Back } from "@/components/Back";
 import { Switch } from "@/components/Switch";
 import { SWITCHES } from "@/lib/switches";
 import { Notice } from "@/components/Notice";
 import { CarriedCount } from "@/components/CarriedCount";
 import { DoneList } from "@/components/DoneList";
+import { aisleNeighbors } from "@/lib/aisle-neighbors";
+import { aisleFeet } from "@/lib/dept-map";
 import { shareWalkthroughs } from "@/lib/layout";
 import { loadWalkthroughs } from "@/lib/walkthroughs";
 import { OpenList } from "@/components/OpenList";
@@ -49,6 +52,10 @@ export default async function MapPage({ params, searchParams }: PageProps<"/aisl
   const wingTypes = (types.data ?? []) as WingType[];
   const items = await loadOpenItems(supabase, { aisle: aisle.id });
   const done = await loadDoneItems(supabase, { aisle: aisle.id });
+  const all = await loadWalkthroughs(supabase, aisle.department_id);
+  // Back to back racks: the odd side backs onto the aisle one lower, the even side onto the next one up.
+  const backs = (step: number) => aisle.layout === "odd_even" && /^\d+$/.test(aisle.label)
+    ? all.find((a) => a.label === String(Number(aisle.label) + step))?.label : undefined;
   const { error: problem } = await searchParams;
   const byBay = (await cookies()).get(SWITCHES["map-bays"])?.value === "1";
 
@@ -56,11 +63,15 @@ export default async function MapPage({ params, searchParams }: PageProps<"/aisl
     <main className="page">
       <Back />
       <div>
-        <h1>Aisle {aisle.label} map</h1>
+        <div className="flex flex-wrap items-center gap-x-4">
+          <h1>Aisle {aisle.label} map</h1>
+          <BayLinks {...aisleNeighbors(all, aisle.id)} base="/aisles" label="Neighbouring aisles" />
+        </div>
         <p className="muted">Tap a bay or cap. Circles are clip strips, squares are wing stacks.</p>
       </div>
       <Link href="/map" className="btn-light">Department map</Link>
-      <AisleMap aisle={shareWalkthroughs(aisle, await loadWalkthroughs(supabase, aisle.department_id))} spots={spots} strips={(strips.data ?? []) as Strip[]} stacks={(stacks.data ?? []) as Stack[]}
+      <AisleMap aisle={shareWalkthroughs(aisle, all)} spots={spots} strips={(strips.data ?? []) as Strip[]} stacks={(stacks.data ?? []) as Stack[]}
+        feet={aisleFeet(all)} behind={{ odd: backs(-1), even: backs(1) }}
         nextRack={next ? { label: next.label as string, caps: nextCaps } : null}
         types={wingTypes} flags={(flags.data ?? []) as Pick<Flag, "spot_id" | "place">[]}
         mappedColor={wingTypes.find((t) => t.name.startsWith("CMAP"))?.color ?? "#1d4ed8"} />
