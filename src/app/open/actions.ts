@@ -1,9 +1,9 @@
 "use server";
 
-import { redirect } from "next/navigation";
 import { fail, safePath, text } from "@/lib/form";
 import { flash } from "@/lib/flash";
 import { dropEmptyWalk } from "@/lib/day-walk";
+import { stay } from "@/lib/stay";
 import { AUDIT_PLACE } from "@/lib/open-items";
 import { requireUser } from "@/lib/supabase/server";
 
@@ -13,8 +13,9 @@ export async function finishItem(form: FormData) {
   const { error } = await supabase.from("flags")
     .update({ fixed_at: new Date().toISOString(), fixed_by: text(form, "by") === "associate" ? "associate" : "me" })
     .eq("id", text(form, "id"));
-  if (!error) await flash("Marked done.");
-  redirect(error ? `${back}?error=${encodeURIComponent("Could not mark it done.")}` : back);
+  if (error) fail(back, "Could not mark it done.");
+  await flash("Marked done.");
+  await stay(back);
 }
 
 /** Puts an item marked done by mistake back on the open list. */
@@ -40,7 +41,7 @@ export async function reopenItem(form: FormData) {
   // The database keeps items closed on a bay that now belongs to another department.
   if (data.fixed_at) fail(back, "That bay belongs to another department.");
   await flash("Back on the open list.");
-  redirect(back);
+  await stay(back);
 }
 
 /** For an item entered by mistake: erased, so it never counts as done. */
@@ -61,6 +62,7 @@ export async function removeItem(form: FormData) {
     failed = !!cleared.error;
   }
   if (data && /^(shelf|strip|stack):/.test(data.place)) await dropEmptyWalk(supabase, data.spot_id, data.created_at);
-  if (!failed) await flash("Removed.");
-  redirect(failed ? `${back}?error=${encodeURIComponent("Could not remove it.")}` : back);
+  if (failed) fail(back, "Could not remove it.");
+  await flash("Removed.");
+  await stay(back);
 }

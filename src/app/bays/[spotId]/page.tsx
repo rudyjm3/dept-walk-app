@@ -15,7 +15,7 @@ import { loadBay } from "@/lib/bay-data";
 import { FLAG_COLUMNS, fixtureConflicts, stripLabel, type Flag } from "@/lib/fixtures";
 import { issueName } from "@/lib/tags";
 import { issuesFor, levelName, zoneName } from "@/lib/issues";
-import { AUDIT_PLACE, loadDoneItems } from "@/lib/open-items";
+import { AUDIT_PLACE, carriedAt, loadDoneItems } from "@/lib/open-items";
 import { formatSku } from "@/lib/sku";
 import { spotCode } from "@/lib/spots";
 import { requireUser } from "@/lib/supabase/server";
@@ -109,7 +109,7 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
                 <div className="min-w-0 flex-1">
                   <strong>{describe(f.place)?.where ?? "Removed item"}</strong>
                   <span className="mt-1 flex flex-wrap items-center gap-1.5">
-                    <Tags tags={[...new Set(f.issues.map(issueName))]} />
+                    <Tags tags={[carriedAt(f.created_at), ...new Set(f.issues.map(issueName))].filter((t) => t !== undefined)} />
                     {f.note && <span className="muted">{f.note}</span>}
                   </span>
                 </div>

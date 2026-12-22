@@ -29,7 +29,7 @@ export function Item({ item: i, back, inBay }: { item: OpenItem; back: string; i
         <div className="min-w-0 flex-1">
           {!inBay && <strong className={`block ${i.safety ? "text-[#b91c1c]" : ""}`}>{i.safety ? "Safety · " : ""}{i.where}</strong>}
           <span className="flex flex-wrap items-center gap-1.5">
-            <Tags tags={i.tags} />
+            <Tags tags={i.carried ? [i.carried, ...i.tags] : i.tags} />
             {(i.place || i.note) && <span className="muted">{[i.place, i.note].filter(Boolean).join(" · ")}</span>}
           </span>
         </div>

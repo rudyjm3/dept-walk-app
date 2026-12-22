@@ -6,6 +6,7 @@ import { Back } from "@/components/Back";
 import { Switch } from "@/components/Switch";
 import { SWITCHES } from "@/lib/switches";
 import { Notice } from "@/components/Notice";
+import { CarriedCount } from "@/components/CarriedCount";
 import { DoneList } from "@/components/DoneList";
 import { shareWalkthroughs } from "@/lib/layout";
 import { loadWalkthroughs } from "@/lib/walkthroughs";
@@ -66,6 +67,7 @@ export default async function MapPage({ params, searchParams }: PageProps<"/aisl
       <Notice error={problem} />
       <section className="card">
         <h2>Open items: {items.length}</h2>
+        <CarriedCount items={items} />
         {items.length > 1 && <Switch name="map-bays" on={byBay} label="Group by bay, lowest first" />}
         {items.length ? <OpenList items={items} back={`/aisles/${aisle.id}`} byBay={byBay} /> : <p className="muted">Nothing open in this aisle.</p>}
       </section>

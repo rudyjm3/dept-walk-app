@@ -56,7 +56,7 @@ function byLead(rows: (Row & { lead: string })[]): Entry[] {
   return [...groups].map(([lead, list]) => ({ lead, rows: list }));
 }
 
-const itemRow = (i: OpenItem) => ({ lead: i.where, tags: i.tags, text: i.place, ...(i.note && { note: i.note }) });
+const itemRow = (i: OpenItem) => ({ lead: i.where, tags: i.carried ? [i.carried, ...i.tags] : i.tags, text: i.place, ...(i.note && { note: i.note }) });
 const plain = (...texts: string[]): Entry[] => texts.map((text) => ({ rows: [{ text }] }));
 
 /** Open items bay by bay, lowest bay first, so the aisle can be worked from one end to the other. */
@@ -69,7 +69,7 @@ function toFixByIssue(items: OpenItem[]): Entry[] {
   const groups = new Map<string, OpenItem[]>();
   for (const i of items) groups.set(i.what, [...(groups.get(i.what) ?? []), i]);
   return [...groups.values()].map((list) => {
-    const places = [...new Set(list.map((i) => i.where))].sort(byPlace).join(", ");
+    const places = [...new Set([...list].sort((a, b) => byPlace(a.where, b.where)).map((i) => (i.carried ? `${i.where} (${i.carried.replace("Open since", "since")})` : i.where)))].join(", ");
     // With several bays on the line, each note says which one it is about.
     const notes = list.filter((i) => i.note).sort((a, b) => byPlace(a.where, b.where))
       .map((i) => (list.length > 1 ? `${i.where}: ${i.note}` : i.note)).join("; ");
@@ -90,11 +90,12 @@ export function helpFirst(items: (OpenItem & { repeat: boolean })[], limit: numb
 function mainBlocks(a: ReportAisle, byBay: boolean): Block[] {
   const safety = a.items.filter((i) => i.safety);
   const rest = a.items.filter((i) => !i.safety);
+  const carried = a.items.filter((i) => i.carried).length;
   const repeats = a.items.filter((i) => i.repeat).length;
   const blocks: Block[] = [];
   if (safety.length) blocks.push({ heading: "Safety", entries: toFix(safety, byBay), danger: true });
   blocks.push({ heading: "To fix", entries: rest.length ? toFix(rest, byBay) : plain("Nothing open.") });
-  blocks.push({ heading: "Progress during the week", entries: plain(`${a.fixed} fixed, ${a.added} new, ${repeats} repeat still open`) });
+  blocks.push({ heading: "Progress during the week", entries: plain(`${a.fixed} fixed, ${a.added} new, ${repeats} repeat still open${carried ? `, ${carried} still open from earlier weeks` : ""}`) });
   const s = a.sales;
   if (s) {
     const ranks: Rank[] = ["top", "bottom"];

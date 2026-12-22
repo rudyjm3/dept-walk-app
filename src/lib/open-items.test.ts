@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aisleNotes, earlierOpen, fromFlag, inAisleBayOrder, inBayOrder } from "./open-items";
+import { aisleNotes, carriedTag, earlierOpen, fromFlag, inAisleBayOrder, inBayOrder } from "./open-items";
 import { repeatIssues, repeatSpots, type TrendWalk } from "./trends";
 
 const check = (status: string, spots: string[] = []) => ({ check_key: "clean", status, note: "n", walk_check_spots: spots.map((spot_id) => ({ spot_id })) });
@@ -94,4 +94,16 @@ it("names a mark on a whole shelf or overhead", () => {
     spots: { id: "s", kind: "bay" as const, num: 2, active: true, aisles: { id: "a", label: "10" } } });
   expect(fromFlag(row("shelf:s2:all")).place).toBe("shelf 2, whole shelf");
   expect(fromFlag(row("shelf:oh1:all")).place).toBe("overhead 1, whole overhead");
+});
+
+describe("items still open from an earlier week", () => {
+  it("are tagged with the day they were first marked", () => {
+    expect(carriedTag("2026-12-20", "2026-12-21")).toBe("Open since Dec 20");
+    expect(carriedTag("2026-12-21", "2026-12-27")).toBeUndefined();
+  });
+  it("count a walk note from the first walk in a row that said so", () => {
+    const walks = [["2026-01-20", "needs_work"], ["2026-01-13", "not_checked"], ["2026-01-06", "needs_work"], ["2026-01-02", "ok"], ["2026-01-01", "needs_work"]]
+      .map(([walked_on, status]) => ({ walked_on, walk_checks: [check(status)] }));
+    expect(aisleNotes({ id: "a", label: "13", walks })[0].carried).toBe("Open since Jan 6");
+  });
 });

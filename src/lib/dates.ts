@@ -24,6 +24,10 @@ export function shortDate(date: string): string {
   });
 }
 
+/** "Dec 14". */
+export const dayName = (date: string) =>
+  new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+
 const monthDay = (date: string) => `${Number(date.slice(5, 7))}/${Number(date.slice(8))}`;
 
 /** The two ends of the work weeks from `first` to `last` (both Mondays), such as ["12/7", "12/13"]. */
