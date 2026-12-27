@@ -1,4 +1,4 @@
-# Aisle Walk
+# Department Walk
 
 A phone-first web app for a department supervisor to walk aisles, record what needs work and see whether it improves. Next.js and Supabase. One user; associates have no login.
 
