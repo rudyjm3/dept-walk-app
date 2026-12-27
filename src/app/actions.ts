@@ -3,7 +3,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { SWITCHES, type SwitchName } from "@/lib/switches";
-import { AWAKE_COOKIE, AWAKE_OPTIONS } from "@/lib/env";
+import { AWAKE_COOKIE, AWAKE_OPTIONS, LOGIN_EMAIL_COOKIE } from "@/lib/env";
 import { DEPARTMENT_COOKIE } from "@/lib/department";
 import { fail, safePath, text } from "@/lib/form";
 import { flash } from "@/lib/flash";
@@ -15,11 +15,17 @@ async function stayAwake() {
 
 export async function signIn(form: FormData) {
   const supabase = await createClient();
+  const email = text(form, "email");
   const { error } = await supabase.auth.signInWithPassword({
-    email: text(form, "email"),
+    email,
     password: String(form.get("password") ?? ""),
   });
-  if (error) fail("/login", "That email and password did not work.");
+  if (error) {
+    // Kept briefly in a cookie, not the address, so only the password is typed again.
+    (await cookies()).set(LOGIN_EMAIL_COOKIE, email, { httpOnly: true, sameSite: "lax", path: "/login", maxAge: 60 });
+    fail("/login", "That email and password did not work. Your email is still filled in.");
+  }
+  (await cookies()).delete({ name: LOGIN_EMAIL_COOKIE, path: "/login" });
   await stayAwake();
   redirect("/");
 }

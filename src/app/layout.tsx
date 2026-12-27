@@ -6,9 +6,9 @@ import { configured } from "@/lib/env";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Aisle Walk",
+  title: "Department Walk",
   description: "Walk the aisles and track what needs work.",
-  appleWebApp: { capable: true, title: "Aisle Walk" },
+  appleWebApp: { capable: true, title: "Dept Walk" },
 };
 
 export const viewport: Viewport = { themeColor: "#0f5f52" };
