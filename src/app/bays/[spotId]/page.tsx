@@ -111,7 +111,7 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
                 <div className="min-w-0 flex-1">
                   <strong>{describe(f.place)?.where ?? "Removed item"}</strong>
                   <span className="mt-1 flex flex-wrap items-center gap-1.5">
-                    <Tags tags={[carriedAt(f.created_at), ...new Set(f.issues.map(issueName))].filter((t) => t !== undefined)} />
+                    <Tags tags={[carriedAt(f.open_since ?? f.created_at), ...new Set(f.issues.map(issueName))].filter((t) => t !== undefined)} />
                     {[...flagSkus(f).map(skuText), f.note].some(Boolean) && <span className="muted">{[...flagSkus(f).map(skuText), f.note].filter(Boolean).join(" · ")}</span>}
                   </span>
                 </div>

@@ -89,6 +89,8 @@ describe("what a walk saves", () => {
   it("gives no answer for a check whose aisle note is still open", () => {
     const rows = bayWalkRows(toSend(walk({ seen: [C] }), stops, open))!;
     expect(rows.p_checks.some((c) => c.key === "clean")).toBe(false);
+    const both = bayWalkRows(toSend(walk({ tags: { [C]: { clean: [] } } }), stops, open))!;
+    expect(both.p_checks.find((c) => c.key === "clean")).toMatchObject({ status: "needs_work", note_open: true });
   });
   it("keeps an aisle note that is still open ahead of a new one", () => {
     const before: WalkOpen[] = [{ id: "note:aisle", spot: "", keys: [], subs: [], tags: ["Aisle note"], detail: "Lights out", since: "" }];

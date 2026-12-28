@@ -28,7 +28,8 @@ export function bayWalkRows(sent: Partial<Record<keyof SentWalk, unknown>>, excl
   const label = (key: string) => CHECKS.find((c) => c.key === key)?.label ?? key;
   const row = (key: string, status: string, text = "") => ({ key, label: label(key), status, note: text });
   const checks = [
-    ...[...needsWork].map((key) => row(key, "needs_work")),
+    // Tagged at a bay, which leaves an aisle note on the same check as open as it was.
+    ...[...needsWork].map((key) => ({ ...row(key, "needs_work"), ...(openNotes.has(key) && { note_open: true }) })),
     // Looked at, and nothing found. A tag with an aisle note still open on it has no such answer.
     ...(bays.length ? WALK_TAGS : []).filter((t) => !needsWork.has(t.key) && !openNotes.has(t.key) && !fixedNotes.includes(t.key)).map((t) => row(t.key, "ok")),
     ...fixedNotes.filter((k) => !needsWork.has(k) && !(k === AISLE_NOTE && note)).map((key) => row(key, "ok")),

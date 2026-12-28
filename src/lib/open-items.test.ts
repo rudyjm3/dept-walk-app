@@ -10,6 +10,10 @@ describe("walk notes with no bay", () => {
     expect(aisleNotes(aisle("not_checked"))).toHaveLength(1);
     expect(aisleNotes(aisle("ok"))).toHaveLength(0);
   });
+  it("stay open when a later walk only tagged the same thing at a bay", () => {
+    const later = { ...check("needs_work", ["x"]), note_open: true };
+    expect(aisleNotes({ id: "a", label: "13", walks: [{ walk_checks: [later] }, { walk_checks: [check("needs_work")] }] })).toHaveLength(1);
+  });
   it("are left to the flags when bays were picked", () => {
     expect(aisleNotes({ id: "a", label: "13", walks: [{ walk_checks: [check("needs_work", ["x"])] }] })).toHaveLength(0);
   });

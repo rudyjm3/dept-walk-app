@@ -27,13 +27,20 @@ alter table public.walk_check_spots
   -- Open from before and still open on this walk, rather than tagged on it.
   add column carried boolean not null default false;
 
+-- A tag at a bay does not answer a note left for the whole aisle on the same check: that one is still open.
+alter table public.walk_checks add column note_open boolean not null default false;
+
+-- When a mark in bay view takes over an item a walk found earlier, how long that has been open.
+-- `created_at` stays the day the mark itself was made.
+alter table public.flags add column open_since timestamptz;
+
 -- Every SKU on a flag as [{"sku", "description"}]. `sku` stays the first one, for the deployed app.
 alter table public.flags add column skus jsonb not null default '[]'
   check (jsonb_typeof(skus) = 'array' and jsonb_array_length(skus) <= 20);
 
 /*
  * Saves a walk done bay by bay: a new one, or with p_walk a correction of one.
- *   p_checks: [{key, label, status, note}]
+ *   p_checks: [{key, label, status, note, note_open}]
  *   p_bays:   [{spot, note, tags: [{key, issues, open}]}], one for each bay looked at.
  *             `open` marks a tag that was already open and still is.
  *   p_fixed:  open items found fixed. In a correction, any this walk closed that is left out opens again.
@@ -103,9 +110,9 @@ begin
   for c in select * from jsonb_array_elements(p_checks) loop
     -- A walk from the old form never said which bays were good, so it gets no new OK answers.
     continue when v_old_form and c->>'status' <> 'needs_work';
-    insert into public.walk_checks (walk_id, check_key, status, note)
-    values (v_walk, c->>'key', c->>'status', coalesce(c->>'note', ''))
-    on conflict (walk_id, check_key) do update set status = excluded.status,
+    insert into public.walk_checks (walk_id, check_key, status, note, note_open)
+    values (v_walk, c->>'key', c->>'status', coalesce(c->>'note', ''), coalesce((c->>'note_open')::boolean, false))
+    on conflict (walk_id, check_key) do update set status = excluded.status, note_open = excluded.note_open,
       note = case when v_old_form and excluded.note = '' then public.walk_checks.note else excluded.note end;
   end loop;
 
