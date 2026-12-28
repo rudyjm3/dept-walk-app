@@ -22,21 +22,27 @@ export async function undoItem(supabase: SupabaseClient, id: string): Promise<It
 
 /** For an item entered by mistake: erased, so it never counts as done. What was erased goes back to the screen for Undo. */
 export async function deleteItem(supabase: SupabaseClient, id: string): Promise<ItemResult> {
-  const { data, error } = await supabase.from("flags").delete().eq("id", id).select(FLAG_FIELDS).maybeSingle();
-  if (error) return { error: "Could not delete it. Try again." };
+  const failed = { error: "Could not delete it. Try again." };
+  const { data, error: missing } = await supabase.from("flags").select(FLAG_FIELDS).eq("id", id).maybeSingle();
+  if (missing) return failed;
   // Already gone: nothing to bring back.
   if (!data) return done();
   const flag = data as unknown as { spot_id: string; place: string; created_at: string; absorbed?: Absorbed[] };
   let audit: Record<string, unknown> | undefined;
-  // A tag problem also leaves a red mark on the audit. Only the latest one goes, so
-  // earlier weeks' audit history stays.
+  // A tag problem also leaves a red mark on the audit, which goes first: the item is what offers another try.
+  // Only the latest mark goes, so earlier weeks' audit history stays.
   if (flag.place === AUDIT_PLACE) {
-    const { data: latest } = await supabase.from("tag_audits").select(AUDIT_FIELDS).eq("spot_id", flag.spot_id)
+    const { data: latest, error } = await supabase.from("tag_audits").select(AUDIT_FIELDS).eq("spot_id", flag.spot_id)
       .neq("issues", "{}").order("week_start", { ascending: false }).limit(1).maybeSingle();
+    if (error) return failed;
     if (latest) {
       audit = latest as unknown as Record<string, unknown>;
-      await supabase.from("tag_audits").delete().eq("spot_id", flag.spot_id).eq("week_start", audit.week_start as string);
+      if ((await supabase.from("tag_audits").delete().eq("spot_id", flag.spot_id).eq("week_start", audit.week_start as string)).error) return failed;
     }
+  }
+  if ((await supabase.from("flags").delete().eq("id", id)).error) {
+    if (audit) await supabase.from("tag_audits").insert(audit);
+    return failed;
   }
   if (/^(shelf|strip|stack):/.test(flag.place)) await dropEmptyWalk(supabase, flag.spot_id, flag.created_at);
   // What the mark had taken over from a walk was no mistake: it goes back to being that walk's item.
