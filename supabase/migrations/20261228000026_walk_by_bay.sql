@@ -39,8 +39,8 @@ alter table public.flags add column skus jsonb not null default '[]'
   check (jsonb_typeof(skus) = 'array' and jsonb_array_length(skus) <= 20);
 
 -- Everything wrong with a bay's clip strip or wing stack, from every walk that tagged it since it was last
--- done. What is open on the exact strip or stack in bay view is left out, as that item has it. Null for any
--- other tag, which is its own name.
+-- done. What bay view marked on the exact strip or stack is left out: that item has it, or it was fixed there
+-- since. Null for any other tag, which is its own name.
 create function public.walk_item_issues(p_spot uuid, p_key text) returns text[]
 language sql stable set search_path = '' as $$
   select case when p_key in ('clip_strips', 'wing_stacks') then coalesce(array_agg(distinct i order by i),
@@ -52,10 +52,23 @@ language sql stable set search_path = '' as $$
     and not exists (select 1 from public.flags d
       where d.spot_id = p_spot and d.place = 'walk:' || p_key and d.fixed_at > x.created_at)
     and not exists (select 1 from public.flags b
-      where b.spot_id = p_spot and b.fixed_at is null and i = any (b.issues)
+      where b.spot_id = p_spot and (b.fixed_at is null or b.fixed_at > x.created_at) and i = any (b.issues)
         and b.place like case p_key when 'clip_strips' then 'strip:%' else 'stack:%' end) $$;
 revoke execute on function public.walk_item_issues from public, anon;
 grant execute on function public.walk_item_issues to authenticated;
+
+-- Whether another walk also marked or carried what is open now. A mark from before it was last done was for
+-- an earlier item.
+create function public.walk_item_stands(p_spot uuid, p_key text, p_walk uuid) returns boolean
+language sql stable set search_path = '' as $$
+  select exists (
+    select 1 from public.walk_check_spots w
+    join public.walk_checks k on k.id = w.walk_check_id join public.walks x on x.id = k.walk_id
+    where w.spot_id = p_spot and k.check_key = p_key and x.id <> p_walk
+      and not exists (select 1 from public.flags d
+        where d.spot_id = p_spot and d.place = 'walk:' || p_key and d.fixed_at > x.created_at)) $$;
+revoke execute on function public.walk_item_stands from public, anon;
+grant execute on function public.walk_item_stands to authenticated;
 
 /*
  * Saves a walk done bay by bay: a new one, or with p_walk a correction of one.
@@ -107,17 +120,14 @@ begin
   update public.flags f set fixed_at = v_at, fixed_by = 'walk'
   where f.id = any (p_fixed) and f.fixed_at is null and f.spot_id = any (v_spots);
 
-  -- A tag taken off was a mistake, unless a later walk has it too.
+  -- A tag taken off was a mistake, unless another walk has it too.
   delete from public.flags f using public.walk_check_spots w, public.walk_checks k
   where k.walk_id = v_walk and w.walk_check_id = k.id and not w.carried
     and f.spot_id = w.spot_id and f.place = 'walk:' || k.check_key and f.fixed_at is null
     and not exists (
       select 1 from jsonb_array_elements(p_bays) b, jsonb_array_elements(b->'tags') t
       where (b->>'spot')::uuid = w.spot_id and t->>'key' = k.check_key)
-    and not exists (
-      select 1 from public.walk_check_spots lw join public.walk_checks lk on lk.id = lw.walk_check_id
-      join public.walks l on l.id = lk.walk_id
-      where lw.spot_id = f.spot_id and lk.check_key = k.check_key and l.created_at > v_at);
+    and not public.walk_item_stands(f.spot_id, k.check_key, v_walk);
 
   delete from public.walk_check_spots w using public.walk_checks k where k.walk_id = v_walk and w.walk_check_id = k.id;
   delete from public.walk_spots where walk_id = v_walk;
@@ -189,6 +199,9 @@ begin
       issues = (select array_agg(distinct x) from unnest(public.flags.issues || excluded.issues) x),
       note = case when excluded.note = '' then public.flags.note else excluded.note end;
   end loop;
+  -- An item this walk no longer tags, but another does, keeps only what that one found.
+  update public.flags f set issues = public.walk_item_issues(f.spot_id, substr(f.place, 6))
+  where f.fixed_at is null and f.place in ('walk:clip_strips', 'walk:wing_stacks') and (f.spot_id || ':' || substr(f.place, 6)) = any (v_was);
   return v_walk;
 end $$;
 revoke execute on function public.save_bay_walk from public, anon;
@@ -208,17 +221,11 @@ begin
   if not found then raise exception 'Walk not found'; end if;
   select coalesce(array_agg(id), '{}') into v_spots from public.spots where aisle_id = v_aisle;
 
-  -- Drop open items this walk marked, unless another walk marked or carried the same one. A mark from
-  -- before the item was last closed was for an earlier one.
+  -- Drop open items this walk marked, unless another walk marked or carried the same one.
   delete from public.flags f using public.walk_checks c, public.walk_check_spots s
   where c.walk_id = p_walk and s.walk_check_id = c.id and not s.carried
     and f.spot_id = s.spot_id and f.place = 'walk:' || c.check_key and f.fixed_at is null
-    and not exists (
-      select 1 from public.walk_check_spots w
-      join public.walk_checks k on k.id = w.walk_check_id join public.walks x on x.id = k.walk_id
-      where w.spot_id = f.spot_id and k.check_key = c.check_key and x.id <> p_walk
-        and not exists (select 1 from public.flags d
-          where d.spot_id = f.spot_id and d.place = f.place and d.fixed_at > x.created_at));
+    and not public.walk_item_stands(f.spot_id, c.check_key, p_walk);
 
   -- What this walk closed: a later walk that found the same thing fixed keeps it closed.
   update public.flags f set fixed_at = later.at
