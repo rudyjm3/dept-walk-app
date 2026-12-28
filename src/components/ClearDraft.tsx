@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { draftKey } from "./WalkForm";
+import { draftKey } from "./BayWalk";
 
 export function ClearDraft({ aisleId }: { aisleId: string }) {
   useEffect(() => {

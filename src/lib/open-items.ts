@@ -3,7 +3,7 @@ import { allRows } from "./all-rows";
 import { CHECKS } from "./checks";
 import { addDays, dayName, today, workWeek } from "./dates";
 import { levelName, zoneName } from "./issues";
-import { formatSku } from "./sku";
+import { flagSkus, formatSku, skuText, type FlagSku } from "./sku";
 import { issueName } from "./tags";
 import { compareSpots, sortAisles, spotCode, type SpotKind } from "./spots";
 import { dayStart, thisMonday } from "./done-weeks";
@@ -27,6 +27,8 @@ export type OpenItem = {
   carried?: string;
   /** Where the edit button goes, when not its bay. */
   href?: string;
+  /** Where the flag itself is kept, such as "shelf:s1:2" or "walk:signage". */
+  flagPlace?: string;
   /** The spot on the bay, for a bay view mark that can be opened and changed. */
   edit?: string;
   /** Which bay or cap, for putting items in bay order. Missing for a walk note with no bay. */
@@ -35,7 +37,7 @@ export type OpenItem = {
 };
 
 type FlagRow = {
-  id: string; place: string; issues: string[]; note: string; sku?: string; created_at?: string;
+  id: string; place: string; issues: string[]; note: string; sku?: string; skus?: FlagSku[]; created_at?: string;
   spots: { id: string; kind: SpotKind; num: number; active: boolean; aisles: { id: string; label: string } };
 };
 type CheckRow = { check_key: string; status: string; note: string; walk_check_spots: { spot_id: string }[] };
@@ -99,14 +101,16 @@ export async function flagItems(supabase: SupabaseClient, rows: FlagRow[]) {
 export function fromFlag(f: FlagRow, product: Product = { text: "", skus: [] }): OpenItem {
   const { aisles } = f.spots;
   const tags = [...new Set(f.issues.map(issueName))];
-  const place = f.place.startsWith("walk:") ? "" : placeName(f.place).toLowerCase();
+  // From a walk only a clip strip or wing stack says what it is about, unless its tag already does.
+  const thing = f.place === "walk:clip_strips" ? "Clip strip" : f.place === "walk:wing_stacks" ? "Wing stack" : "";
+  const place = f.place.startsWith("walk:") ? (tags.includes(thing) ? "" : thing.toLowerCase()) : placeName(f.place).toLowerCase();
   return {
     tags, place,
-    key: f.id, flagId: f.id, aisleId: aisles.id, aisle: aisles.label, spotId: f.spots.id,
+    key: f.id, flagId: f.id, flagPlace: f.place, aisleId: aisles.id, aisle: aisles.label, spotId: f.spots.id,
     kind: f.spots.kind, num: f.spots.num,
     where: spotCode(aisles.label, f.spots.kind, f.spots.num),
     what: place ? `${tags.join(", ")} (${place})` : tags.join(", "),
-    note: [product.text, f.sku && !product.skus.includes(f.sku) ? `SKU ${formatSku(f.sku)}` : "", f.note].filter(Boolean).join(" · "),
+    note: [product.text, ...flagSkus(f).filter((k) => !product.skus.includes(k.sku)).map(skuText), f.note].filter(Boolean).join(" · "),
     ...(/^(shelf|strip|stack):/.test(f.place) && { edit: f.place }),
     ...(f.place === AUDIT_PLACE && { href: `/audit?aisle=${aisles.id}&spot=${f.spots.id}` }),
     safety: isSafety(f),
@@ -164,7 +168,7 @@ const flagQuery = (supabase: SupabaseClient, where: { department: string } | { a
   const column = "aisle" in where ? "id" : "department_id";
   const value = "aisle" in where ? where.aisle : where.department;
   return supabase.from("flags")
-    .select("id, place, issues, note, sku, created_at, spots!inner(id, kind, num, active, aisles!inner(id, label, department_id))")
+    .select("id, place, issues, note, sku, skus, created_at, spots!inner(id, kind, num, active, aisles!inner(id, label, department_id))")
     .is("fixed_at", null).eq("spots.active", true).eq(`spots.aisles.${column}`, value).order("created_at");
 };
 
@@ -209,13 +213,22 @@ export async function loadEarlierOpen(supabase: SupabaseClient, aisle: string) {
 export async function loadBayViewItems(supabase: SupabaseClient, aisle: string, day: string) {
   // Only bay view places, a day either side; read in pages so a long list is not cut off.
   const rows = await allRows((from, to) => supabase.from("flags")
-    .select("id, place, issues, note, sku, created_at, fixed_at, spots!inner(id, kind, num, active, aisles!inner(id, label, department_id))")
+    .select("id, place, issues, note, sku, skus, created_at, fixed_at, spots!inner(id, kind, num, active, aisles!inner(id, label, department_id))")
     .eq("spots.aisles.id", aisle).or("place.like.shelf:*,place.like.strip:*,place.like.stack:*")
     .gte("created_at", `${addDays(day, -1)}T00:00:00Z`).lt("created_at", `${addDays(day, 2)}T00:00:00Z`)
     .order("created_at").order("id").range(from, to));
   const ofDay = (rows as unknown as (FlagRow & { created_at: string; fixed_at: string | null })[])
     .filter((f) => today(new Date(f.created_at)) === day);
   return (await flagItems(supabase, ofDay)).map((item, i) => ({ ...item, done: !!ofDay[i].fixed_at, ...(ofDay[i].fixed_at && { carried: undefined }) }));
+}
+
+/** Items a walk found fixed, still marked as closed by it. */
+export async function loadFixedOnWalk(supabase: SupabaseClient, aisle: string, at: string) {
+  const { data, error } = await supabase.from("flags")
+    .select("id, place, issues, note, sku, skus, created_at, spots!inner(id, kind, num, active, aisles!inner(id, label, department_id))")
+    .eq("spots.aisles.id", aisle).eq("spots.active", true).neq("place", AUDIT_PLACE).eq("fixed_by", "walk").eq("fixed_at", at);
+  if (error) throw new Error(error.message);
+  return flagItems(supabase, (data ?? []) as unknown as FlagRow[]);
 }
 
 export const DONE_LIMIT = 50;
@@ -226,7 +239,7 @@ export type DoneItem = OpenItem & { at: string; by: string | null;
 export type DoneItems = { total: number; items: DoneItem[]; lastWeek: number; earlier: number; history: string };
 export type DoneScope = { department: string } | { aisle: string } | { spot: string };
 
-const DONE_COLUMNS = "id, place, issues, note, sku, fixed_at, fixed_by, spots!inner(id, kind, num, active, other_department, aisles!inner(id, label, department_id))";
+const DONE_COLUMNS = "id, place, issues, note, sku, skus, fixed_at, fixed_by, spots!inner(id, kind, num, active, other_department, aisles!inner(id, label, department_id))";
 type DoneRow = FlagRow & { fixed_at: string; fixed_by: string | null; spots: { other_department: string } };
 
 const scopeOf = (where: DoneScope): [string, string] => "spot" in where ? ["spots.id", where.spot]

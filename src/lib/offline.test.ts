@@ -13,7 +13,7 @@ it("sends oldest first, skips turned-down walks and stops with no signal", async
 
 it("keeps only known checks, and bays only for needs work", () => {
   const got = walkChecks(["clean", "stock", "made_up"], { clean: { status: "ok", spots: ["x"] }, stock: { status: "needs_work", spots: ["y"] } });
-  expect(got.map((c) => [c.key, c.status, c.spots])).toEqual([["stock", "needs_work", ["y"]], ["clean", "ok", []]]);
+  expect(got.map((c) => [c.key, c.status, c.spots])).toEqual([["clean", "ok", []], ["stock", "needs_work", ["y"]]]);
 });
 
 describe("walkChecks excluded spots", () => {

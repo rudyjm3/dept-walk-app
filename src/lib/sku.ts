@@ -16,3 +16,9 @@ export function skuForms(digits: string): string[] {
   if (digits.length === 10 && digits.startsWith("0000")) return [digits, digits.slice(4)];
   return digits ? [digits] : [];
 }
+
+/** One product on a flag. The first is also kept in the flag's own `sku`. */
+export type FlagSku = { sku: string; description: string };
+export const flagSkus = (f: { sku?: string; skus?: FlagSku[] }): FlagSku[] =>
+  f.skus?.length ? f.skus : f.sku ? [{ sku: f.sku, description: "" }] : [];
+export const skuText = (k: FlagSku) => [k.sku && `SKU ${formatSku(k.sku)}`, k.description].filter(Boolean).join(" ");

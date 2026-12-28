@@ -1,4 +1,5 @@
 import { today } from "@/lib/dates";
+import { bayWalkRows, notOurs } from "@/lib/save-bay-walk";
 import { apiAccess } from "@/lib/supabase/api";
 import { excludedSpots, walkChecks } from "@/lib/walk-checks";
 
@@ -18,8 +19,10 @@ export async function POST(request: Request) {
   const { supabase } = access;
 
   const body = await request.json().catch(() => null);
-  if (!body || !UUID.test(body.id) || !UUID.test(body.aisle) || !Array.isArray(body.keys) || typeof body.entries !== "object" || !body.entries)
-    return reply(400);
+  if (!body || !UUID.test(body.id) || !UUID.test(body.aisle)) return reply(400);
+  const byBay = Array.isArray(body.bays);
+  // A walk from the old form may still be waiting on a tablet.
+  if (!byBay && (!Array.isArray(body.keys) || typeof body.entries !== "object" || !body.entries)) return reply(400);
   const now = today();
   const on = typeof body.on === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.on) && body.on <= now ? body.on : now;
 
@@ -27,8 +30,12 @@ export async function POST(request: Request) {
   const walked = Date.parse(body.at);
   const at = Date.now() - walked > 2 * 60_000 ? new Date(walked).toISOString() : null;
 
-  // Fills in the walk bay view started that day, if there is one.
-  const { data, error } = await supabase.rpc("save_day_walk", {
+  // Either way this fills in the walk bay view started that day, if there is one.
+  const rows = byBay ? bayWalkRows(body, await notOurs(supabase, body)) : null;
+  if (byBay && !rows) return reply(400);
+  const { data, error } = rows ? await supabase.rpc("save_bay_walk", {
+    p_client: body.id, p_walk: null, p_aisle: body.aisle, p_on: on, p_at: at, ...rows,
+  }) : await supabase.rpc("save_day_walk", {
     p_client: body.id, p_aisle: body.aisle, p_on: on, p_checks: walkChecks(body.keys, body.entries, await excludedSpots(supabase, body.entries)), p_at: at,
   });
   // Bad data or a rule in the database turns it down; anything else is worth another try.

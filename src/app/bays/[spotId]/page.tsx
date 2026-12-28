@@ -16,7 +16,8 @@ import { FLAG_COLUMNS, fixtureConflicts, stripLabel, type Flag } from "@/lib/fix
 import { issueName } from "@/lib/tags";
 import { issuesFor, levelName, zoneName } from "@/lib/issues";
 import { AUDIT_PLACE, carriedAt, loadDoneItems } from "@/lib/open-items";
-import { formatSku } from "@/lib/sku";
+import { flagSkus, formatSku, skuText } from "@/lib/sku";
+import { FlagSkus } from "@/components/FlagSkus";
 import { spotCode } from "@/lib/spots";
 import { pageUser } from "@/lib/supabase/server";
 import { fixFlag, saveFlag } from "../actions";
@@ -88,13 +89,13 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
           <input type="hidden" name="place" value={place} />
           <input type="hidden" name="id" value={current?.id ?? ""} />
           <div className="grid grid-cols-2 gap-1">
-            {issuesFor(place).map((issue) => (
+            {[...new Set([...issuesFor(place), ...(current?.issues ?? []).map(issueName)])].map((issue) => (
               <label key={issue} className="chip pick text-center">
                 <input type="checkbox" name="issue" value={issue} defaultChecked={current?.issues.map(issueName).includes(issue)} />{issue}
               </label>
             ))}
           </div>
-          <label className="field">SKU<input className="input" name="sku" inputMode="numeric" defaultValue={formatSku(current?.sku ?? "")} /></label>
+          <FlagSkus initial={flagSkus(current ?? {})} />
           <label className="field">Note<textarea className="input py-2" name="note" rows={2} maxLength={1000} defaultValue={current?.note} /></label>
           <SubmitButton className="btn">Save flag</SubmitButton>
           {current && <SubmitButton className="btn-light" formAction={fixFlag}>Fixed</SubmitButton>}
@@ -111,7 +112,7 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
                   <strong>{describe(f.place)?.where ?? "Removed item"}</strong>
                   <span className="mt-1 flex flex-wrap items-center gap-1.5">
                     <Tags tags={[carriedAt(f.created_at), ...new Set(f.issues.map(issueName))].filter((t) => t !== undefined)} />
-                    {f.note && <span className="muted">{f.note}</span>}
+                    {[...flagSkus(f).map(skuText), f.note].some(Boolean) && <span className="muted">{[...flagSkus(f).map(skuText), f.note].filter(Boolean).join(" · ")}</span>}
                   </span>
                 </div>
                 {!f.place.startsWith("walk:") && describe(f.place) && (

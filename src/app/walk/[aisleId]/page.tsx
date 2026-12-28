@@ -1,21 +1,23 @@
-import { Link } from "@/components/Link";
 import { notFound, redirect } from "next/navigation";
-import { Back } from "@/components/Back";
+import { BayWalk } from "@/components/BayWalk";
+import { Link } from "@/components/Link";
 import { Notice } from "@/components/Notice";
-import { WalkForm } from "@/components/WalkForm";
-import { checksFor } from "@/lib/checks";
+import { walkOpen } from "@/lib/bay-walk";
 import { shortDate, today } from "@/lib/dates";
 import { findDayWalk } from "@/lib/day-walk";
 import { loadOpenItems } from "@/lib/open-items";
-import { sortSpots, spotCode, type Spot } from "@/lib/spots";
+import type { Spot } from "@/lib/spots";
 import { pageUser } from "@/lib/supabase/server";
+import { WALK_AISLE_COLUMNS, walkAisle, type WalkAisleRow } from "@/lib/walk-aisle";
+import { loadWalkthroughs } from "@/lib/walkthroughs";
+
+type Row = WalkAisleRow & { department_id: string; assignments: { role: string; end_date: string | null; associates: { name: string } }[] };
 
 export default async function Walk({ params, searchParams }: PageProps<"/walk/[aisleId]">) {
   const { aisleId } = await params;
   const supabase = await pageUser();
-  const [{ data: aisle }, { data }, todays, items, { data: last }] = await Promise.all([
-    supabase.from("aisles")
-      .select("id, label, layout, has_clip_strips, assignments(role, end_date, associates(name))")
+  const [{ data }, { data: spots, error: failed }, todays, items, { data: last }] = await Promise.all([
+    supabase.from("aisles").select(`${WALK_AISLE_COLUMNS}, department_id, assignments(role, end_date, associates(name))`)
       .eq("id", aisleId).eq("active", true).maybeSingle(),
     supabase.from("spots").select("id, kind, num, overhead_shelves, selling_shelves").eq("aisle_id", aisleId).eq("active", true).eq("other_department", ""),
     findDayWalk(supabase, aisleId, today()),
@@ -23,33 +25,24 @@ export default async function Walk({ params, searchParams }: PageProps<"/walk/[a
     supabase.from("walks").select("id, walked_on").eq("aisle_id", aisleId)
       .order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
-  if (!aisle) notFound();
-  const spots = sortSpots((data ?? []) as Spot[]);
-  const open = (aisle.assignments as unknown as { role: string; end_date: string | null; associates: { name: string } }[])
-    .filter((a) => !a.end_date);
+  if (!data) notFound();
+  if (failed) throw new Error(failed.message);
   // One walk a day: once today's has answers, this opens it for changes.
   if (todays?.answered) redirect(`/walks/${todays.id}/edit`);
-  const names = (role: string) => open.filter((a) => a.role === role).map((a) => a.associates.name).join(", ") || "none";
-  const openCount = items.length;
+  const aisle = data as unknown as Row;
+  const all = await loadWalkthroughs(supabase, aisle.department_id);
+  const names = (role: string) => aisle.assignments.filter((a) => a.role === role && !a.end_date).map((a) => a.associates.name).join(", ") || "none";
   const { error } = await searchParams;
 
   return (
-    <main className="page">
-      <header className="band">
-        <Back href="/walk" label="Aisles" />
-        <div>
-          <h1>Aisle {aisle.label} walk</h1>
-          <p className="muted">Main: {names("main")} · Support: {names("support")}</p>
+    <BayWalk key={aisle.id} aisle={walkAisle(aisle, (spots ?? []) as Spot[], all)} open={walkOpen(items)} bayView error={<Notice error={error} />}>
+      <div className="flex flex-col gap-1">
+        <p className="text-[15px]">Main: <strong>{names("main")}</strong>, support: <strong>{names("support")}</strong></p>
+        <div className="flex gap-5 font-semibold text-brand">
+          <Link href={`/aisles/${aisle.id}`} className="flex min-h-11 items-center">Aisle map</Link>
+          {last && <Link href={`/walks/${last.id}`} className="flex min-h-11 items-center">Last walk, {shortDate(last.walked_on)}</Link>}
         </div>
-      </header>
-      <Notice error={error} />
-      <Link href={`/aisles/${aisle.id}`} className="btn-light">Aisle map and bay view{openCount ? ` · ${openCount} open` : ""}</Link>
-      {last && <Link href={`/walks/${last.id}`} className="btn-light">Last walk ({shortDate(last.walked_on)})</Link>}
-      <WalkForm
-        aisle={{ id: aisle.id, label: aisle.label, oneRun: aisle.layout === "one_run" }}
-        bays={spots.map((s) => ({ id: s.id, code: spotCode(aisle.label, s.kind, s.num) }))}
-        checks={checksFor(spots, aisle.has_clip_strips).map((c) => ({ key: c.key, label: c.label, spots: spots.filter(c.applies) }))}
-      />
-    </main>
+      </div>
+    </BayWalk>
   );
 }

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { readPack, type Pack } from "@/lib/offline";
-import { WalkForm } from "./WalkForm";
+import { BayWalk } from "./BayWalk";
 
 /** The screen shown with no signal: pick an aisle and walk it. */
 export function OfflineWalk() {
@@ -26,12 +26,20 @@ export function OfflineWalk() {
 
   if (!ready) return null;
   const aisle = pack?.aisles.find((a) => a.id === aisleId);
+  if (aisle) return (
+    <BayWalk key={aisle.id} aisle={aisle} open={aisle.open}>
+      <div className="flex items-center justify-between gap-2 rounded-lg bg-ground px-3 py-1">
+        <span className="font-semibold">No signal</span>
+        <button type="button" className="min-h-11 cursor-pointer font-semibold text-brand" onClick={() => setAisleId("")}>Pick another aisle</button>
+      </div>
+    </BayWalk>
+  );
 
   return (
     <main className="page">
       <header className="band">
         <div>
-          <h1>{aisle ? `Aisle ${aisle.label} walk` : "No signal"}</h1>
+          <h1>No signal</h1>
           <p className="muted">You can walk aisles here. The map, bay view and other screens need signal.</p>
         </div>
       </header>
@@ -39,7 +47,7 @@ export function OfflineWalk() {
       {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
       <a href="/" className="btn-light">Try the app again</a>
       {!pack && <p className="card">Nothing is saved on this tablet yet. Open the app once with signal.</p>}
-      {pack && !aisle && (
+      {pack && (
         <>
           {pack.departments.length > 1 && (
             <div className="grid grid-cols-2 gap-1">
@@ -52,17 +60,14 @@ export function OfflineWalk() {
             </div>
           )}
           <h2>Which aisle?</h2>
-          <div className="grid grid-cols-4 gap-2">
-            {pack.aisles.filter((a) => a.departmentId === departmentId).map((a) => (
-              <button key={a.id} type="button" className="btn !min-h-16 text-xl" onClick={() => setAisleId(a.id)}>{a.label}</button>
+          <div className="grid grid-cols-2 gap-2.5">
+            {pack.aisles.filter((a) => a.departmentId === departmentId).reverse().map((a) => (
+              <button key={a.id} type="button" onClick={() => setAisleId(a.id)}
+                className="press flex min-h-24 cursor-pointer flex-col justify-between rounded-xl border-[1.5px] border-edge bg-white p-3.5 text-left leading-snug">
+                <span className="font-display text-[44px] font-bold leading-none"><span className="sr-only">Aisle </span>{a.label}</span><span>{a.open.length} open</span>
+              </button>
             ))}
           </div>
-        </>
-      )}
-      {aisle && (
-        <>
-          <button type="button" className="btn-light" onClick={() => setAisleId("")}>Pick another aisle</button>
-          <WalkForm key={aisle.id} aisle={aisle} checks={aisle.checks} />
         </>
       )}
     </main>

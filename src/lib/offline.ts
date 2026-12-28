@@ -1,20 +1,28 @@
-import type { Spot } from "./spots";
+import type { SentWalk, WalkOpen, WalkStop } from "./bay-walk";
 
-/** What the tablet keeps so walks can be done with no signal. No names are stored. */
-export type PackAisle = {
-  id: string; label: string; oneRun: boolean; departmentId: string;
-  checks: { key: string; label: string; spots: Spot[] }[];
+/** An aisle as it is walked: its stops in order, and how many come before turning back. */
+export type WalkAisle = {
+  id: string; label: string; oneRun: boolean; hasClipStrips: boolean; turn: number; stops: WalkStop[];
+  /** The aisle whose rack is on the left, and the one behind the right side. */
+  next: string | null; behind: string | null;
 };
-export type Pack = { savedAt: number; departments: { id: string; number: string; name: string }[]; aisles: PackAisle[] };
+
+/** What the tablet keeps so walks can be done with no signal. No names or typed notes are stored. */
+export type PackAisle = WalkAisle & { departmentId: string; open: WalkOpen[] };
+export const PACK_VERSION = 2;
+export type Pack = { version: number; savedAt: number; departments: { id: string; number: string; name: string }[]; aisles: PackAisle[] };
 
 export type Entries = Record<string, { status: string; note: string; spots: string[] }>;
 export type QueuedWalk = {
-  id: string; aisle: string; label: string; on: string; keys: string[]; entries: Entries;
+  id: string; aisle: string; label: string; on: string;
   /** When it was walked, so a late send takes its place in order. */
   at: string;
   /** Set when the server turned it down, so it is not retried on its own. */
   problem?: string;
-};
+} & (SentWalk | {
+  /** From the old form, saved before the app was updated. */
+  keys: string[]; entries: Entries;
+});
 
 export type SendResult = { status: "saved"; walk: string } | { status: "offline" | "locked" | "rejected" };
 
@@ -30,7 +38,10 @@ function read<T>(key: string, fallback: T): T {
   }
 }
 
-export const readPack = () => read<Pack | null>(PACK, null);
+export function readPack() {
+  const pack = read<Pack | null>(PACK, null);
+  return pack?.version === PACK_VERSION ? pack : null;
+}
 export const writePack = (pack: Pack) => { try { localStorage.setItem(PACK, JSON.stringify(pack)); } catch {} };
 export const readOutbox = () => read<QueuedWalk[]>(OUTBOX, []);
 

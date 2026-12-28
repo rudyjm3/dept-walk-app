@@ -90,7 +90,7 @@ export default async function MapPage({ params, searchParams }: PageProps<"/aisl
         {items.length ? <OpenList items={items} back={`/aisles/${aisle.id}`} byBay={byBay} /> : <p className="muted">Nothing open in this aisle.</p>}
       </section>
       <DoneList done={done} back={`/aisles/${aisle.id}`} />
-      <Link href={`/walk/${aisle.id}`} className="btn">Aisle walk form</Link>
+      <Link href={`/walk/${aisle.id}`} className="btn">Walk this aisle</Link>
     </main>
   );
 }

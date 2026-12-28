@@ -14,5 +14,5 @@ export function BackToWalk({ aisleId }: { aisleId: string }) {
   const saved = useSyncExternalStore(() => () => {}, read, () => "");
   const [aisle, path] = saved.split("|");
   if (aisle !== aisleId || !path) return null;
-  return <Link href={path} className="btn">Back to the walk form</Link>;
+  return <Link href={path} className="btn">Back to the walk</Link>;
 }

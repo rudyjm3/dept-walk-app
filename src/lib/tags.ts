@@ -11,10 +11,10 @@ export const TAG_COLORS = {
 
 const FAMILIES: Record<Exclude<keyof typeof TAG_COLORS, "other" | "carried">, string[]> = {
   safety: ["Safety issue"],
-  overhead: ["Overhead: tags missing", "Overhead: different product behind", "Overhead condition"],
+  overhead: ["Overhead: tags missing", "Different product behind", "Overhead condition", "Missing inventory tag", "Pull forward to show SKU"],
   stock: ["In stock / needs filling", "Out of stock", "Needs filling"],
-  signs: ["Shelf maintenance", "Signage", "Missing inventory tag", "Pull forward to show SKU", "Not striped", "Price sign missing", "Sign missing"],
-  location: ["Home and secondary locations", "No location", "Wrong location", "Old secondary location", "Not where mapped", "Not found on floor", "Not located", "Bear tag not located", "Wrong item"],
+  signs: ["Shelf maintenance", "Signage", "Not striped", "Price sign missing", "Sign missing"],
+  location: ["Wrong or no location", "No location", "Wrong location", "Old secondary location", "Not where mapped", "Not found on floor", "Not located", "Bear tag not located", "Wrong item"],
 };
 
 export function tagColor(label: string) {
@@ -23,5 +23,13 @@ export function tagColor(label: string) {
   return TAG_COLORS[family ?? "other"];
 }
 
-/** Items saved before signage got its own tag keep their old name in the database. */
-export const issueName = (label: string) => (label === "Shelf maintenance and signage" ? "Shelf maintenance" : label);
+/** Names used before, which older items still have in the database. */
+const RENAMED: Record<string, string> = {
+  "Shelf maintenance and signage": "Shelf maintenance",
+  "Overhead: different product behind": "Different product behind",
+  "Home and secondary locations": "Wrong or no location",
+  "Clip strips": "Clip strip",
+  "Wing stacks": "Wing stack",
+  "Clean and clear": "Clean-up needed",
+};
+export const issueName = (label: string) => RENAMED[label] ?? label;

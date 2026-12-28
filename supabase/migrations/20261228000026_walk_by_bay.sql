@@ -1,0 +1,184 @@
+-- Walking bay by bay instead of question by question. Each issue tag is a check, kept in the same
+-- tables as the old twelve questions, so results, reports and earlier walks go on working.
+-- Everything here is added beside what the deployed app uses.
+
+-- The bays and caps looked at on a walk, and the one note for each.
+create table public.walk_spots (
+  walk_id uuid not null,
+  spot_id uuid not null,
+  owner_id uuid not null default auth.uid(),
+  note text not null default '' check (length(note) <= 1000),
+  primary key (walk_id, spot_id),
+  foreign key (walk_id, owner_id) references public.walks (id, owner_id) on delete cascade,
+  foreign key (spot_id, owner_id) references public.spots (id, owner_id) on delete restrict
+);
+create index walk_spots_by_spot on public.walk_spots (spot_id);
+alter table public.walk_spots enable row level security;
+create policy owner_only on public.walk_spots for all to authenticated
+  using (owner_id = (select auth.uid())) with check (owner_id = (select auth.uid()));
+create policy not_while_locked on public.walk_spots as restrictive for all to authenticated
+  using (not (select public.session_locked())) with check (not (select public.session_locked()));
+revoke all on public.walk_spots from anon;
+grant select, insert, update, delete on public.walk_spots to authenticated;
+
+alter table public.walk_check_spots
+  -- What exactly is wrong, for a clip strip or wing stack tag.
+  add column issues text[] not null default '{}',
+  -- Open from before and still open on this walk, rather than tagged on it.
+  add column carried boolean not null default false;
+
+-- Every SKU on a flag as [{"sku", "description"}]. `sku` stays the first one, for the deployed app.
+alter table public.flags add column skus jsonb not null default '[]'
+  check (jsonb_typeof(skus) = 'array' and jsonb_array_length(skus) <= 20);
+
+/*
+ * Saves a walk done bay by bay: a new one, or with p_walk a correction of one.
+ *   p_checks: [{key, label, status, note}]
+ *   p_bays:   [{spot, note, tags: [{key, issues, open}]}], one for each bay looked at.
+ *             `open` marks a tag that was already open and still is.
+ *   p_fixed:  open items found fixed. In a correction, any this walk closed that is left out opens again.
+ */
+create function public.save_bay_walk(
+  p_client uuid, p_walk uuid, p_aisle uuid, p_on date, p_at timestamptz, p_checks jsonb, p_bays jsonb, p_fixed uuid[]
+) returns uuid
+language plpgsql set search_path = '' as $$
+declare
+  v_walk uuid := p_walk; v_aisle uuid := p_aisle; v_at timestamptz := least(coalesce(p_at, now()), now());
+  v_old_form boolean := false; v_check uuid; v_was text[]; v_spots uuid[]; v_issues text[]; v_label text; c jsonb; r record;
+begin
+  if p_walk is null then
+    perform pg_advisory_xact_lock(hashtextextended(p_client::text, 0));
+    perform pg_advisory_xact_lock(hashtextextended(p_aisle::text || ':' || p_on::text, 0));
+    select id into v_walk from public.walks where client_id = p_client;
+    if found then return v_walk; end if;
+    -- Fill in the walk that bay view started that day, if it has no answers yet.
+    select w.id into v_walk from public.walks w
+    where w.aisle_id = p_aisle and w.walked_on = p_on
+      and not exists (select 1 from public.walk_checks k where k.walk_id = w.id and k.status <> 'not_checked')
+    order by w.created_at desc limit 1;
+    if found then
+      update public.walks set client_id = p_client, created_at = v_at where id = v_walk;
+    else
+      insert into public.walks (aisle_id, walked_on, created_at, client_id)
+      values (p_aisle, p_on, v_at, p_client) returning id into v_walk;
+    end if;
+  else
+    select aisle_id, created_at into v_aisle, v_at from public.walks where id = p_walk for update;
+    if not found then raise exception 'Walk not found'; end if;
+    v_old_form := not exists (select 1 from public.walk_spots where walk_id = p_walk);
+  end if;
+
+  select coalesce(array_agg(id), '{}') into v_spots from public.spots where aisle_id = v_aisle;
+  select coalesce(array_agg(w.spot_id || ':' || k.check_key), '{}') into v_was
+  from public.walk_check_spots w join public.walk_checks k on k.id = w.walk_check_id
+  where k.walk_id = v_walk and not w.carried;
+
+  -- Items found fixed close first, so the same tag can be put on again as a new item.
+  update public.flags f set fixed_at = null, fixed_by = null
+  where p_walk is not null and f.spot_id = any (v_spots) and f.fixed_by = 'walk' and f.fixed_at = v_at
+    and not f.id = any (p_fixed)
+    and not exists (select 1 from public.flags o where o.spot_id = f.spot_id and o.place = f.place and o.fixed_at is null);
+  update public.flags f set fixed_at = v_at, fixed_by = 'walk'
+  where f.id = any (p_fixed) and f.fixed_at is null and f.spot_id = any (v_spots);
+
+  -- A tag taken off was a mistake, unless a later walk has it too.
+  delete from public.flags f using public.walk_check_spots w, public.walk_checks k
+  where k.walk_id = v_walk and w.walk_check_id = k.id and not w.carried
+    and f.spot_id = w.spot_id and f.place = 'walk:' || k.check_key and f.fixed_at is null
+    and not exists (
+      select 1 from jsonb_array_elements(p_bays) b, jsonb_array_elements(b->'tags') t
+      where (b->>'spot')::uuid = w.spot_id and t->>'key' = k.check_key)
+    and not exists (
+      select 1 from public.walk_check_spots lw join public.walk_checks lk on lk.id = lw.walk_check_id
+      join public.walks l on l.id = lk.walk_id
+      where lw.spot_id = f.spot_id and lk.check_key = k.check_key and l.created_at > v_at);
+
+  delete from public.walk_check_spots w using public.walk_checks k where k.walk_id = v_walk and w.walk_check_id = k.id;
+  delete from public.walk_spots where walk_id = v_walk;
+  -- A check that only had bays which are now off it has nothing left to fix.
+  update public.walk_checks k set status = 'ok'
+  where k.walk_id = v_walk and k.status = 'needs_work'
+    and exists (select 1 from unnest(v_was) x where split_part(x, ':', 2) = k.check_key);
+
+  for c in select * from jsonb_array_elements(p_checks) loop
+    -- A walk from the old form never said which bays were good, so it gets no new OK answers.
+    continue when v_old_form and c->>'status' <> 'needs_work';
+    insert into public.walk_checks (walk_id, check_key, status, note)
+    values (v_walk, c->>'key', c->>'status', coalesce(c->>'note', ''))
+    on conflict (walk_id, check_key) do update set status = excluded.status,
+      note = case when v_old_form and excluded.note = '' then public.walk_checks.note else excluded.note end;
+  end loop;
+
+  if not v_old_form then
+    insert into public.walk_spots (walk_id, spot_id, note)
+    select v_walk, (b->>'spot')::uuid, coalesce(b->>'note', '')
+    from jsonb_array_elements(p_bays) b where (b->>'spot')::uuid = any (v_spots)
+    on conflict do nothing;
+  end if;
+
+  for r in
+    select (b->>'spot')::uuid as spot, coalesce(b->>'note', '') as note, t->>'key' as key,
+      coalesce((t->>'open')::boolean, false) as carried, coalesce(t->'issues', '[]') as issues
+    from jsonb_array_elements(p_bays) b, jsonb_array_elements(b->'tags') t
+    where (b->>'spot')::uuid = any (v_spots)
+  loop
+    select id into v_check from public.walk_checks where walk_id = v_walk and check_key = r.key;
+    continue when not found;
+    select coalesce(array_agg(x), '{}') into v_issues from jsonb_array_elements_text(r.issues) x;
+    insert into public.walk_check_spots (walk_check_id, spot_id, issues, carried)
+    values (v_check, r.spot, v_issues, r.carried) on conflict do nothing;
+    continue when r.carried;
+
+    if v_issues = '{}' then
+      select c2->>'label' into v_label from jsonb_array_elements(p_checks) c2 where c2->>'key' = r.key;
+      v_issues := array[coalesce(v_label, r.key)];
+    end if;
+    if (r.spot || ':' || r.key) = any (v_was) then
+      -- Only the item itself changes: one already finished stays finished.
+      update public.flags f set issues = v_issues,
+        note = case when v_old_form and r.note = '' then f.note else r.note end
+      where f.spot_id = r.spot and f.place = 'walk:' || r.key and f.fixed_at is null;
+      continue;
+    end if;
+    -- Sent late: what was done by hand, or seen by another walk since, stands.
+    continue when exists (select 1 from public.flags d where d.spot_id = r.spot and d.place = 'walk:' || r.key
+        and d.fixed_by is distinct from 'walk' and d.fixed_at > v_at)
+      or exists (select 1 from public.walk_spots s join public.walks l on l.id = s.walk_id
+        where s.spot_id = r.spot and l.created_at > v_at);
+    insert into public.flags (spot_id, place, issues, note, created_at)
+    values (r.spot, 'walk:' || r.key, v_issues, r.note, case when p_walk is null then v_at else now() end)
+    on conflict (spot_id, place) where fixed_at is null do update set
+      issues = (select array_agg(distinct x) from unnest(public.flags.issues || excluded.issues) x),
+      note = case when excluded.note = '' then public.flags.note else excluded.note end;
+  end loop;
+  return v_walk;
+end $$;
+revoke execute on function public.save_bay_walk from public, anon;
+grant execute on function public.save_bay_walk to authenticated;
+
+-- Deleting a walk done bay by bay also reopens what it found fixed, whichever screen the item came from.
+create function public.delete_bay_walk(p_walk uuid, p_zone text) returns void
+language plpgsql set search_path = '' as $$
+declare v_aisle uuid; v_at timestamptz;
+begin
+  select aisle_id, created_at into v_aisle, v_at from public.walks where id = p_walk for update;
+  if not found then raise exception 'Walk not found'; end if;
+  if exists (select 1 from public.walk_spots where walk_id = p_walk) then
+    -- A later walk that looked at the bay has seen it fixed: the closing is that walk's now.
+    update public.flags f set fixed_at = coalesce((
+        select min(l.created_at) from public.walk_spots s join public.walks l on l.id = s.walk_id
+        where s.spot_id = f.spot_id and l.created_at > v_at), 'infinity')
+    where f.fixed_by = 'walk' and f.fixed_at = v_at
+      and f.spot_id in (select id from public.spots where aisle_id = v_aisle);
+    update public.flags f set fixed_at = null, fixed_by = null
+    where f.fixed_by = 'walk' and f.fixed_at = 'infinity'
+      and f.spot_id in (select id from public.spots where aisle_id = v_aisle)
+      and not exists (select 1 from public.flags o where o.spot_id = f.spot_id and o.place = f.place and o.fixed_at is null);
+    update public.flags f set fixed_at = v_at
+    where f.fixed_by = 'walk' and f.fixed_at = 'infinity'
+      and f.spot_id in (select id from public.spots where aisle_id = v_aisle);
+  end if;
+  perform public.delete_walk_day(p_walk, p_zone);
+end $$;
+revoke execute on function public.delete_bay_walk from public, anon;
+grant execute on function public.delete_bay_walk to authenticated;

@@ -1,10 +1,10 @@
-export const SHELF_ISSUES = [
-  "Missing inventory tag", "Pull forward to show SKU", "Not striped",
-  "Safety issue", "Out of stock", "Shelf maintenance", "Signage",
-];
-export const STRIP_ISSUES = [
-  "Needs filling", "Needs fixing", "Not located", "Wrong item", "Price sign missing", "Needs to be removed",
-];
+import { WALK_TAGS, walkTag } from "./walk-tags";
+
+const group = (name: string) => WALK_TAGS.filter((t) => t.group === name).map((t) => t.label);
+/** The same tags as on a walk, so a mark in bay view adds the exact spot to what a walk found. */
+export const OVERHEAD_ISSUES = [...group("Overhead"), "Safety issue"];
+export const SHELF_ISSUES = [...group("Shelves"), "Clean-up needed", "Safety issue"];
+export const STRIP_ISSUES = walkTag("clip_strips")!.issues!;
 export const STACK_ISSUES = [
   "No location", "Needs filling", "Needs to be removed", "Wrong location",
   "Old secondary location", "Not where mapped", "Sign missing", "Not found on floor",
@@ -13,7 +13,7 @@ export const STACK_ISSUES = [
 export function issuesFor(place: string): string[] {
   if (place.startsWith("strip:")) return STRIP_ISSUES;
   if (place.startsWith("stack:")) return STACK_ISSUES;
-  return SHELF_ISSUES;
+  return place.startsWith("shelf:oh") ? OVERHEAD_ISSUES : SHELF_ISSUES;
 }
 
 /** 'oh2' is the second overhead shelf, 's1' the bottom selling shelf. */
