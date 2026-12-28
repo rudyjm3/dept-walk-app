@@ -39,8 +39,8 @@ export async function loadBay(supabase: SupabaseClient, spotId: string) {
 
 export type Places = { department: string; aisles: { id: string; label: string; spots: { id: string; code: string }[] }[] };
 
-/** Every bay and end cap of the department that a clip strip or wing stack can go on. */
-export async function loadPlaces(supabase: SupabaseClient, departmentId: string): Promise<Places> {
+/** Every bay and end cap of the department that a clip strip or wing stack can go on, and wherever it is now. */
+export async function loadPlaces(supabase: SupabaseClient, departmentId: string, now: string): Promise<Places> {
   const [{ data: department }, { data: aisles, error }] = await Promise.all([
     supabase.from("departments").select("number").eq("id", departmentId).maybeSingle(),
     supabase.from("aisles").select("id, label, spots(id, kind, num, active, other_department)").eq("department_id", departmentId).eq("active", true),
@@ -50,7 +50,7 @@ export async function loadPlaces(supabase: SupabaseClient, departmentId: string)
     department: String(department?.number ?? ""),
     aisles: sortAisles((aisles ?? []) as { id: string; label: string; spots: (Spot & { active: boolean })[] }[]).map((a) => ({
       id: a.id, label: a.label,
-      spots: sortSpots(a.spots.filter((s) => s.active && !s.other_department && (s.kind === "bay" || s.kind === "end_cap")))
+      spots: sortSpots(a.spots.filter((s) => s.active && !s.other_department && (s.kind !== "side_cap" || s.id === now)))
         .map((s) => ({ id: s.id, code: spotCode(a.label, s.kind, s.num) })),
     })).filter((a) => a.spots.length),
   };

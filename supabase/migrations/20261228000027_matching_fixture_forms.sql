@@ -35,7 +35,8 @@ begin
     select 1 from public.spots a join public.aisles aa on aa.id = a.aisle_id,
                   public.spots b join public.aisles bb on bb.id = b.aisle_id
     where a.id = p_from and b.id = p_to and b.active and b.other_department = ''
-      and b.kind in ('bay', 'end_cap') and aa.department_id = bb.department_id
+      -- One already on a side cap can be changed there, or moved off it.
+      and (b.kind in ('bay', 'end_cap') or b.id = v_spot) and aa.department_id = bb.department_id
   ) then raise exception 'That spot is not in the same department.'; end if;
 
   if p_kind = 'strip' then

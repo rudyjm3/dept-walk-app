@@ -36,7 +36,7 @@ export default async function FixturePage({ params, searchParams }: PageProps<"/
 
   if (loadError) throw new Error(loadError.message);
   const current = ((data ?? []) as Flag[])[0];
-  const places = await loadPlaces(supabase, spot.aisles.department_id);
+  const places = await loadPlaces(supabase, spot.aisles.department_id, spot.id);
   const { error } = await searchParams;
   const here = `/fixtures/${kind}/${id}`;
   const code = spotCode(spot.aisles.label, spot.kind, spot.num);

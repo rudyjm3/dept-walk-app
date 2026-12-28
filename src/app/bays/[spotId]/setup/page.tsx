@@ -14,7 +14,7 @@ export default async function BaySetup({ params, searchParams }: PageProps<"/bay
   const supabase = await pageUser();
   const { spot, strips, stacks, types } = await loadBay(supabase, spotId);
   const cap = spot.kind === "side_cap";
-  const places = cap ? null : await loadPlaces(supabase, spot.aisles.department_id);
+  const places = cap ? null : await loadPlaces(supabase, spot.aisles.department_id, spot.id);
   const { error } = await searchParams;
   const code = spotCode(spot.aisles.label, spot.kind, spot.num);
 
