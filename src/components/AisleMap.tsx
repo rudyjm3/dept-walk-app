@@ -1,10 +1,11 @@
 import { Link } from "@/components/Link";
-import { Fragment } from "react";
-import { fixtureConflicts, stripLabel, type Flag, type Stack, type Strip, type WingType } from "@/lib/fixtures";
+import { Fragment, type ReactNode } from "react";
+import { fixtureConflicts, stripLabel, type Stack, type Strip, type WingType } from "@/lib/fixtures";
 import { columns, type AisleShape } from "@/lib/layout";
 import { CUT_FEET, FEET } from "@/lib/dept-map";
 import { byPost } from "@/lib/posts";
 import { spotCode, type Spot } from "@/lib/spots";
+import { spotTone, type MapFlag } from "@/lib/spot-tone";
 import { StackMark, StripMark } from "./Marks";
 
 type Props = {
@@ -13,7 +14,7 @@ type Props = {
   strips: Strip[];
   stacks: Stack[];
   types: WingType[];
-  flags: Pick<Flag, "spot_id" | "place">[];
+  flags: MapFlag[];
   mappedColor: string;
   nextRack: { label: string; caps: Spot[] } | null;
   /** How long every aisle of the department is, in feet, so each one's map is the same length. */
@@ -33,26 +34,25 @@ const px = (feet: number) => feet * PX;
 export function AisleMap({ aisle, spots, strips, stacks, types, flags, mappedColor, nextRack, feet, behind }: Props) {
   const find = (kind: Spot["kind"], num: number) => spots.find((s) => s.kind === kind && s.num === num);
   const flagged = (place: string) => flags.some((f) => f.place === place);
-  const count = (id: string) => flags.filter((f) => f.spot_id === id).length;
 
-  const tile = (spot: Spot, className: string, label = aisle.label, text?: string) => {
+  const tile = (spot: Spot, className: string, label = aisle.label, text?: ReactNode) => {
     // Another department's bay: kept for orientation, not ours to open.
     if (spot.other_department) {
       return (
         <div key={spot.id} role="img" aria-label={`${spotCode(label, spot.kind, spot.num)}, belongs to ${spot.other_department}`}
-          className="flex h-full min-w-0 flex-col items-center justify-center overflow-hidden rounded-lg border border-dashed border-edge bg-shade text-center text-[13px] font-bold leading-tight text-muted">
+          className="flex h-full min-w-0 flex-col items-center justify-center overflow-hidden rounded-lg border border-dashed border-edge bg-shade text-center font-display text-[17px] font-bold leading-tight text-muted">
           {text ?? spotCode(label, spot.kind, spot.num)}
           <span className="text-[10px] font-semibold">{spot.other_department}</span>
         </div>
       );
     }
-    const n = count(spot.id);
+    const { open: n, tile: tone, count } = spotTone(flags, spot);
     const warn = fixtureConflicts(strips.filter((s) => s.spot_id === spot.id), stacks.filter((s) => s.spot_id === spot.id));
     return (
-      <Link key={spot.id} href={`/bays/${spot.id}`} aria-label={spotCode(label, spot.kind, spot.num)}
-        className={`flex h-full min-w-0 items-center justify-center gap-1 rounded-lg border text-[13px] font-bold ${n ? "!border-2 !border-warn" : "border-line"} ${className}`}>
+      <Link key={spot.id} href={`/bays/${spot.id}`} aria-label={`${spotCode(label, spot.kind, spot.num)}${n ? `, ${n} open` : ""}`}
+        className={`relative flex h-full min-w-0 items-center justify-center gap-1 rounded-lg border font-display text-[18px] font-bold leading-none ${tone} ${className}`}>
         {text ?? spotCode(label, spot.kind, spot.num)}
-        {n > 0 && <span className="rounded bg-warn px-1 text-[10px] text-white">{n}</span>}
+        {n > 0 && <span className={`rounded-sm px-1 font-sans text-[11px] leading-4 ${count} ${spot.kind === "side_cap" ? "absolute -right-1 -top-2" : ""}`}>{n}</span>}
         {warn.length > 0 && <span role="img" aria-label={warn.join(". ")} className="rounded bg-danger px-1 text-[10px] text-white">!</span>}
       </Link>
     );
@@ -103,7 +103,7 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, mappedCol
       const above = i === nums.length - 1 || (!shared(i + 1) && posts[i + 1].some((x) => x.bay === num)) ? posts[i + 1] : [];
       return (
         <div key={num} className="relative min-h-0 flex-1 basis-0">
-          {tile(spot, "flex-col bg-white")}
+          {tile(spot, "flex-col")}
           {mine.map((s) => stripLink(s, `absolute z-10 ${side} ${up(num, s.post) ? "-top-1.5" : "-bottom-1.5"}`))}
           {row(below, false)}
           {row(above, true)}
@@ -115,7 +115,7 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, mappedCol
   // Caps carry their markers along the face you stand at. Front caps (and the one past a
   // walk-through) are faced from below, so their left post is on the screen left; others mirror.
   const hung = (spot: Spot) => strips.some((s) => s.spot_id === spot.id) || stacks.some((s) => s.spot_id === spot.id);
-  const capTile = (spot: Spot, fromBelow: boolean, width: string, className: string, label?: string, text?: string) => {
+  const capTile = (spot: Spot, fromBelow: boolean, width: string, className: string, label?: string, text?: ReactNode) => {
     const group = (post: Strip["post"]) => (
       <span className="flex gap-0.5">
         {strips.filter((s) => s.spot_id === spot.id && s.post === post).map((s) => stripLink(s, "flex items-center", 24))}
@@ -123,7 +123,7 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, mappedCol
       </span>
     );
     return (
-      <div key={spot.id} className={`relative min-w-0 ${width}`}>
+      <div key={spot.id} className={`min-w-0 ${width}`}>
         {tile(spot, className, label, text)}
         {hung(spot) && (
           <div className={`absolute inset-x-0 z-10 flex items-center justify-between ${fromBelow ? "-bottom-5" : "-top-5"}`}>
@@ -154,9 +154,12 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, mappedCol
     const sideCap = sideNum ? find("side_cap", sideNum) : undefined;
     if (!found && !sideCap) return null;
     const fromBelow = position === "front" || position === "afterCut";
-    const cap = found ? capTile(found.cap, fromBelow, "flex-1", "bg-ink text-white !border-ink", found.label) : <span className="flex-1" />;
-    const edge = sideCap ? capTile(sideCap, fromBelow, "w-9 flex-none", "bg-white !text-xs", aisle.label, `SC${sideCap.num}`) : null;
-    return <div className="flex h-full gap-1">{isLeft(side) ? <>{cap}{edge}</> : <>{edge}{cap}</>}</div>;
+    const cap = found ? capTile(found.cap, fromBelow, "relative w-full", "", found.label)
+      : <span className="w-full rounded-lg border border-dashed border-edge bg-shade" />;
+    // The side cap is slim and stands round the corner, on the walkway side.
+    const edge = sideCap && capTile(sideCap, fromBelow, `absolute inset-y-0 w-[30px] ${isLeft(side) ? "left-full ml-1" : "right-full mr-1"}`,
+      "flex-col !gap-0 !text-[16px]", aisle.label, <><span>SC</span><span>{sideCap.num}</span></>);
+    return <div className="relative flex h-full">{cap}{edge}</div>;
   };
 
   // The bays of one side, with the back of the rack behind them, away from the walkway.

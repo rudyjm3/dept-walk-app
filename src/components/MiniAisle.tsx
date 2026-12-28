@@ -1,0 +1,37 @@
+import { Link } from "@/components/Link";
+import { isSafety, type MapFlag } from "@/lib/spot-tone";
+import type { Spot } from "@/lib/spots";
+
+type Props = {
+  aisle: { id: string; label: string; layout: string };
+  bays: Spot[];
+  flags: MapFlag[];
+  /** Everything open in the aisle, caps and notes included. */
+  open: number;
+  walked: boolean;
+};
+
+/** One aisle on the home screen: its two sides as rows of small bays, as on the department map. */
+export function MiniAisle({ aisle, bays, flags, open, walked }: Props) {
+  const rows = aisle.layout === "one_run" ? [bays] : [bays.filter((b) => b.num % 2 === 0), bays.filter((b) => b.num % 2 === 1)];
+  const color = (bay: Spot) => {
+    if (bay.other_department) return "bg-shade";
+    const mine = flags.filter((f) => f.spot_id === bay.id);
+    if (mine.length) return mine.some(isSafety) ? "bg-danger" : "bg-amber";
+    return walked ? "bg-[#9db4c9]" : "bg-white shadow-[inset_0_0_0_1px_#9db4c9]";
+  };
+  return (
+    <Link href={`/walk/${aisle.id}`} aria-label={`Aisle ${aisle.label}, ${walked ? "walked" : "to walk"}, ${open} open`} className="press flex min-h-[50px] items-center gap-3">
+      <span className="min-w-[30px] font-display text-[28px] font-bold leading-none">{aisle.label}</span>
+      <span aria-hidden className="flex min-w-0 flex-1 flex-col gap-0.5">
+        {rows.map((row, i) => (
+          <span key={i} className="flex gap-0.5">{row.map((bay) => <span key={bay.id} className={`h-[15px] min-w-0 flex-1 ${color(bay)}`} />)}</span>
+        ))}
+      </span>
+      <span className="w-[62px] text-sm font-semibold leading-tight">
+        <span className={walked ? "" : "text-brand"}>{walked ? "Walked" : "To walk"}</span><br />
+        <span className="font-medium text-muted">{open} open</span>
+      </span>
+    </Link>
+  );
+}
