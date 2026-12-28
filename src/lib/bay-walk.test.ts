@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { leftOver } from "./absorb";
+import { leftOver, splitAbsorbed } from "./absorb";
 import { counts, EMPTY_WALK, tidy, toSend, walkOpen, type BayWalk, type WalkOpen } from "./bay-walk";
 import { fromFlag } from "./open-items";
 import { bayWalkRows } from "./save-bay-walk";
@@ -124,4 +124,11 @@ it("bay view takes over only the same problem from a walk's item", () => {
   expect(leftOver({ place: "walk:needs_filling", issues: ["Needs filling"] }, "strip:x", ["Needs filling"])).toEqual(["Needs filling"]);
   expect(leftOver({ place: "walk:clip_strips", issues: ["Needs filling", "Wrong item"] }, "strip:x", ["Needs filling"])).toEqual(["Wrong item"]);
   expect(leftOver({ place: "walk:clip_strips", issues: ["Needs filling"] }, "shelf:s1:0", ["Needs filling"])).toEqual(["Needs filling"]);
+});
+
+it("a bay view mark gives back what it no longer covers", () => {
+  const took = { place: "walk:clip_strips", issues: ["Needs filling", "Not located"], note: "", created_at: "2026-12-20" };
+  const got = splitAbsorbed([took], ["Not located", "Wrong item"]);
+  expect([got.kept[0].issues, got.given[0].issues]).toEqual([["Not located"], ["Needs filling"]]);
+  expect(splitAbsorbed([took], took.issues).given).toEqual([]);
 });

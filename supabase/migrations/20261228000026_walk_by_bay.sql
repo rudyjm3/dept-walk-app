@@ -72,6 +72,25 @@ language sql stable set search_path = '' as $$
 revoke execute on function public.walk_item_stands from public, anon;
 grant execute on function public.walk_item_stands to authenticated;
 
+-- When the walk that found something no longer has it, the next walk that saw it still open is the one that
+-- found it, so the item goes with that walk in turn. `p_marks` are "spot:check".
+create function public.pass_on_marks(p_marks text[], p_walk uuid) returns void
+language sql set search_path = '' as $$
+  update public.walk_check_spots w set carried = false
+  from (
+    select distinct on (m.spot_id, k.check_key) m.walk_check_id, m.spot_id, m.carried
+    from public.walk_check_spots m
+    join public.walk_checks k on k.id = m.walk_check_id join public.walks x on x.id = k.walk_id
+    where (m.spot_id || ':' || k.check_key) = any (p_marks) and x.id is distinct from p_walk
+      and not exists (select 1 from public.flags d
+        where d.spot_id = m.spot_id and d.place = 'walk:' || k.check_key and d.fixed_at > x.created_at)
+    -- One that tagged it itself comes first, and then there is nothing to pass on.
+    order by m.spot_id, k.check_key, m.carried, x.created_at
+  ) heir
+  where heir.carried and w.walk_check_id = heir.walk_check_id and w.spot_id = heir.spot_id $$;
+revoke execute on function public.pass_on_marks from public, anon;
+grant execute on function public.pass_on_marks to authenticated;
+
 /*
  * Saves a walk done bay by bay: a new one, or with p_walk a correction of one.
  *   p_checks: [{key, label, status, note, note_open, fixed}]
@@ -211,6 +230,9 @@ begin
       issues = (select array_agg(distinct x) from unnest(public.flags.issues || excluded.issues) x),
       note = case when excluded.note = '' then public.flags.note else excluded.note end;
   end loop;
+  perform public.pass_on_marks(array(select x from unnest(v_was) x where not exists (
+    select 1 from public.walk_check_spots w join public.walk_checks k on k.id = w.walk_check_id
+    where k.walk_id = v_walk and not w.carried and w.spot_id || ':' || k.check_key = x)), v_walk);
   -- An item this walk no longer tags, but another does, keeps only what that one found.
   update public.flags f set issues = public.walk_item_issues(f.spot_id, substr(f.place, 6))
   where f.fixed_at is null and f.place in ('walk:clip_strips', 'walk:wing_stacks') and (f.spot_id || ':' || substr(f.place, 6)) = any (v_was);
@@ -262,6 +284,7 @@ begin
   select coalesce(array_agg(w.spot_id || ':' || k.check_key), '{}') into v_marks
   from public.walk_check_spots w join public.walk_checks k on k.id = w.walk_check_id where k.walk_id = p_walk and not w.carried;
   delete from public.walks where id = p_walk;
+  perform public.pass_on_marks(v_marks, p_walk);
   -- An item other walks marked too keeps only what they found.
   update public.flags f set issues = public.walk_item_issues(f.spot_id, substr(f.place, 6))
   where f.fixed_at is null and f.place in ('walk:clip_strips', 'walk:wing_stacks') and (f.spot_id || ':' || substr(f.place, 6)) = any (v_marks);

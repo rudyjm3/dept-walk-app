@@ -16,25 +16,49 @@ export function leftOver(item: Pick<Found, "place" | "issues">, place: string, i
   return item.issues.filter((i) => !issues.includes(issueName(i)));
 }
 
+type Absorbed = { place: string; issues: string[]; note: string; created_at: string };
+
+/** Splits what a mark took over into what it still covers with `issues`, and what goes back to the walk's own item. */
+export function splitAbsorbed(absorbed: Absorbed[], issues: string[]) {
+  const part = (keep: boolean) => absorbed.map((a) => ({ ...a, issues: a.issues.filter((i) => issues.includes(issueName(i)) === keep) })).filter((a) => a.issues.length);
+  return { kept: part(true), given: part(false) };
+}
+
 /**
  * A mark in bay view adds the exact spot to what the walk found there, instead of a second item for it.
- * The new mark keeps its own date but takes over how long it has been open, and the walk's note when it has none of its own.
+ * The new mark keeps its own date but takes over how long it has been open, and the walk's note when it
+ * has none of its own. Changed so it no longer covers something it took over, it gives that back.
  */
 export async function absorbWalkItems(supabase: SupabaseClient, flag: string, spot: string, place: string, issues: string[]) {
-  const { data } = await supabase.from("flags").select("id, place, issues, note, created_at, open_since")
-    .eq("spot_id", spot).like("place", "walk:%").is("fixed_at", null);
-  const taken = ((data ?? []) as Found[]).map((f) => ({ f, left: leftOver(f, place, issues) })).filter(({ f, left }) => left.length < f.issues.length);
-  if (!taken.length) return;
-  const { data: mine } = await supabase.from("flags").select("note, created_at, open_since, absorbed").eq("id", flag).maybeSingle();
+  const [{ data }, { data: mine }] = await Promise.all([
+    supabase.from("flags").select("id, place, issues, note, created_at, open_since").eq("spot_id", spot).like("place", "walk:%").is("fixed_at", null),
+    supabase.from("flags").select("note, created_at, absorbed").eq("id", flag).maybeSingle(),
+  ]);
   if (!mine) return;
-  const since = (f: { created_at: string; open_since: string | null }) => f.open_since ?? f.created_at;
-  const oldest = [since(mine as unknown as Found), ...taken.map(({ f }) => since(f))].sort()[0];
-  // Remembered with the mark, so deleting its day gives them back to the walk.
-  const took = taken.map(({ f, left }) => ({ place: f.place, issues: f.issues.filter((i) => !left.includes(i)), note: f.note, created_at: since(f) }));
-  const { error } = await supabase.from("flags")
-    .update({ open_since: oldest, absorbed: [...((mine.absorbed ?? []) as unknown[]), ...took], note: mine.note || taken.find(({ f }) => f.note)?.f.note || "" }).eq("id", flag);
+  const items = (data ?? []) as Found[];
+  const { kept, given } = splitAbsorbed((mine.absorbed ?? []) as Absorbed[], issues);
+  const taken = items.map((f) => ({ f, left: leftOver(f, place, issues) })).filter(({ f, left }) => left.length < f.issues.length);
+  if (!taken.length && !given.length) return;
+
+  const took = taken.map(({ f, left }) => ({ place: f.place, issues: f.issues.filter((i) => !left.includes(i)), note: f.note, created_at: f.open_since ?? f.created_at }));
+  // Remembered with the mark, so deleting its day gives them back to the walk too.
+  const absorbed = [...kept, ...took];
+  const { error } = await supabase.from("flags").update({
+    absorbed, open_since: absorbed.length ? [mine.created_at as string, ...absorbed.map((a) => a.created_at)].sort()[0] : null,
+    note: mine.note || taken.find(({ f }) => f.note)?.f.note || "",
+  }).eq("id", flag);
   if (error) return;
   await Promise.all(taken.map(({ f, left }) => (left.length
     ? supabase.from("flags").update({ issues: left }).eq("id", f.id)
     : supabase.from("flags").delete().eq("id", f.id))));
+  for (const a of given) await giveBack(supabase, spot, a);
+}
+
+/** Puts back a walk's own item, if a walk that found it is still there. */
+async function giveBack(supabase: SupabaseClient, spot: string, a: Absorbed) {
+  const { data: stands } = await supabase.rpc("walk_item_stands", { p_spot: spot, p_key: a.place.slice(5), p_walk: "00000000-0000-0000-0000-000000000000" });
+  if (!stands) return;
+  const { data: open } = await supabase.from("flags").select("id, issues").eq("spot_id", spot).eq("place", a.place).is("fixed_at", null).maybeSingle();
+  if (open) await supabase.from("flags").update({ issues: [...new Set([...open.issues, ...a.issues])] }).eq("id", open.id);
+  else await supabase.from("flags").insert({ spot_id: spot, ...a });
 }
