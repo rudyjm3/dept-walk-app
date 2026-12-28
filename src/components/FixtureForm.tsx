@@ -170,7 +170,8 @@ export function FixtureForm({ kind, it, types, places, spot, side, line, back, o
                 // The desk has one place to stand things, so it needs no choosing.
                 setTo(e.target.value === here?.id ? spot : next?.desk ? next.spots[0]?.id ?? "" : "");
               }}>
-                {places.aisles.map((a) => <option key={a.id} value={a.id}>{a.desk ? aisleName(a.label) : a.label}</option>)}
+                {/* Clip strips hang on posts, and the desk has none. */}
+                {places.aisles.filter((a) => !strip || !a.desk).map((a) => <option key={a.id} value={a.id}>{a.desk ? aisleName(a.label) : a.label}</option>)}
               </select>
             </label>
             <label className="field">{desk ? "Location" : "Bay or end cap"}

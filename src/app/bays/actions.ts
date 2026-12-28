@@ -91,8 +91,9 @@ export async function saveFixture(form: FormData): Promise<SaveResult> {
   if (start && end && end < start) return { error: "The end date is before the start date." };
   if (!to) return { error: "Choose a bay or end cap." };
   // Several stand along the paint desk, so there it is no conflict, and each has its place in the line.
-  const { data: target } = strip ? { data: null } : await supabase.from("spots").select("aisles(layout)").eq("id", to).maybeSingle();
+  const { data: target } = await supabase.from("spots").select("aisles(layout)").eq("id", to).maybeSingle();
   const desk = (target?.aisles as unknown as { layout: string } | undefined)?.layout === "desk";
+  if (strip && desk) return { error: "Clip strips hang on a bay or end cap. The paint desk has no posts for them." };
   const lineNo = Number(text(form, "line_no"));
   const { data, error } = await supabase.rpc("save_fixture", {
     p_kind: strip ? "strip" : "stack", p_id: id, p_from: from, p_to: to, p_side: text(form, "side") === "right" ? "right" : "left",
