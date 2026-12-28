@@ -137,7 +137,7 @@ create function public.save_bay_walk(
 language plpgsql set search_path = '' as $$
 declare
   v_walk uuid := p_walk; v_aisle uuid := p_aisle; v_at timestamptz := least(coalesce(p_at, now()), now());
-  v_old_form boolean := false; v_check uuid; v_was text[]; v_had text[]; v_spots uuid[]; v_issues text[]; v_label text; c jsonb; r record;
+  v_old_form boolean := false; v_check uuid; v_was text[]; v_had text[]; v_said text[]; v_exact text; v_spots uuid[]; v_issues text[]; v_label text; c jsonb; r record;
 begin
   if p_walk is null then
     perform pg_advisory_xact_lock(hashtextextended(p_client::text, 0));
@@ -165,6 +165,9 @@ begin
   from public.walk_check_spots w join public.walk_checks k on k.id = w.walk_check_id
   where k.walk_id = v_walk and not w.carried;
 
+  select coalesce(array_agg(w.spot_id || ':' || k.check_key || ':' || i), '{}') into v_said
+  from public.walk_check_spots w join public.walk_checks k on k.id = w.walk_check_id, unnest(w.issues) i
+  where k.walk_id = v_walk and not w.carried;
   select coalesce(array_agg(distinct k.check_key), '{}') into v_had
   from public.walk_check_spots w join public.walk_checks k on k.id = w.walk_check_id where k.walk_id = v_walk;
 
@@ -232,6 +235,7 @@ begin
     values (v_check, r.spot, v_issues, r.carried) on conflict do nothing;
     continue when r.carried;
 
+    v_exact := case r.key when 'clip_strips' then 'strip:%' when 'wing_stacks' then 'stack:%' else 'shelf:%' end;
     if v_issues = '{}' then
       select c2->>'label' into v_label from jsonb_array_elements(p_checks) c2 where c2->>'key' = r.key;
       v_issues := array[coalesce(v_label, r.key)];
@@ -246,6 +250,14 @@ begin
           join public.walks l on l.id = lk.walk_id
           where lw.spot_id = r.spot and lk.check_key = r.key and not lw.carried and l.created_at > v_at) then f.note else r.note end
       where f.spot_id = r.spot and f.place = 'walk:' || r.key and f.fixed_at is null;
+      -- Its item is done, or bay view has it: a problem added in this correction still needs one.
+      if not found and r.key in ('clip_strips', 'wing_stacks') then
+        insert into public.flags (spot_id, place, issues, note)
+        select r.spot, 'walk:' || r.key, array_agg(i), r.note from unnest(v_issues) i
+        where i <> all (array['Clip strip', 'Wing stack']) and not (r.spot || ':' || r.key || ':' || i) = any (v_said)
+          and not exists (select 1 from public.flags b where b.spot_id = r.spot and b.fixed_at is null and b.place like v_exact and i = any (b.issues))
+        having count(*) > 0;
+      end if;
       continue;
     end if;
     -- Sent late: what was done by hand, or seen by another walk since, stands.
@@ -253,11 +265,16 @@ begin
         and d.fixed_by is distinct from 'walk' and d.fixed_at > v_at)
       or exists (select 1 from public.walk_spots s join public.walks l on l.id = s.walk_id
         where s.spot_id = r.spot and l.created_at > v_at);
-    -- What bay view has at its exact place, open or fixed since the walk, is not added a second time.
+    -- What bay view has at its exact place, open or fixed since the walk, is not added a second time. An open
+    -- mark notes that it stands for this walk's finding too, as it would had the walk come first.
+    update public.flags b set
+      open_since = least(coalesce(b.open_since, b.created_at), v_at),
+      absorbed = b.absorbed || jsonb_build_object('place', 'walk:' || r.key, 'note', r.note, 'created_at', v_at,
+        'issues', (select jsonb_agg(i) from unnest(v_issues) i where i = any (b.issues)))
+    where b.spot_id = r.spot and b.fixed_at is null and b.place like v_exact and b.issues && v_issues;
     select coalesce(array_agg(i), '{}') into v_issues from unnest(v_issues) i
     where not exists (select 1 from public.flags b
-      where b.spot_id = r.spot and (b.fixed_at is null or b.fixed_at > v_at) and i = any (b.issues)
-        and b.place like case r.key when 'clip_strips' then 'strip:%' when 'wing_stacks' then 'stack:%' else 'shelf:%' end);
+      where b.spot_id = r.spot and (b.fixed_at is null or b.fixed_at > v_at) and i = any (b.issues) and b.place like v_exact);
     continue when v_issues = '{}';
     insert into public.flags (spot_id, place, issues, note, created_at)
     values (r.spot, 'walk:' || r.key, v_issues, r.note, case when p_walk is null then v_at else now() end)
