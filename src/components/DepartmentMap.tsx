@@ -196,6 +196,8 @@ export function DepartmentMap({ blocks, desk, strips, stacks, types, flags, stat
   const first = Math.max(0, set.indexOf(true));
   const [before, around, after] = [blocks.slice(0, first), blocks.slice(first, set.lastIndexOf(true) + 1), blocks.slice(set.includes(true) ? set.lastIndexOf(true) + 1 : 0)];
   const back = Math.min(...around.flatMap((b) => (b.type === "rack" ? [b.indent] : [])));
+  // It needs two racks behind it and three clear bays in front of all of them; until then it is drawn below the aisles.
+  const fits = back >= 3 && around.filter((b) => b.type === "rack").length > 1;
   const block = (b: Block, i: number) => {
     if (b.type === "rack") return rack(b, i);
     // The aisle's name goes past whatever stands in front of the racks either side.
@@ -223,7 +225,7 @@ export function DepartmentMap({ blocks, desk, strips, stacks, types, flags, stat
           {around.length > 0 && (
             <div className="relative flex flex-col gap-1">
               {around.map((b, i) => block(b, i + first))}
-              {desk && (
+              {desk && fits && (
                 <div role="group" aria-label="Paint desk" className="absolute inset-y-0" style={{ left: wide(DESK_FEET.stacks).width, ...wide(back * FEET.bay - DESK_FEET.stacks - DESK_FEET.walkway) }}>
                   <PaintDesk spots={desk.spots} stacks={stacks} types={types} flags={flags} />
                 </div>
@@ -231,7 +233,7 @@ export function DepartmentMap({ blocks, desk, strips, stacks, types, flags, stat
             </div>
           )}
           {after.map((b, i) => block(b, i + first + around.length))}
-          {desk && !around.length && (
+          {desk && !fits && (
             <div className="relative ml-7 mb-6 mt-4 h-[242px] w-[130px]"><PaintDesk spots={desk.spots} stacks={stacks} types={types} flags={flags} /></div>
           )}
         </div>
