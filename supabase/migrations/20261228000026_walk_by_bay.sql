@@ -120,7 +120,7 @@ create function public.save_bay_walk(
 language plpgsql set search_path = '' as $$
 declare
   v_walk uuid := p_walk; v_aisle uuid := p_aisle; v_at timestamptz := least(coalesce(p_at, now()), now());
-  v_old_form boolean := false; v_check uuid; v_was text[]; v_spots uuid[]; v_issues text[]; v_label text; c jsonb; r record;
+  v_old_form boolean := false; v_check uuid; v_was text[]; v_had text[]; v_spots uuid[]; v_issues text[]; v_label text; c jsonb; r record;
 begin
   if p_walk is null then
     perform pg_advisory_xact_lock(hashtextextended(p_client::text, 0));
@@ -148,6 +148,9 @@ begin
   from public.walk_check_spots w join public.walk_checks k on k.id = w.walk_check_id
   where k.walk_id = v_walk and not w.carried;
 
+  select coalesce(array_agg(distinct k.check_key), '{}') into v_had
+  from public.walk_check_spots w join public.walk_checks k on k.id = w.walk_check_id where k.walk_id = v_walk;
+
   -- Items found fixed close first, so the same tag can be put on again as a new item.
   update public.flags f set fixed_at = null, fixed_by = null
   where p_walk is not null and f.spot_id = any (v_spots) and f.fixed_by = 'walk' and f.fixed_at = v_at
@@ -170,10 +173,10 @@ begin
 
   delete from public.walk_check_spots w using public.walk_checks k where k.walk_id = v_walk and w.walk_check_id = k.id;
   delete from public.walk_spots where walk_id = v_walk;
-  -- A check that only had bays which are now off it has nothing left to fix.
-  update public.walk_checks k set status = 'ok'
-  where k.walk_id = v_walk and k.status = 'needs_work'
-    and exists (select 1 from unnest(v_was) x where split_part(x, ':', 2) = k.check_key);
+  -- A check that only had bays which are now off it has nothing left to fix, whether this walk tagged
+  -- them or found them open. It is no answer to an aisle note that was open beside it.
+  update public.walk_checks k set status = case when k.note_open then 'not_checked' else 'ok' end, note_open = false
+  where k.walk_id = v_walk and k.status = 'needs_work' and k.check_key = any (v_had);
 
   for c in select * from jsonb_array_elements(p_checks) loop
     -- A walk from the old form never said which bays were good, so it gets no new OK answers,
