@@ -3,14 +3,16 @@ import { issueName } from "./tags";
 
 type Found = { id: string; place: string; issues: string[]; note: string; created_at: string; open_since: string | null };
 
+/** "Clip strip" on its own says no more than that something is wrong with it, which any exact problem covers. */
+const isPlain = (issue: string) => ["Clip strip", "Wing stack"].includes(issueName(issue));
+
 /** What is left of a walk's item once bay view has marked `issues` at the exact place. */
 export function leftOver(item: Pick<Found, "place" | "issues">, place: string, issues: string[]): string[] {
   const kind = place.split(":")[0];
   const same = kind === "strip" ? "walk:clip_strips" : kind === "stack" ? "walk:wing_stacks" : null;
   if (same) {
     if (item.place !== same) return item.issues;
-    // "Clip strip" on its own says no more than that something is wrong with it.
-    return item.issues.filter((i) => !issues.includes(i) && !["Clip strip", "Wing stack"].includes(issueName(i)));
+    return item.issues.filter((i) => !issues.includes(i) && !isPlain(i));
   }
   if (item.place === "walk:clip_strips" || item.place === "walk:wing_stacks") return item.issues;
   return item.issues.filter((i) => !issues.includes(issueName(i)));
@@ -20,7 +22,7 @@ type Absorbed = { place: string; issues: string[]; note: string; created_at: str
 
 /** Splits what a mark took over into what it still covers with `issues`, and what goes back to the walk's own item. */
 export function splitAbsorbed(absorbed: Absorbed[], issues: string[]) {
-  const part = (keep: boolean) => absorbed.map((a) => ({ ...a, issues: a.issues.filter((i) => issues.includes(issueName(i)) === keep) })).filter((a) => a.issues.length);
+  const part = (keep: boolean) => absorbed.map((a) => ({ ...a, issues: a.issues.filter((i) => (isPlain(i) || issues.includes(issueName(i))) === keep) })).filter((a) => a.issues.length);
   return { kept: part(true), given: part(false) };
 }
 

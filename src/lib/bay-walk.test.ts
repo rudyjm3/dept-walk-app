@@ -131,4 +131,5 @@ it("a bay view mark gives back what it no longer covers", () => {
   const got = splitAbsorbed([took], ["Not located", "Wrong item"]);
   expect([got.kept[0].issues, got.given[0].issues]).toEqual([["Not located"], ["Needs filling"]]);
   expect(splitAbsorbed([took], took.issues).given).toEqual([]);
+  expect(splitAbsorbed([{ ...took, issues: ["Clip strip"] }], ["Wrong item"]).given).toEqual([]);
 });
