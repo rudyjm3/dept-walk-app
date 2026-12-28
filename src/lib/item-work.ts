@@ -52,6 +52,9 @@ export async function deleteItem(supabase: SupabaseClient, id: string): Promise<
 
 export async function restoreItem(supabase: SupabaseClient, removed: Removed): Promise<ItemResult> {
   const { flag, audit } = restorable(removed);
+  const spot = await spotNow(supabase, String(flag.place), String(flag.spot_id));
+  if (!spot) return { error: REMOVED };
+  flag.spot_id = spot;
   // Every step can be run again, so if one fails Undo stays on the screen to finish the rest.
   const again = { error: "It is not all back yet. Tap Undo again." };
   const { error } = await supabase.from("flags").upsert(flag, { onConflict: "id", ignoreDuplicates: true });
@@ -64,19 +67,23 @@ export async function restoreItem(supabase: SupabaseClient, removed: Removed): P
   return done();
 }
 
+const REMOVED = "That item was removed from its bay, so it cannot be reopened.";
+
+/** A clip strip or wing stack may have been moved since: its item goes where it is now. Null when it was removed. */
+async function spotNow(supabase: SupabaseClient, place: string, spot: string): Promise<string | null> {
+  const [kind, id] = place.split(":");
+  if (kind !== "strip" && kind !== "stack") return spot;
+  const { data } = await supabase.from(kind === "strip" ? "clip_strips" : "wing_stacks")
+    .select("spot_id, spots!inner(active)").eq("id", id).eq("active", true).eq("spots.active", true).maybeSingle();
+  return data?.spot_id ?? null;
+}
+
 /** Puts an item marked done by mistake back on the open list. Returns what went wrong, if anything. */
 export async function reopen(supabase: SupabaseClient, id: string): Promise<string | null> {
   const { data: flag } = await supabase.from("flags").select("spot_id, place").eq("id", id).not("fixed_at", "is", null).maybeSingle();
   if (!flag) return "That item is not marked done any more.";
-  // A clip strip or wing stack may have been moved since: the item goes where it is now.
-  let spot: string = flag.spot_id;
-  const [kind, fixtureId] = (flag.place as string).split(":");
-  if (kind === "strip" || kind === "stack") {
-    const { data } = await supabase.from(kind === "strip" ? "clip_strips" : "wing_stacks")
-      .select("spot_id, spots!inner(active)").eq("id", fixtureId).eq("active", true).eq("spots.active", true).maybeSingle();
-    if (!data) return "That item was removed from its bay, so it cannot be reopened.";
-    spot = data.spot_id;
-  }
+  const spot = await spotNow(supabase, flag.place, flag.spot_id);
+  if (!spot) return REMOVED;
   const { data, error } = await supabase.from("flags").update({ fixed_at: null, fixed_by: null, spot_id: spot })
     .eq("id", id).select("fixed_at").maybeSingle();
   if (error?.code === "23505") return "The same thing is already open there.";
