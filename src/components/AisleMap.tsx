@@ -76,8 +76,8 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, nextRack,
   // Facing a bay, its left post is toward higher numbers on the odd side and lower on the even side.
   const up = (num: number, post: Strip["post"]) => (num % 2 === 1 || aisle.layout === "one_run") === (post === "left");
 
-  // One unbroken run of bays, first bay at the bottom.
-  const run = (section: number[]) => {
+  // One unbroken run of bays, first bay at the bottom. `beside` says which of its ends has a side cap.
+  const run = (section: number[], beside: { front: boolean; back: boolean }) => {
     const nums = section.filter((n) => find("bay", n));
     const posts = byPost(nums, (n) => stacksOn(find("bay", n)), (n, s) => up(n, s.side));
     return nums.map((num, i) => {
@@ -87,11 +87,11 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, nextRack,
       // A wing stack stands on the sales floor, out from the bay on the walkway side.
       const floor = side === "right-1" ? "left-full ml-1" : "right-full mr-1";
       // Stacks on the same post stand side by side, out into the walkway.
-      const row = (items: (typeof posts)[number], top: boolean) => {
+      const row = (items: (typeof posts)[number], top: boolean, clear = false) => {
         if (!items.length) return null;
-        // Stacks from both bays on a post sit in the gap between them.
+        // Stacks from both bays on a post sit in the gap between them. Beside a side cap they keep clear of its number.
         const between = items.some((x) => x.bay !== items[0].bay);
-        const at = between ? (top ? "-top-0.5 -translate-y-1/2" : "-bottom-0.5 translate-y-1/2") : (top ? "-top-4" : "-bottom-4");
+        const at = between ? (top ? "-top-0.5 -translate-y-1/2" : "-bottom-0.5 translate-y-1/2") : clear ? (top ? "top-0.5" : "bottom-0.5") : (top ? "-top-4" : "-bottom-4");
         return (
           <div className={`absolute z-10 flex gap-0.5 ${floor} ${at}`}>
             {items.map((x) => stackLink(x.item, items.length > 1 ? 28 : 34))}
@@ -110,8 +110,8 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, nextRack,
               {mine.filter((s) => up(num, s.post) === top).map((s) => stripLink(s))}
             </div>
           ))}
-          {row(below, false)}
-          {row(above, true)}
+          {row(below, false, i === 0 && beside.front)}
+          {row(above, true, i === nums.length - 1 && beside.back)}
         </div>
       );
     });
@@ -170,12 +170,12 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, nextRack,
   };
 
   // The bays of one side, with the back of the rack behind them, away from the walkway.
-  const section = (side: string, bays: number[], last: boolean) => {
+  const section = (side: (typeof cols)[number]["side"], bays: number[], first: boolean, last: boolean) => {
     const back = side === "run" ? undefined : behind[side as "odd" | "even"];
     return (
       <div className={`flex min-h-0 py-0.5 ${isLeft(side) ? "flex-row-reverse" : ""} ${last ? "flex-1" : "flex-none"}`}
         style={last ? undefined : { height: px(FEET.bay * bays.length) }}>
-        <div className="flex flex-none flex-col-reverse gap-1" style={{ width: px(FEET.depth) }}>{run(bays)}</div>
+        <div className="flex flex-none flex-col-reverse gap-1" style={{ width: px(FEET.depth) }}>{run(bays, { front: first && gap(side) <= 0 && !!find("side_cap", isLeft(side) ? 2 : 1), back: last && !!find("side_cap", isLeft(side) ? 4 : 3) })}</div>
         {back && (
           <div className="flex flex-1 items-center justify-center rounded-md bg-shade">
             <span className="whitespace-nowrap text-[11px] font-semibold text-muted [writing-mode:vertical-rl]">Aisle {back} side</span>
@@ -214,7 +214,7 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, nextRack,
                     <div style={{ height: px(FEET.cap) }}>{capRow(c.side, "afterCut")}</div>
                   </div>
                 )}
-                {section(c.side, bays, i === c.sections.length - 1)}
+                {section(c.side, bays, i === 0, i === c.sections.length - 1)}
               </Fragment>
             ))}
             <div className="flex-none" style={{ height: px(FEET.cap) }}>{capRow(c.side, "back")}</div>

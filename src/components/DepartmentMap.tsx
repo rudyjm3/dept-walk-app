@@ -79,7 +79,7 @@ export function DepartmentMap({ blocks, desk, strips, stacks, types, flags, stat
 
   // A run of bays with their clip strips and wing stacks on the posts. The walkway is above
   // an odd side and below an even one, and the left post is to the screen right or left to match.
-  const bayRun = (nums: number[], r: Row) => {
+  const bayRun = (nums: number[], r: Row, n: number) => {
     const up = r.side !== "even";
     const onRight = (post: Strip["post"]) => up === (post === "left");
     const spots = nums.flatMap((num) => r.aisle.spots.find((s) => s.kind === "bay" && s.num === num) ?? []);
@@ -88,21 +88,24 @@ export function DepartmentMap({ blocks, desk, strips, stacks, types, flags, stat
     const stripPosts = byPost(ours, (n) => strips.filter((s) => s.spot_id === id(n)), (_, s) => onRight(s.post));
     const stackPosts = byPost(ours, (n) => stacks.filter((s) => s.spot_id === id(n)), (_, s) => onRight(s.side));
     // Everything on one post sits side by side, centred on it.
-    const onPost = (n: number, edge: string) => (
+    // Beside a side cap a wing stack stands just inside the last bay, so it does not cover the cap's number.
+    const atFront = !!r.front && n === 0 && !r.gap;
+    const atBack = !!r.back && n === r.sections.length - 1;
+    const onPost = (n: number, edge: string, stackEdge = edge) => (
       <>
         {stripPosts[n].length > 0 && (
           <div className={`absolute z-10 flex gap-px ${edge} ${up ? "top-0.5" : "bottom-0.5"}`}>{stripPosts[n].map((x) => stripDot(x.item))}</div>
         )}
         {stackPosts[n].length > 0 && (
-          <div className={`absolute z-20 flex gap-px ${edge} ${up ? "-top-5" : "-bottom-5"}`}>{stackPosts[n].map((x) => stackSquare(x.item))}</div>
+          <div className={`absolute z-20 flex gap-px ${stackEdge} ${up ? "-top-5" : "-bottom-5"}`}>{stackPosts[n].map((x) => stackSquare(x.item))}</div>
         )}
       </>
     );
     return spots.map((spot, i) => (
       <div key={spot.id} className="relative flex min-w-0 flex-1 basis-0">
         {tile(spot, r.aisle, "w-full", String(spot.num), "min-h-11")}
-        {onPost(i, "-left-0.5 -translate-x-1/2")}
-        {i === spots.length - 1 && onPost(i + 1, "-right-0.5 translate-x-1/2")}
+        {onPost(i, "-left-0.5 -translate-x-1/2", i === 0 && atFront ? "left-0.5" : undefined)}
+        {i === spots.length - 1 && onPost(i + 1, "-right-0.5 translate-x-1/2", atBack ? "right-0.5" : undefined)}
       </div>
     ));
   };
@@ -180,7 +183,7 @@ export function DepartmentMap({ blocks, desk, strips, stacks, types, flags, stat
                   {n === 0 && r.gap > 0 && (
                     <span style={{ flexGrow: r.gap }} className={`flex min-h-11 basis-0 items-center justify-center font-display text-[16px] font-semibold leading-none text-ink ${r.space ? "border border-edge bg-shade" : ""}`}>{r.space}</span>
                   )}
-                  {bayRun(r.sections[n] ?? [], r)}
+                  {bayRun(r.sections[n] ?? [], r, n)}
                 </div>
               ))}
             </div>
