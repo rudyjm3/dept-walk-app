@@ -28,7 +28,8 @@ export function sortSpots<T extends { kind: SpotKind; num: number }>(spots: T[])
   return [...spots].sort(compareSpots);
 }
 
-/** Aisle 9 before 10 before 28/27. */
+const order = (a: { label: string }) => parseInt(a.label, 10) || 100;
+/** Aisle 9 before 10 before 28/27, and the paint desk after them. */
 export function sortAisles<T extends { label: string }>(aisles: T[]): T[] {
-  return [...aisles].sort((a, b) => parseInt(a.label, 10) - parseInt(b.label, 10));
+  return [...aisles].sort((a, b) => order(a) - order(b));
 }

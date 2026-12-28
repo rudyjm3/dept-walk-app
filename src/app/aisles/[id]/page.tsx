@@ -9,9 +9,11 @@ import { SWITCHES } from "@/lib/switches";
 import { Notice } from "@/components/Notice";
 import { CarriedCount } from "@/components/CarriedCount";
 import { DoneList } from "@/components/DoneList";
+import { PaintDesk } from "@/components/PaintDesk";
+import { aisleName, isDesk } from "@/lib/desk";
 import { aisleNeighbors } from "@/lib/aisle-neighbors";
 import { aisleFeet } from "@/lib/dept-map";
-import { shareWalkthroughs } from "@/lib/layout";
+import { SHAPE_COLUMNS, shareWalkthroughs } from "@/lib/layout";
 import { loadWalkthroughs } from "@/lib/walkthroughs";
 import { OpenList } from "@/components/OpenList";
 import { STACK_COLUMNS, STRIP_COLUMNS, type Stack, type Strip, type WingType } from "@/lib/fixtures";
@@ -25,7 +27,7 @@ export default async function MapPage({ params, searchParams }: PageProps<"/aisl
   const supabase = await pageUser();
   const [{ data: aisle }, { data: spotRows, error }, types, items, done] = await Promise.all([
     supabase.from("aisles")
-      .select("id, department_id, label, bay_count, layout, walkthrough_side, walkthrough_after").eq("id", id).eq("active", true).maybeSingle(),
+      .select(`id, department_id, label, ${SHAPE_COLUMNS}`).eq("id", id).eq("active", true).maybeSingle(),
     supabase.from("spots")
       .select("id, kind, num, overhead_shelves, selling_shelves, other_department").eq("aisle_id", id).eq("active", true),
     supabase.from("wing_stack_types").select("id, name, color"),
@@ -61,6 +63,7 @@ export default async function MapPage({ params, searchParams }: PageProps<"/aisl
   // Back to back racks: the odd side backs onto the aisle one lower, the even side onto the next one up.
   const backs = (step: number) => aisle.layout === "odd_even" && /^\d+$/.test(aisle.label)
     ? all.find((a) => a.label === String(Number(aisle.label) + step))?.label : undefined;
+  const desk = isDesk(aisle);
   const { error: problem } = await searchParams;
   const byBay = (await cookies()).get(SWITCHES["map-bays"])?.value === "1";
 
@@ -70,26 +73,32 @@ export default async function MapPage({ params, searchParams }: PageProps<"/aisl
         <Back />
         <div>
           <div className="flex flex-wrap items-center gap-x-4">
-            <h1>Aisle {aisle.label} map</h1>
+            <h1>{aisleName(aisle.label)} map</h1>
             <BayLinks {...aisleNeighbors(all, aisle.id)} base="/aisles" label="Neighbouring aisles" />
           </div>
-          <p className="muted">Tap a bay or cap. Circles are clip strips, squares are wing stacks.</p>
+          <p className="muted">{desk ? "Front of the store on the left. Tap a location, wing stack (WS) or stack-out (SO)." : "Tap a bay or cap. Circles are clip strips, squares are wing stacks."}</p>
         </div>
       </header>
       <Link href="/map" className="btn-light">Department map</Link>
-      <AisleMap aisle={shareWalkthroughs(aisle, all)} spots={spots} strips={(strips.data ?? []) as Strip[]} stacks={(stacks.data ?? []) as Stack[]}
+      {desk ? (
+        <div className="card">
+          <div className="relative mb-24 ml-24 mt-2 h-[460px] w-[calc(100%-6.5rem)] max-w-[300px]">
+            <PaintDesk large spots={spots} stacks={(stacks.data ?? []) as Stack[]} types={wingTypes} flags={(flags.data ?? []) as MapFlag[]} />
+          </div>
+        </div>
+      ) : <AisleMap aisle={shareWalkthroughs(aisle, all)} spots={spots} strips={(strips.data ?? []) as Strip[]} stacks={(stacks.data ?? []) as Stack[]}
         feet={aisleFeet(all)} behind={{ odd: backs(-1), even: backs(1) }}
         nextRack={next ? { label: next.label as string, caps: nextCaps } : null}
-        types={wingTypes} flags={(flags.data ?? []) as MapFlag[]} />
+        types={wingTypes} flags={(flags.data ?? []) as MapFlag[]} floor={all.some(isDesk) ? "Paint desk" : ""} />}
       <Notice error={problem} />
       <section className="flex flex-col gap-2.5 pt-2">
         <h2>Open items: {items.length}</h2>
         <CarriedCount items={items} />
         {items.length > 1 && <Switch name="map-bays" on={byBay} label="Group by bay, lowest first" />}
-        {items.length ? <OpenList items={items} byBay={byBay} aisleShown /> : <p className="muted">Nothing open in this aisle.</p>}
+        {items.length ? <OpenList items={items} byBay={byBay} aisleShown /> : <p className="muted">{desk ? "Nothing open at the paint desk." : "Nothing open in this aisle."}</p>}
       </section>
       <DoneList done={done} back={`/aisles/${aisle.id}`} />
-      <Link href={`/walk/${aisle.id}`} className="btn">Walk this aisle</Link>
+      <Link href={`/walk/${aisle.id}`} className="btn">{desk ? "Walk the paint desk" : "Walk this aisle"}</Link>
     </main>
   );
 }

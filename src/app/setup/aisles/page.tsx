@@ -5,15 +5,17 @@ import { Back } from "@/components/Back";
 import { DepartmentSwitcher } from "@/components/DepartmentSwitcher";
 import { Notice } from "@/components/Notice";
 import { getDepartments } from "@/lib/department";
+import { columns, type AisleShape } from "@/lib/layout";
 import { sortAisles } from "@/lib/spots";
 import { pageUser } from "@/lib/supabase/server";
-import { addAisles } from "../actions";
+import { aisleName, isDesk } from "@/lib/desk";
+import { addAisles, addPaintDesk } from "../actions";
 
 export default async function Aisles({ searchParams }: PageProps<"/setup/aisles">) {
   const supabase = await pageUser();
   const { list, current } = await getDepartments(supabase);
   if (!current) redirect("/setup");
-  const { data, error: loadError } = await supabase.from("aisles").select("id, label, bay_count, active").eq("department_id", current.id);
+  const { data, error: loadError } = await supabase.from("aisles").select("id, label, bay_count, layout, last_odd, last_even, active").eq("department_id", current.id);
   if (loadError) throw new Error(loadError.message);
   const { error } = await searchParams;
   return (
@@ -24,12 +26,20 @@ export default async function Aisles({ searchParams }: PageProps<"/setup/aisles"
         <DepartmentSwitcher list={list} currentId={current.id} back="/setup/aisles" />
       </header>
       <Notice error={error} />
-      {sortAisles(data ?? []).map((a) => (
+      {sortAisles((data ?? []) as unknown as (AisleShape & { id: string; label: string; active: boolean })[]).map((a) => (
         <Link key={a.id} href={`/setup/aisles/${a.id}`} className="card">
-          <strong>Aisle {a.label}</strong>
-          <span className="muted">{a.bay_count} bays{a.active ? "" : " · deactivated"}</span>
+          <strong>{aisleName(a.label)}</strong>
+          <span className="muted">{isDesk(a) ? "PD-001 to PD-003" : `${columns(a).flatMap((c) => c.sections.flat()).length} bays`}{a.active ? "" : " · deactivated"}</span>
         </Link>
       ))}
+      {/paint/i.test(current.name) && !(data ?? []).some(isDesk) && (
+        <form action={addPaintDesk} className="card">
+          <h2>Paint desk</h2>
+          <p className="muted">Its own stop on the walk, with PD-001, PD-002 and PD-003, drawn on the map in front of the aisles that start back.</p>
+          <input type="hidden" name="department" value={current.id} />
+          <SubmitButton className="btn-light">Add the paint desk</SubmitButton>
+        </form>
+      )}
       <form action={addAisles} className="card">
         <h2>Add aisles</h2>
         <input type="hidden" name="department" value={current.id} />

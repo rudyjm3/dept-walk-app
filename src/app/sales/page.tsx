@@ -1,3 +1,4 @@
+import { aisleName } from "@/lib/desk";
 import { Link } from "@/components/Link";
 import { Back } from "@/components/Back";
 import { Icon } from "@/components/Icon";
@@ -40,7 +41,7 @@ export default async function Sales() {
           const done = a.sales_reviews.length > 0;
           return (
             <Link key={a.id} href={`/sales/${a.id}`} className={`press flex min-h-16 items-center gap-3 rounded-xl px-3.5 ${done ? "bg-ink text-white" : "bg-white"}`}>
-              <span className="min-w-9 font-display text-[34px] font-bold leading-none"><span className="sr-only">Aisle </span>{a.label}</span>
+              <span className="min-w-9 font-display text-[34px] font-bold leading-none"><span className="sr-only">{aisleName(a.label)}</span><span aria-hidden>{a.label}</span></span>
               <span className={`flex-1 font-semibold ${done ? "" : late ? "text-danger" : "text-warn"}`}>{done ? "Done" : late ? "Overdue" : "Due"}</span>
               <Icon name={done ? "check" : "right"} size={done ? 26 : 20} width={done ? 3 : 2} />
             </Link>

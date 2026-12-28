@@ -5,6 +5,8 @@ import { Link } from "@/components/Link";
 import { Back } from "@/components/Back";
 import { BackToWalk } from "@/components/BackToWalk";
 import { BayLinks } from "@/components/BayLinks";
+import { aisleName, DESK_SIDES, DESK_SPOTS, DESK_STACKS, inLine, isDesk } from "@/lib/desk";
+import { StackMark } from "@/components/Marks";
 import { bayNeighbors } from "@/lib/bay-neighbors";
 import { DoneList } from "@/components/DoneList";
 import { BayDiagram } from "@/components/BayDiagram";
@@ -36,6 +38,9 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
   const { place: raw, error } = await searchParams;
   const place = typeof raw === "string" ? raw : "";
 
+  const desk = isDesk(spot.aisles);
+  const stands = desk && spot.num === DESK_STACKS;
+
   const products = (list: StackSku[]) => list.map((k) => [k.description, formatSku(k.sku)].filter(Boolean).join(" ")).join(" · ");
   const describe = (p: string): { where: string; info: string } | null => {
     const [kind, a, b] = p.split(":");
@@ -46,7 +51,7 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
     }
     const stack = kind === "stack" ? stacks.find((x) => x.id === a) : undefined;
     if (stack) {
-      return { where: "Wing stack", info: products(stack.wing_stack_skus) };
+      return { where: desk ? `${stack.stand === "stack_out" ? "Stack-out" : "Wing stack"}, ${DESK_SIDES[stack.side].toLowerCase()}` : "Wing stack", info: products(stack.wing_stack_skus) };
     }
     return kind === "walk" ? { where: "From walk", info: "" } : null;
   };
@@ -61,7 +66,7 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
     <main className="page">
       <header className="band">
         <div className="flex justify-between gap-3">
-          <Back href={`/aisles/${spot.aisles.id}`} label={`Aisle ${spot.aisles.label} map`} />
+          <Back href={`/aisles/${spot.aisles.id}`} label={`${aisleName(spot.aisles.label)} map`} />
           <Back href="/map" label="Department map" />
         </div>
         <div>
@@ -69,17 +74,42 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
             <h1>{code}</h1>
             <BayLinks prev={prev} next={next} />
           </div>
-          <p className="muted">Tap a shelf spot, clip strip or wing stack.</p>
+          <p className="muted">{desk ? DESK_SPOTS[spot.num]?.where : "Tap a shelf spot, clip strip or wing stack."}</p>
         </div>
         <BackToWalk aisleId={spot.aisles.id} />
       </header>
       <Notice error={error} />
-      {fixtureConflicts(strips, stacks).map((w) => (
+      {!desk && fixtureConflicts(strips, stacks).map((w) => (
         <p key={w} role="alert" className="rounded-lg border-2 border-danger bg-danger-soft px-3 py-2 font-semibold text-danger">
           ⚠ {w}. Open one to move or remove it.
         </p>
       ))}
-      <BayDiagram spot={spot} strips={strips} stacks={stacks} types={types} flags={flags} selected={place} front={front} />
+      {stands ? (
+        <section className="card !gap-4">
+          {stacks.length === 0 && <p className="muted">Nothing is set up here yet. Add the stack-outs and wing stacks below.</p>}
+          {(["left", "right"] as const).map((side) => {
+            const line = inLine(stacks).filter((s) => s.side === side);
+            return line.length > 0 && (
+              <div key={side} className="flex flex-col gap-2">
+                <h2>{DESK_SIDES[side]}</h2>
+                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                  {line.map((s) => {
+                    const at = `stack:${s.id}`;
+                    return (
+                      <Link key={s.id} scroll={false} href={`/bays/${spot.id}?place=${encodeURIComponent(at)}`} aria-current={place === at ? "true" : undefined}
+                        className={`flex min-h-16 items-center gap-2.5 rounded-lg border-[1.5px] px-2.5 py-2 font-semibold leading-tight ${flags.some((f) => f.place === at) ? "border-amber bg-amber-soft" : "border-edge bg-white"} ${place === at ? "outline outline-[3px] outline-offset-2 outline-ink" : ""}`}>
+                        <StackMark type={types.find((t) => t.id === s.type_id)} code={s.map_code} department="" out={s.stand === "stack_out"} size={34} />
+                        <span className="min-w-0 break-words">{products(s.wing_stack_skus) || "Details needed"}</span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </section>
+      ) : <BayDiagram spot={spot} strips={strips} stacks={stacks} types={types} flags={flags} selected={place} front={front} />}
+      {DESK_SPOTS[spot.num]?.shelves && desk && <p className="muted">{DESK_SPOTS[spot.num].shelves}</p>}
 
       {selected && (
         <form id="edit" key={`${place}:${current?.id}`} action={saveFlag} className="card scroll-mt-2 !border-2 !border-ink">
@@ -119,7 +149,7 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
         </section>
       )}
       <DoneList done={done} back={`/bays/${spot.id}`} />
-      <Link href={`/bays/${spot.id}/setup`} className="btn-light">Set up shelves, clip strips and wing stacks</Link>
+      <Link href={`/bays/${spot.id}/setup`} className="btn-light">{stands ? "Set up wing stacks and stack-outs" : desk ? "Set up shelves" : "Set up shelves, clip strips and wing stacks"}</Link>
     </main>
   );
 }

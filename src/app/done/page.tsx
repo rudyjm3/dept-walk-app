@@ -1,3 +1,4 @@
+import { aisleName } from "@/lib/desk";
 import { Link } from "@/components/Link";
 import { notFound, redirect } from "next/navigation";
 import { Back } from "@/components/Back";
@@ -31,7 +32,7 @@ export default async function Done({ searchParams }: PageProps<"/done">) {
   } else if (aisle) {
     const { data } = await supabase.from("aisles").select("label").eq("id", aisle).maybeSingle();
     if (!data) notFound();
-    [where, title, scope, from] = [{ aisle }, `Aisle ${data.label} completed`, `aisle=${aisle}`, { href: `/aisles/${aisle}`, label: `Aisle ${data.label} map` }];
+    [where, title, scope, from] = [{ aisle }, `${aisleName(data.label)} completed`, `aisle=${aisle}`, { href: `/aisles/${aisle}`, label: `${aisleName(data.label)} map` }];
   } else {
     const { current } = await getDepartments(supabase);
     if (!current) redirect("/setup");
@@ -70,7 +71,7 @@ export default async function Done({ searchParams }: PageProps<"/done">) {
           const list = items.filter((i) => i.aisle === label);
           return (
             <section key={label} className="card">
-              <h2>Aisle {label} <span className="muted">· {list.length} completed</span></h2>
+              <h2>{aisleName(label)} <span className="muted">· {list.length} completed</span></h2>
               {list.map((i) => <DoneRow key={i.key} item={i} back={link(open.start)} />)}
             </section>
           );

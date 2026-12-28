@@ -5,6 +5,10 @@ export type WalkAisle = {
   id: string; label: string; oneRun: boolean; hasClipStrips: boolean; turn: number; stops: WalkStop[];
   /** The aisle whose rack is on the left, and the one behind the right side. */
   next: string | null; behind: string | null;
+  /** The paint desk, which has no sides to walk up and back. */
+  desk?: boolean;
+  /** Bays of space before the first bay of a side, and the landmark there, if any. */
+  gaps?: Record<"left" | "right", { bays: number; name: string }>;
 };
 
 /** What the tablet keeps so walks can be done with no signal. No names or typed notes are stored. */

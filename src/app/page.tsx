@@ -4,6 +4,7 @@ import { Link } from "@/components/Link";
 import { MiniAisle } from "@/components/MiniAisle";
 import { ProgressTile } from "@/components/ProgressTile";
 import { shortDate, today, workWeek, lastMonth, monthName } from "@/lib/dates";
+import { inAisle } from "@/lib/desk";
 import { getDepartments } from "@/lib/department";
 import { loadAudit } from "@/lib/audit-data";
 import { loadAuditItems, loadOpenItems, mapFlags, type OpenItem } from "@/lib/open-items";
@@ -11,7 +12,7 @@ import { sortAisles, sortSpots, type Spot } from "@/lib/spots";
 import { pageUser } from "@/lib/supabase/server";
 import { walkDue, walkedThisWeek } from "@/lib/week-walks";
 
-type Row = { id: string; label: string; layout: string; spots: Spot[] };
+type Row = { id: string; label: string; layout: string; odd_start: number; even_start: number; spots: Spot[] };
 
 export default async function Dashboard() {
   const supabase = await pageUser();
@@ -28,7 +29,7 @@ export default async function Dashboard() {
   if (current) {
     const [aisleRows, openItems, walks, marks, tags, reviews] = await Promise.all([
       supabase.from("aisles")
-        .select("id, label, layout, spots(id, kind, num, overhead_shelves, selling_shelves, other_department)")
+        .select("id, label, layout, odd_start, even_start, spots(id, kind, num, overhead_shelves, selling_shelves, other_department)")
         .eq("department_id", current.id).eq("active", true).eq("spots.active", true).eq("spots.kind", "bay"),
       loadOpenItems(supabase, { department: current.id }),
       walkedThisWeek(supabase, current.id),
@@ -80,7 +81,7 @@ export default async function Dashboard() {
               ))}
             </p>
             {toWalk.length
-              ? <Link href={`/walk/${toWalk[0].id}`} className="btn">Walk aisle {toWalk[0].label}</Link>
+              ? <Link href={`/walk/${toWalk[0].id}`} className="btn">Walk {inAisle(toWalk[0].label)}</Link>
               : <Link href="/walk" className="btn-light">Walk an aisle again</Link>}
           </section>
           {safety.length > 0 && (

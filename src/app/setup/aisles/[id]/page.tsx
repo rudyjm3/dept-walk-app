@@ -2,10 +2,13 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { notFound } from "next/navigation";
 import { Back } from "@/components/Back";
 import { Notice } from "@/components/Notice";
-import { shareWalkthroughs } from "@/lib/layout";
+import { DESK_SPOTS, isDesk } from "@/lib/desk";
+import { shareWalkthroughs, type AisleShape } from "@/lib/layout";
 import { loadWalkthroughs } from "@/lib/walkthroughs";
 import { sortSpots, spotCode, type Spot } from "@/lib/spots";
 import { pageUser } from "@/lib/supabase/server";
+import { AisleSides } from "@/components/AisleSides";
+import { Link } from "@/components/Link";
 import { BulkSetup } from "@/components/BulkSetup";
 import { deleteAisle, saveAisle, saveShelves, setAisleActive } from "../../actions";
 
@@ -39,6 +42,41 @@ export default async function EditAisle({ params, searchParams }: PageProps<"/se
   const through = (["odd", "even"] as const).flatMap((side) =>
     (shared?.[side] ?? []).map((n: number) => ({ side, after: side === "odd" ? n * 2 - 1 : n * 2 })));
 
+  const desk = isDesk(aisle as AisleShape);
+  const thing = desk ? "paint desk" : "aisle";
+  const ending = (
+    <>
+      <form action={setAisleActive}>
+        <input type="hidden" name="id" value={aisle.id} />
+        <input type="hidden" name="active" value={String(!aisle.active)} />
+        <SubmitButton className="btn-light w-full">{aisle.active ? `Deactivate ${thing}` : `Reactivate ${thing}`}</SubmitButton>
+      </form>
+      <form action={deleteAisle}>
+        <input type="hidden" name="id" value={aisle.id} />
+        <SubmitButton busy="Deleting…" confirm={`Delete ${desk ? "the paint desk" : `Aisle ${aisle.label}`}?`} className="btn-light w-full">Delete {thing}</SubmitButton>
+      </form>
+    </>
+  );
+  if (desk) return (
+    <main className="page">
+      <header className="band">
+        <Back href="/setup/aisles" label="Aisles" />
+        <div>
+          <h1>Paint desk</h1>
+          <p className="muted">Its shape is part of the map. Set up what is at each location here.</p>
+        </div>
+      </header>
+      <Notice error={error} />
+      {spots.map((s) => (
+        <Link key={s.id} href={`/bays/${s.id}/setup`} className="card">
+          <strong>{spotCode(aisle.label, s.kind, s.num)}, {DESK_SPOTS[s.num]?.name.toLowerCase()}</strong>
+          <span className="muted">{DESK_SPOTS[s.num]?.where}</span>
+        </Link>
+      ))}
+      {ending}
+    </main>
+  );
+
   return (
     <main className="page">
       <header className="band">
@@ -51,17 +89,9 @@ export default async function EditAisle({ params, searchParams }: PageProps<"/se
       <form key={JSON.stringify([aisle, spots.map((s) => s.id)])} action={saveAisle} className="card">
         <input type="hidden" name="id" value={aisle.id} />
         <input type="hidden" name="department" value={aisle.department_id} />
-        <div className="grid grid-cols-2 gap-2">
-          <label className="field">Aisle number<input className="input" name="label" defaultValue={aisle.label} required /></label>
-          <label className="field">Number of bays<input className="input" name="bay_count" type="number" min={1} max={20} defaultValue={aisle.bay_count} required /></label>
-        </div>
+        <label className="field">Aisle number<input className="input" name="label" defaultValue={aisle.label} required /></label>
         <label className="field">Note<input className="input" name="note" defaultValue={aisle.note} /></label>
-        <label className="field">Bay layout
-          <select className="input" name="layout" defaultValue={aisle.layout}>
-            <option value="odd_even">Odd right, even left</option>
-            <option value="one_run">One run</option>
-          </select>
-        </label>
+        <AisleSides aisle={aisle as AisleShape} />
         <fieldset>
           <legend className="muted mb-1">End caps (more than 2 means a walk-through)</legend>
           <div className="grid grid-cols-4 gap-1">
@@ -126,15 +156,7 @@ export default async function EditAisle({ params, searchParams }: PageProps<"/se
         <SubmitButton className="btn-light">Save shelves</SubmitButton>
       </form>
 
-      <form action={setAisleActive}>
-        <input type="hidden" name="id" value={aisle.id} />
-        <input type="hidden" name="active" value={String(!aisle.active)} />
-        <SubmitButton className="btn-light w-full">{aisle.active ? "Deactivate aisle" : "Reactivate aisle"}</SubmitButton>
-      </form>
-      <form action={deleteAisle}>
-        <input type="hidden" name="id" value={aisle.id} />
-        <SubmitButton busy="Deleting…" confirm={`Delete Aisle ${aisle.label}?`} className="btn-light w-full">Delete aisle</SubmitButton>
-      </form>
+      {ending}
     </main>
   );
 }

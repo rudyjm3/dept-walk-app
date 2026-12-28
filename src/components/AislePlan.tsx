@@ -3,7 +3,9 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { looked, stillOpen, stopName, tagged, type BayWalk, type WalkOpen, type WalkStop } from "@/lib/bay-walk";
 import type { WalkAisle } from "@/lib/offline";
+import { DESK_SPOTS } from "@/lib/desk";
 import { spotCode } from "@/lib/spots";
+import { DeskShape } from "./PaintDesk";
 import { WalkFigure } from "./WalkFigure";
 
 type Props = { aisle: WalkAisle; walk: BayWalk; open: WalkOpen[]; current: string; showCurrent: boolean; onPick: (id: string) => void };
@@ -79,10 +81,14 @@ export function AislePlan({ aisle, walk, open, current, showCurrent, onPick }: P
   );
   // Bays from the front of the aisle at the bottom to the back at the top.
   const column = (stops: WalkStop[], side: "left" | "right") => {
+    const gap = aisle.gaps?.[side];
     const middle = stops.filter((s) => s.kind === "bay" || (s.kind === "end_cap" && ends > 2 && (s.num === 2 || s.num === 3)));
     const rising = side === "right" ? middle : [...middle].reverse();
     return (
       <div className="flex min-w-0 flex-1 flex-col-reverse gap-1">
+        {gap && gap.bays > 0 && (
+          <span style={{ flexGrow: gap.bays, minHeight: gap.bays * 52 - 4 }} className={`flex items-center justify-center rounded-md text-center font-display text-[18px] font-bold text-muted ${gap.name ? "border-[1.5px] border-edge bg-shade" : ""}`}>{gap.name}</span>
+        )}
         {rising.map((s) => (
           <Fragment key={s.id}>
             {s.kind === "end_cap" && s.num === 3 && <span className="flex h-7 flex-none items-center justify-center text-[13px] font-semibold text-muted">Walk-through</span>}
@@ -92,6 +98,31 @@ export function AislePlan({ aisle, walk, open, current, showCurrent, onPick }: P
       </div>
     );
   };
+
+  if (aisle.desk) return (
+    <div className="flex flex-col gap-3">
+      <p className="text-[15px] font-semibold">Front of the store is on the left</p>
+      <div className="relative h-[380px] w-full max-w-[280px]">
+        <DeskShape tile={(num, arm, className, style) => {
+          const s = find("bay", num);
+          if (!s) return null;
+          const [tags, still, seen] = [tagged(walk, s.id).length, stillOpen(open, walk, s.id).length, looked(walk, s.id)];
+          const look = tags ? "border-amber bg-amber" : seen && still ? "border-amber bg-amber-soft" : seen ? "border-ink bg-ink text-white" : "border-brand bg-[#cfe0f7]";
+          const picked = showCurrent && s.id === current;
+          return (
+            <button key={`${num}${arm}`} type="button" onClick={() => onPick(s.id)} style={style} aria-hidden={arm || undefined} tabIndex={arm ? -1 : undefined}
+              aria-label={arm ? undefined : `${spotCode(aisle.label, s.kind, num)}${tags ? `, ${tags} tags` : still ? `, ${still} open` : seen ? ", good" : ""}`} aria-current={picked ? "step" : undefined}
+              className={`cursor-pointer border-[1.5px] font-display text-[19px] font-bold leading-none ${look} ${picked && !arm ? "z-[1] outline-[3px] outline-offset-1 outline-brand outline-solid" : ""} ${className}`}>
+              {!arm && spotCode(aisle.label, s.kind, num)}
+            </button>
+          );
+        }} />
+      </div>
+      <ul className="text-[15px] leading-snug">
+        {aisle.stops.map((s) => <li key={s.id}><strong>{spotCode(aisle.label, s.kind, s.num)}</strong> {DESK_SPOTS[s.num]?.name}{stillOpen(open, walk, s.id).length > 0 && `, ${stillOpen(open, walk, s.id).length} open`}</li>)}
+      </ul>
+    </div>
+  );
 
   return (
     <div className="flex flex-col gap-1.5">

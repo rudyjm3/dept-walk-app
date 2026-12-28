@@ -8,6 +8,7 @@ import { Icon } from "@/components/Icon";
 import { StackMark, StripMark } from "@/components/Marks";
 import { ScanRow } from "@/components/ScanRow";
 import { SubmitButton } from "@/components/SubmitButton";
+import { aisleName, DESK_SIDES } from "@/lib/desk";
 import type { Places } from "@/lib/bay-data";
 import { choiceType, stripSkus, stripType, type Stack, type StackSku, type Strip, type WingType } from "@/lib/fixtures";
 import { formatSku } from "@/lib/sku";
@@ -46,19 +47,22 @@ const Group = ({ title, children }: { title: string; children: React.ReactNode }
  * The one form for a clip strip or a wing stack, new or saved: what is on it, where it goes, and its type
  * and dates. Naming another place moves it. A post should hold one of each, so a second asks first.
  */
-export function FixtureForm({ kind, it, types, places, spot, side, back, onSaved, children }: Fixture & {
+export function FixtureForm({ kind, it, types, places, spot, side, line, back, onSaved, children }: Fixture & {
   types: WingType[]; places: Places;
   /** The bay or end cap it is on, or that is being filled in. */
   spot: string;
   /** The post a new one starts on. */
   side: Side;
+  /** On the paint desk, the next place in line for a new one. */
+  line?: number;
   /** Where removing it returns to. */
   back: string;
   onSaved?: (id: string, moved: boolean) => void;
   children?: React.ReactNode;
 }) {
   const strip = kind === "strip";
-  const name = NAME[kind];
+  const wasOut = !strip && (it as Stack | undefined)?.stand === "stack_out";
+  const name = wasOut ? "Stack-out" : NAME[kind];
   const here = places.aisles.find((a) => a.spots.some((s) => s.id === spot));
   const saved = strip ? (it ? stripSkus(it as Strip) : []) : (it as Stack | undefined)?.wing_stack_skus ?? [];
   const wasSide = (strip ? (it as Strip | undefined)?.post : (it as Stack | undefined)?.side) ?? side;
@@ -77,7 +81,11 @@ export function FixtureForm({ kind, it, types, places, spot, side, back, onSaved
   const [confirming, startConfirm] = useTransition();
   const dialog = useRef<HTMLDialogElement>(null);
 
-  const spots = places.aisles.find((a) => a.id === aisle)?.spots ?? [];
+  const on = places.aisles.find((a) => a.id === aisle);
+  const spots = on?.spots ?? [];
+  // Along the paint desk there are no posts, only its front and right side.
+  const desk = !strip && !!on?.desk;
+  const place = (side: string, there: boolean) => (there ? DESK_SIDES[side === "right" ? "right" : "left"].toLowerCase() : `${side} post`);
   const codeOf = (id: string) => places.aisles.flatMap((a) => a.spots).find((s) => s.id === id)?.code ?? "";
 
   async function save(form: FormData) {
@@ -108,7 +116,7 @@ export function FixtureForm({ kind, it, types, places, spot, side, back, onSaved
         {strip ? <StripMark strip={(it as Strip | undefined) ?? NEW_STRIP} types={types} size={52} />
           : <StackMark type={types.find((t) => t.id === type)} code={code ?? null} department="" size={52} />}
         <div className="min-w-0">
-          <h2>{name}, {wasSide} post</h2>
+          <h2>{name}, {place(wasSide, !strip && !!here?.desk)}</h2>
           <p className="muted">{it ? `On ${codeOf(spot)} now${saved.length ? "" : ", details needed"}` : "New"}</p>
         </div>
       </div>
@@ -156,22 +164,32 @@ export function FixtureForm({ kind, it, types, places, spot, side, back, onSaved
         <Group title="Location">
           <div className="grid grid-cols-2 gap-2.5">
             <label className="field">Aisle
-              <select className="input" value={aisle} onChange={(e) => { setAisle(e.target.value); setTo(e.target.value === here?.id ? spot : ""); }}>
-                {places.aisles.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+              <select className="input" value={aisle} onChange={(e) => {
+                const next = places.aisles.find((a) => a.id === e.target.value);
+                setAisle(e.target.value);
+                // The desk has one place to stand things, so it needs no choosing.
+                setTo(e.target.value === here?.id ? spot : next?.desk ? next.spots[0]?.id ?? "" : "");
+              }}>
+                {places.aisles.map((a) => <option key={a.id} value={a.id}>{a.desk ? aisleName(a.label) : a.label}</option>)}
               </select>
             </label>
-            <label className="field">Bay or end cap
+            <label className="field">{desk ? "Location" : "Bay or end cap"}
               <select className="input" name="to" required value={to} onChange={(e) => setTo(e.target.value)}>
                 <option value="" disabled>Choose</option>
                 {spots.map((s) => <option key={s.id} value={s.id}>{s.code}</option>)}
               </select>
             </label>
           </div>
-          <Choices label="Post" name="side" options={[["left", "Left"], ["right", "Right"]]} picked={wasSide} onPick={setPost} />
+          {desk && <Choices label="What is it?" name="stand" options={[["wing", "Wing stack"], ["stack_out", "Stack-out"]]} picked={(it as Stack | undefined)?.stand ?? "wing"} />}
+          <Choices label={desk ? "Side of the desk" : "Post"} name="side" options={desk ? [["left", DESK_SIDES.left], ["right", DESK_SIDES.right]] : [["left", "Left"], ["right", "Right"]]} picked={wasSide} onPick={setPost} />
+          {desk && (
+            <label className="field"><span>Place in line<span className="font-medium text-muted"> {post === "left" ? "1 is the far left of the front" : "1 is nearest the front"}</span></span>
+              <input className="input" type="number" name="line_no" min={1} max={99} defaultValue={(it as Stack | undefined)?.line_no ?? line ?? ""} /></label>
+          )}
           <Choices label="Location in system" name="location" options={[["home", "Home"], ["secondary", "Secondary"], ["none", "None yet"]]} picked={it?.location ?? "none"} />
           {to && (to !== spot || post !== wasSide) && (
             <p role="status" className="rounded-lg bg-amber-soft px-3 py-2.5 text-[15px]">
-              {to !== spot ? (it ? `Saving moves it from ${codeOf(spot)} to ${codeOf(to)}.` : `Saving adds it to ${codeOf(to)}.`) : `Saving puts it on the ${post} post.`}
+              {to !== spot ? (it ? `Saving moves it from ${codeOf(spot)} to ${codeOf(to)}.` : `Saving adds it to ${codeOf(to)}.`) : `Saving puts it on the ${place(post, desk)}.`}
             </p>
           )}
         </Group>

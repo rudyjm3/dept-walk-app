@@ -90,15 +90,26 @@ export async function saveFixture(form: FormData): Promise<SaveResult> {
   const end = text(form, "end") || null;
   if (start && end && end < start) return { error: "The end date is before the start date." };
   if (!to) return { error: "Choose a bay or end cap." };
+  // Several stand along the paint desk, so there it is no conflict, and each has its place in the line.
+  const { data: target } = strip ? { data: null } : await supabase.from("spots").select("aisles(layout)").eq("id", to).maybeSingle();
+  const desk = (target?.aisles as unknown as { layout: string } | undefined)?.layout === "desk";
+  const lineNo = Number(text(form, "line_no"));
   const { data, error } = await supabase.rpc("save_fixture", {
     p_kind: strip ? "strip" : "stack", p_id: id, p_from: from, p_to: to, p_side: text(form, "side") === "right" ? "right" : "left",
     p_type: text(form, "type") || null, p_code: Number(text(form, "code")) || null,
     p_location: ["home", "secondary"].includes(text(form, "location")) ? text(form, "location") : "none",
     p_start: start, p_end: end, p_skus: rows.map(({ sku, description, other_department }) => ({ sku, description, other_department })),
-    p_confirm: text(form, "confirm") === "yes",
+    p_confirm: desk || text(form, "confirm") === "yes",
   });
   if (error) return { error: `The ${name.toLowerCase()} did not save. It may have been moved or removed since you opened it. Reopen the bay and try again.` };
   if (!data) return { taken: true };
+  if (!strip) {
+    const { error: missed } = await supabase.from("wing_stacks").update({
+      stand: desk && text(form, "stand") === "stack_out" ? "stack_out" : "wing",
+      line_no: desk && lineNo >= 1 && lineNo <= 99 ? Math.floor(lineNo) : null,
+    }).eq("id", data as string);
+    if (missed) return { id: data as string, error: "It saved, but not its place at the desk. Save it again." };
+  }
   const remembered = await rememberBarcodes(supabase, rows.map((k) => ({ ...k, sku: k.sku ?? "" })));
   const moved = from !== to;
   await flash(`${name} ${!id ? "added" : moved ? "moved" : "saved"}.${remembered}`);

@@ -18,14 +18,16 @@ export function StripMark({ strip, types, flagged, size = 28 }: { strip: Strip; 
 }
 
 /** Wing stacks are squares in their type's colour. */
-export function StackMark({ type, code, department, flagged, size = 30 }: {
+export function StackMark({ type, code, department, flagged, out = false, size = 30 }: {
   type?: WingType; code: number | null; department: string; flagged?: boolean; size?: number;
+  /** A stack-out: product stacked on the floor, drawn twice as long. */
+  out?: boolean;
 }) {
   const bg = type?.color ?? "#ffffff";
   return (
     <span className="relative inline-flex flex-none items-center justify-center whitespace-nowrap rounded border-2 font-bold"
-      style={{ width: size, height: size, fontSize: size >= 52 ? 14 : size >= 44 ? 11 : 9, background: bg, color: textOn(bg), borderColor: bg === "#ffffff" ? "#48607a" : bg, boxShadow: flagged ? "0 0 0 3px #c0271f" : undefined }}>
-      {code ? `WS-${code}` : "WS"}<Dept number={department} />
+      style={{ width: size, height: out ? size * 1.7 : size, fontSize: size >= 52 ? 14 : size >= 44 ? 11 : size >= 24 ? 9 : 8, background: bg, color: textOn(bg), borderColor: bg === "#ffffff" ? "#48607a" : bg, boxShadow: flagged ? "0 0 0 3px #c0271f" : undefined }}>
+      {out ? "SO" : code ? `WS-${code}` : "WS"}<Dept number={department} />
     </span>
   );
 }

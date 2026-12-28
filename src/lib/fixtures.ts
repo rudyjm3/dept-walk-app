@@ -10,6 +10,8 @@ export type Strip = {
 };
 export type Stack = {
   id: string; spot_id: string; type_id: string | null; map_code: number | null; side: "left" | "right";
+  /** On the paint desk: a wing stack or a floor stack-out, and its place in the line. */
+  stand: "wing" | "stack_out"; line_no: number | null;
   location: "home" | "secondary" | "none"; start_date: string | null; end_date: string | null;
   wing_stack_skus: StackSku[];
 };
@@ -24,7 +26,7 @@ export const DEFAULT_TYPES = [
 ];
 
 export const STRIP_COLUMNS = "id, spot_id, post, type_id, mapped, cs_number, location, start_date, end_date, sku, item, other_department, more_skus";
-export const STACK_COLUMNS = "id, spot_id, type_id, map_code, side, location, start_date, end_date, wing_stack_skus(sku, description, other_department)";
+export const STACK_COLUMNS = "id, spot_id, type_id, map_code, side, stand, line_no, location, start_date, end_date, wing_stack_skus(sku, description, other_department)";
 export const FLAG_COLUMNS = "id, spot_id, place, issues, sku, skus, note, created_at, open_since";
 
 /** Everything on a clip strip. It normally holds one product. */

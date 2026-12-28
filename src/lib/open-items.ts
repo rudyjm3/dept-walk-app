@@ -1,3 +1,4 @@
+import { aisleName } from "./desk";
 import { stripSkus, type StackSku, type Strip } from "./fixtures";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { allRows } from "./all-rows";
@@ -59,7 +60,7 @@ const placeName = (place: string) => {
 };
 
 /** What a strip or stack holds: the text to show, and its SKUs to tell a flag's own SKU against. */
-export type Product = { text: string; skus: string[]; /** Still on a bay or cap of ours, so its completed items can be reopened. */ live?: boolean };
+export type Product = { text: string; skus: string[]; /** What it is, where that is not a plain wing stack. */ kind?: string; /** Still on a bay or cap of ours, so its completed items can be reopened. */ live?: boolean };
 type Holder = { active: boolean; spots: { active: boolean; other_department: string } };
 const isLive = (h: Holder) => h.active && h.spots.active && !h.spots.other_department;
 const productsText = (list: StackSku[]) => ({
@@ -75,15 +76,15 @@ export async function loadProducts(supabase: SupabaseClient, rows: FlagRow[]) {
   const ids = (kind: string) => rows.flatMap((f) => (f.place.startsWith(`${kind}:`) ? [f.place.slice(kind.length + 1)] : []));
   const [strips, stacks] = await Promise.all([
     ids("strip").length ? supabase.from("clip_strips").select("id, sku, item, other_department, more_skus, active, spots(active, other_department)").in("id", ids("strip")) : { data: [], error: null },
-    ids("stack").length ? supabase.from("wing_stacks").select("id, active, spots(active, other_department), wing_stack_skus(sku, description, other_department)").in("id", ids("stack")) : { data: [], error: null },
+    ids("stack").length ? supabase.from("wing_stacks").select("id, stand, active, spots(active, other_department), wing_stack_skus(sku, description, other_department)").in("id", ids("stack")) : { data: [], error: null },
   ]);
   const failed = strips.error ?? stacks.error;
   if (failed) throw new Error(failed.message);
   const products = new Map<string, Product>();
   for (const c of (strips.data ?? []) as unknown as (Holder & Pick<Strip, "id" | "sku" | "item" | "other_department" | "more_skus">)[])
     products.set(`strip:${c.id}`, { ...productsText(stripSkus(c)), live: isLive(c) });
-  for (const w of (stacks.data ?? []) as unknown as (Holder & { id: string; wing_stack_skus: StackSku[] })[])
-    products.set(`stack:${w.id}`, { ...productsText(w.wing_stack_skus), live: isLive(w) });
+  for (const w of (stacks.data ?? []) as unknown as (Holder & { id: string; stand: string; wing_stack_skus: StackSku[] })[])
+    products.set(`stack:${w.id}`, { ...productsText(w.wing_stack_skus), ...(w.stand === "stack_out" && { kind: "Stack-out" }), live: isLive(w) });
   return products;
 }
 
@@ -106,7 +107,7 @@ export function fromFlag(f: FlagRow, product: Product = { text: "", skus: [] }):
   const tags = [...new Set(f.issues.map(issueName))];
   // From a walk only a clip strip or wing stack says what it is about, unless its tag already does.
   const thing = f.place === "walk:clip_strips" ? "Clip strip" : f.place === "walk:wing_stacks" ? "Wing stack" : "";
-  const place = f.place.startsWith("walk:") ? (tags.includes(thing) ? "" : thing.toLowerCase()) : placeName(f.place).toLowerCase();
+  const place = f.place.startsWith("walk:") ? (tags.includes(thing) ? "" : thing.toLowerCase()) : (product.kind ?? placeName(f.place)).toLowerCase();
   return {
     tags, place,
     key: f.id, flagId: f.id, flagPlace: f.place, aisleId: aisles.id, aisle: aisles.label, spotId: f.spots.id,
@@ -142,7 +143,7 @@ export function aisleNotes(aisle: AisleWalks): OpenItem[] {
     return [{
       ...(carried && { carried }),
       key: `${aisle.id}:${c.key}`, flagId: null, aisleId: aisle.id, aisle: aisle.label, spotId: null,
-      where: `Aisle ${aisle.label}`, what: c.label, tags: [c.label], place: "", note: notes.filter(Boolean).join(". "), safety: c.key === "safety",
+      where: aisleName(aisle.label), what: c.label, tags: [c.label], place: "", note: notes.filter(Boolean).join(". "), safety: c.key === "safety",
     }];
   });
 }
