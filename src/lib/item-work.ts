@@ -46,13 +46,15 @@ export async function deleteItem(supabase: SupabaseClient, id: string): Promise<
 
 export async function restoreItem(supabase: SupabaseClient, removed: Removed): Promise<ItemResult> {
   const { flag, audit } = restorable(removed);
-  const { error } = await supabase.from("flags").insert(flag);
-  if (error) return { error: error.code === "23505" ? "The same thing is already open there." : "Could not bring it back. Mark it again in bay view." };
-  if (audit) await supabase.from("tag_audits").insert(audit);
+  // Every step can be run again, so if one fails Undo stays on the screen to finish the rest.
+  const again = { error: "It is not all back yet. Tap Undo again." };
+  const { error } = await supabase.from("flags").upsert(flag, { onConflict: "id", ignoreDuplicates: true });
+  if (error) return { error: error.code === "23505" ? "The same thing is already open there." : "Could not bring it back. Tap Undo again." };
+  if (audit && (await supabase.from("tag_audits").upsert(audit, { onConflict: "spot_id,week_start", ignoreDuplicates: true })).error) return again;
   if ((flag.absorbed as Absorbed[] | undefined)?.length) await coverWalkItems(supabase, String(flag.spot_id), String(flag.place), flag.issues as string[]);
   // A mark in bay view belongs to that day's walk, which went too if this was all it held.
-  if (/^(shelf|strip|stack):/.test(String(flag.place)))
-    await supabase.rpc("start_day_walk", { p_spot: flag.spot_id, p_day: today(new Date(String(flag.created_at))) });
+  if (/^(shelf|strip|stack):/.test(String(flag.place))
+    && (await supabase.rpc("start_day_walk", { p_spot: flag.spot_id, p_day: today(new Date(String(flag.created_at))) })).error) return again;
   return done();
 }
 
