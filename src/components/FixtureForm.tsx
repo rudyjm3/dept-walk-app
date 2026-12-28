@@ -71,6 +71,8 @@ export function FixtureForm({ kind, it, types, places, spot, side, back, onSaved
   const [to, setTo] = useState(spot);
   const [post, setPost] = useState<string>(wasSide);
   const [error, setError] = useState("");
+  /** Counts saves, so a scanned barcode is let go of only once it is saved. */
+  const [saves, setSaves] = useState(0);
   const [asking, setAsking] = useState<FormData | null>(null);
   const [confirming, startConfirm] = useTransition();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -89,7 +91,10 @@ export function FixtureForm({ kind, it, types, places, spot, side, back, onSaved
       }
       dialog.current?.close();
       if (result.error) setError(result.error);
-      else if (result.id) onSaved?.(result.id, !!result.moved);
+      else if (result.id) {
+        setSaves((n) => n + 1);
+        onSaved?.(result.id, !!result.moved);
+      }
     } catch (e) {
       unstable_rethrow(e);
       dialog.current?.close();
@@ -127,7 +132,7 @@ export function FixtureForm({ kind, it, types, places, spot, side, back, onSaved
                   </button>
                 )}
               </div>
-              <ScanRow>
+              <ScanRow key={saves} keep>
                 <div className="grid grid-cols-[minmax(0,1fr)_8rem] gap-2.5">
                   <label className="field">SKU<input className="input" name="sku" data-scan="sku" inputMode="numeric" autoComplete="off" defaultValue={formatSku(k.sku)} /></label>
                   <label className="field"><span>From dept{places.department && <span className="font-medium text-muted"> if not {places.department}</span>}</span>
