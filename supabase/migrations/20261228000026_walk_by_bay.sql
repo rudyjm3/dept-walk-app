@@ -98,6 +98,35 @@ language sql stable set search_path = '' as $$
 revoke execute on function public.walk_issue_stands from public, anon;
 grant execute on function public.walk_issue_stands to authenticated;
 
+-- Gives back what a bay view mark had taken over, once it is removed or no longer says it. Another exact mark
+-- with the same problem takes the record over; otherwise the walk's own item is open again, if a walk that
+-- found the problem is still there. `p_absorbed` is as in flags.absorbed.
+create function public.give_back(p_spot uuid, p_absorbed jsonb) returns void
+language plpgsql set search_path = '' as $$
+declare a jsonb; v_issue text; v_key text; v_at timestamptz; v_mark uuid;
+begin
+  for a in select * from jsonb_array_elements(p_absorbed) loop
+    v_key := substr(a->>'place', 6);
+    v_at := (a->>'created_at')::timestamptz;
+    for v_issue in select jsonb_array_elements_text(a->'issues') loop
+      select id into v_mark from public.flags where spot_id = p_spot and fixed_at is null and v_issue = any (issues)
+        and place like case v_key when 'clip_strips' then 'strip:%' when 'wing_stacks' then 'stack:%' else 'shelf:%' end
+      order by created_at limit 1;
+      if found then
+        update public.flags set absorbed = absorbed || jsonb_set(a, '{issues}', jsonb_build_array(v_issue)),
+          open_since = least(coalesce(open_since, created_at), v_at) where id = v_mark;
+      elsif public.walk_issue_stands(p_spot, v_key, v_issue) then
+        insert into public.flags (spot_id, place, issues, note, created_at)
+        values (p_spot, a->>'place', array[v_issue], coalesce(a->>'note', ''), v_at)
+        on conflict (spot_id, place) where fixed_at is null do update set
+          issues = (select array_agg(distinct x) from unnest(public.flags.issues || excluded.issues) x);
+      end if;
+    end loop;
+  end loop;
+end $$;
+revoke execute on function public.give_back from public, anon;
+grant execute on function public.give_back to authenticated;
+
 -- When the walk that found something no longer has it, the next walk that saw it still open is the one that
 -- found it, so the item goes with that walk in turn. `p_marks` are "spot:check".
 create function public.pass_on_marks(p_marks text[], p_walk uuid) returns void
@@ -351,14 +380,8 @@ begin
     returning f.spot_id, f.absorbed, f.fixed_at
   )
   select coalesce(jsonb_agg(jsonb_build_object('spot', spot_id, 'absorbed', absorbed)) filter (where fixed_at is null), '[]') into v_gone from gone;
-  -- What such a mark had taken over from a walk that is still there is open again as that walk's item.
-  insert into public.flags (spot_id, place, issues, note, created_at)
-  select (g->>'spot')::uuid, a->>'place', array_agg(distinct i), max(coalesce(a->>'note', '')), min((a->>'created_at')::timestamptz)
-  from jsonb_array_elements(v_gone) g, jsonb_array_elements(g->'absorbed') a, jsonb_array_elements_text(a->'issues') i
-  where public.walk_issue_stands((g->>'spot')::uuid, substr(a->>'place', 6), i, p_walk)
-  group by g->>'spot', a->>'place'
-  on conflict (spot_id, place) where fixed_at is null do update set
-    issues = (select array_agg(distinct x) from unnest(public.flags.issues || excluded.issues) x);
+  -- What such marks had taken over from walks still there goes back to them.
+  perform public.give_back((g->>'spot')::uuid, g->'absorbed') from jsonb_array_elements(v_gone) g;
 end $$;
 revoke execute on function public.delete_bay_walk from public, anon;
 grant execute on function public.delete_bay_walk to authenticated;

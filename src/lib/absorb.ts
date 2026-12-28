@@ -53,16 +53,10 @@ export async function absorbWalkItems(supabase: SupabaseClient, flag: string, sp
   await Promise.all(taken.map(({ f, left }) => (left.length
     ? supabase.from("flags").update({ issues: left }).eq("id", f.id)
     : supabase.from("flags").delete().eq("id", f.id))));
-  for (const a of given) await giveBack(supabase, spot, a);
+  if (given.length) await giveBack(supabase, spot, given);
 }
 
-/** Puts back on a walk's own item each problem that a walk still there found. */
-export async function giveBack(supabase: SupabaseClient, spot: string, a: Absorbed) {
-  const found = await Promise.all(a.issues.map(async (issue) =>
-    (await supabase.rpc("walk_issue_stands", { p_spot: spot, p_key: a.place.slice(5), p_issue: issue })).data === true));
-  const issues = a.issues.filter((_, i) => found[i]);
-  if (!issues.length) return;
-  const { data: open } = await supabase.from("flags").select("id, issues").eq("spot_id", spot).eq("place", a.place).is("fixed_at", null).maybeSingle();
-  if (open) await supabase.from("flags").update({ issues: [...new Set([...open.issues, ...issues])] }).eq("id", open.id);
-  else await supabase.from("flags").insert({ spot_id: spot, ...a, issues });
+/** Returns what a mark had taken over to the walk it came from, or to another exact mark that has the same problem. */
+export async function giveBack(supabase: SupabaseClient, spot: string, absorbed: Absorbed[]) {
+  await supabase.rpc("give_back", { p_spot: spot, p_absorbed: absorbed });
 }

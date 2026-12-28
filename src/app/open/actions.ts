@@ -53,7 +53,7 @@ export async function removeItem(form: FormData) {
     .select("spot_id, place, created_at, fixed_at, absorbed").maybeSingle();
   let failed = !!error;
   // What the mark had taken over from a walk was no mistake: it goes back to being that walk's item.
-  if (data && !data.fixed_at) for (const a of (data.absorbed ?? []) as Absorbed[]) await giveBack(supabase, data.spot_id, a);
+  if (data && !data.fixed_at && data.absorbed?.length) await giveBack(supabase, data.spot_id, data.absorbed as Absorbed[]);
   // A tag problem also leaves a red mark on the audit. Only the latest one goes, so
   // earlier weeks' audit history stays.
   if (data?.place === AUDIT_PLACE) {
