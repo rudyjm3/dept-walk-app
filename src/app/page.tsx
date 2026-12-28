@@ -4,7 +4,7 @@ import { Link } from "@/components/Link";
 import { MiniAisle } from "@/components/MiniAisle";
 import { ProgressTile } from "@/components/ProgressTile";
 import { shortDate, today, workWeek, lastMonth, monthName } from "@/lib/dates";
-import { inAisle } from "@/lib/desk";
+import { inAisle, isDesk } from "@/lib/desk";
 import { getDepartments } from "@/lib/department";
 import { loadAudit } from "@/lib/audit-data";
 import { loadAuditItems, loadOpenItems, mapFlags, type OpenItem } from "@/lib/open-items";
@@ -60,7 +60,7 @@ export default async function Dashboard() {
       <header className="band !gap-4">
         {current && <DepartmentSwitcher list={list} currentId={current.id} back="/" />}
         <div>
-          <h1 className="!text-[40px] !leading-none">{aisles.length ? `${aisles.length - toWalk.length} of ${aisles.length} aisles walked` : "Department walk"}</h1>
+          <h1 className="!text-[40px] !leading-none">{aisles.length ? `${aisles.length - toWalk.length} of ${aisles.length} ${aisles.some(isDesk) ? "stops" : "aisles"} walked` : "Department walk"}</h1>
           <p className="muted mt-1.5">{shortDate(now)}{aisles.length ? `. ${walkDue(!toWalk.length, now)}` : ""}</p>
         </div>
       </header>
