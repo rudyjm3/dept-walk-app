@@ -11,7 +11,8 @@ import { finishItem } from "@/app/open/actions";
 import { loadBay } from "@/lib/bay-data";
 import { FLAG_COLUMNS, stripLabel, type Flag } from "@/lib/fixtures";
 import { issuesFor } from "@/lib/issues";
-import { formatSku } from "@/lib/sku";
+import { flagSkus } from "@/lib/sku";
+import { FlagSkus } from "@/components/FlagSkus";
 import { sortAisles, sortSpots, spotCode, type Spot } from "@/lib/spots";
 import { pageUser } from "@/lib/supabase/server";
 import { removeFixture, saveFlag } from "@/app/bays/actions";
@@ -78,7 +79,8 @@ export default async function FixturePage({ params, searchParams }: PageProps<"/
             </label>
           ))}
         </div>
-        <label className="field">SKU (if different from the item)<input className="input" name="sku" inputMode="numeric" defaultValue={formatSku(current?.sku ?? "")} /></label>
+        <p className="muted">Only add a SKU if it is different from the item.</p>
+        <FlagSkus initial={flagSkus(current ?? {})} />
         <label className="field">Note<textarea className="input py-2" name="note" rows={2} maxLength={1000} defaultValue={current?.note} /></label>
         <SubmitButton className="btn">Save flag</SubmitButton>
       </form>

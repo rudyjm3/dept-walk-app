@@ -118,7 +118,10 @@ begin
     and not f.id = any (p_fixed)
     and not exists (select 1 from public.flags o where o.spot_id = f.spot_id and o.place = f.place and o.fixed_at is null);
   update public.flags f set fixed_at = v_at, fixed_by = 'walk'
-  where f.id = any (p_fixed) and f.fixed_at is null and f.spot_id = any (v_spots);
+  where f.id = any (p_fixed) and f.fixed_at is null and f.spot_id = any (v_spots)
+    -- Sent late: a later walk that looked at the bay and left it open has seen it since.
+    and (p_walk is not null or not exists (select 1 from public.walk_spots s join public.walks l on l.id = s.walk_id
+      where s.spot_id = f.spot_id and l.created_at > v_at));
 
   -- A tag taken off was a mistake, unless another walk has it too.
   delete from public.flags f using public.walk_check_spots w, public.walk_checks k
