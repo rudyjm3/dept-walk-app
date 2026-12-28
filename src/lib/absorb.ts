@@ -18,7 +18,7 @@ export function leftOver(item: Pick<Found, "place" | "issues">, place: string, i
   return item.issues.filter((i) => !issues.includes(issueName(i)));
 }
 
-type Absorbed = { place: string; issues: string[]; note: string; created_at: string };
+export type Absorbed = { place: string; issues: string[]; note: string; created_at: string };
 
 /** Splits what a mark took over into what it still covers with `issues`, and what goes back to the walk's own item. */
 export function splitAbsorbed(absorbed: Absorbed[], issues: string[]) {
@@ -57,7 +57,7 @@ export async function absorbWalkItems(supabase: SupabaseClient, flag: string, sp
 }
 
 /** Puts back on a walk's own item each problem that a walk still there found. */
-async function giveBack(supabase: SupabaseClient, spot: string, a: Absorbed) {
+export async function giveBack(supabase: SupabaseClient, spot: string, a: Absorbed) {
   const found = await Promise.all(a.issues.map(async (issue) =>
     (await supabase.rpc("walk_issue_stands", { p_spot: spot, p_key: a.place.slice(5), p_issue: issue })).data === true));
   const issues = a.issues.filter((_, i) => found[i]);

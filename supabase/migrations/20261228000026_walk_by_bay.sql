@@ -44,21 +44,27 @@ alter table public.flags add column skus jsonb not null default '[]'
   check (jsonb_typeof(skus) = 'array' and jsonb_array_length(skus) <= 20);
 
 -- Everything wrong with a bay's clip strip or wing stack, from every walk that tagged or carried it since it
--- was last done. What bay view marked on the exact strip or stack is left out: that item has it, or it was fixed there
--- since. Null for any other tag, which is its own name.
+-- was last done. What bay view marked on the exact strip or stack is left out: that item has it, or it was
+-- fixed there since. A walk that only said "Clip strip" counts when nothing more exact is known. Empty when
+-- bay view has it all; null for any other tag, which is its own name.
 create function public.walk_item_issues(p_spot uuid, p_key text) returns text[]
 language sql stable set search_path = '' as $$
-  select case when p_key in ('clip_strips', 'wing_stacks') then coalesce(array_agg(distinct i order by i),
-    array[case p_key when 'clip_strips' then 'Clip strip' else 'Wing stack' end]) end
-  from public.walk_check_spots w
-  join public.walk_checks k on k.id = w.walk_check_id join public.walks x on x.id = k.walk_id
-  cross join lateral unnest(w.issues) i
-  where w.spot_id = p_spot and k.check_key = p_key
-    and not exists (select 1 from public.flags d
-      where d.spot_id = p_spot and d.place = 'walk:' || p_key and d.fixed_at > x.created_at)
-    and not exists (select 1 from public.flags b
-      where b.spot_id = p_spot and (b.fixed_at is null or b.fixed_at > x.created_at) and i = any (b.issues)
-        and b.place like case p_key when 'clip_strips' then 'strip:%' else 'stack:%' end) $$;
+  with marks as (
+    select w.issues, x.created_at from public.walk_check_spots w
+    join public.walk_checks k on k.id = w.walk_check_id join public.walks x on x.id = k.walk_id
+    where w.spot_id = p_spot and k.check_key = p_key
+      and not exists (select 1 from public.flags d
+        where d.spot_id = p_spot and d.place = 'walk:' || p_key and d.fixed_at > x.created_at)
+  ), exact as (
+    select issues, fixed_at from public.flags
+    where spot_id = p_spot and place like case p_key when 'clip_strips' then 'strip:%' else 'stack:%' end
+  )
+  select case when p_key in ('clip_strips', 'wing_stacks') then coalesce(
+    (select array_agg(distinct i order by i) from marks m, unnest(m.issues) i
+      where not exists (select 1 from exact e where (e.fixed_at is null or e.fixed_at > m.created_at) and i = any (e.issues))),
+    (select array[case p_key when 'clip_strips' then 'Clip strip' else 'Wing stack' end] from marks m
+      where m.issues = '{}' and not exists (select 1 from exact e where e.fixed_at is null or e.fixed_at > m.created_at) limit 1),
+    '{}') end $$;
 revoke execute on function public.walk_item_issues from public, anon;
 grant execute on function public.walk_item_issues to authenticated;
 
@@ -106,6 +112,17 @@ language sql set search_path = '' as $$
   where heir.carried and w.walk_check_id = heir.walk_check_id and w.spot_id = heir.spot_id $$;
 revoke execute on function public.pass_on_marks from public, anon;
 grant execute on function public.pass_on_marks to authenticated;
+
+-- Brings clip strip and wing stack items back in line with their walks. One bay view covers completely goes.
+create function public.refresh_walk_items(p_marks text[]) returns void
+language sql set search_path = '' as $$
+  delete from public.flags f
+  where f.fixed_at is null and f.place in ('walk:clip_strips', 'walk:wing_stacks') and (f.spot_id || ':' || substr(f.place, 6)) = any (p_marks)
+    and public.walk_item_issues(f.spot_id, substr(f.place, 6)) = '{}';
+  update public.flags f set issues = public.walk_item_issues(f.spot_id, substr(f.place, 6))
+  where f.fixed_at is null and f.place in ('walk:clip_strips', 'walk:wing_stacks') and (f.spot_id || ':' || substr(f.place, 6)) = any (p_marks) $$;
+revoke execute on function public.refresh_walk_items from public, anon;
+grant execute on function public.refresh_walk_items to authenticated;
 
 /*
  * Saves a walk done bay by bay: a new one, or with p_walk a correction of one.
@@ -223,7 +240,7 @@ begin
       -- Only the item itself changes: one already finished stays finished. Other walks may have found more
       -- wrong with the same thing, which stays on it, and the last of them has the say on the note.
       update public.flags f set
-        issues = coalesce(public.walk_item_issues(r.spot, r.key), v_issues),
+        issues = coalesce(nullif(public.walk_item_issues(r.spot, r.key), '{}'), v_issues),
         note = case when (v_old_form and r.note = '') or exists (
           select 1 from public.walk_check_spots lw join public.walk_checks lk on lk.id = lw.walk_check_id
           join public.walks l on l.id = lk.walk_id
@@ -252,8 +269,7 @@ begin
     select 1 from public.walk_check_spots w join public.walk_checks k on k.id = w.walk_check_id
     where k.walk_id = v_walk and not w.carried and w.spot_id || ':' || k.check_key = x)), v_walk);
   -- An item this walk no longer tags, but another does, keeps only what that one found.
-  update public.flags f set issues = public.walk_item_issues(f.spot_id, substr(f.place, 6))
-  where f.fixed_at is null and f.place in ('walk:clip_strips', 'walk:wing_stacks') and (f.spot_id || ':' || substr(f.place, 6)) = any (v_was);
+  perform public.refresh_walk_items(v_was);
   return v_walk;
 end $$;
 revoke execute on function public.save_bay_walk from public, anon;
@@ -304,8 +320,7 @@ begin
   delete from public.walks where id = p_walk;
   perform public.pass_on_marks(v_marks, p_walk);
   -- An item other walks marked too keeps only what they found.
-  update public.flags f set issues = public.walk_item_issues(f.spot_id, substr(f.place, 6))
-  where f.fixed_at is null and f.place in ('walk:clip_strips', 'walk:wing_stacks') and (f.spot_id || ':' || substr(f.place, 6)) = any (v_marks);
+  perform public.refresh_walk_items(v_marks);
 
   -- Another walk of this aisle on the same day still owns that day's marks.
   if exists (select 1 from public.walks where aisle_id = v_aisle and walked_on = v_on) then return; end if;

@@ -1,5 +1,6 @@
 "use server";
 
+import { giveBack, type Absorbed } from "@/lib/absorb";
 import { fail, safePath, text } from "@/lib/form";
 import { flash } from "@/lib/flash";
 import { dropEmptyWalk } from "@/lib/day-walk";
@@ -49,8 +50,10 @@ export async function removeItem(form: FormData) {
   const supabase = await requireUser();
   const back = safePath(text(form, "back"), "/open");
   const { data, error } = await supabase.from("flags").delete().eq("id", text(form, "id"))
-    .select("spot_id, place, created_at").maybeSingle();
+    .select("spot_id, place, created_at, fixed_at, absorbed").maybeSingle();
   let failed = !!error;
+  // What the mark had taken over from a walk was no mistake: it goes back to being that walk's item.
+  if (data && !data.fixed_at) for (const a of (data.absorbed ?? []) as Absorbed[]) await giveBack(supabase, data.spot_id, a);
   // A tag problem also leaves a red mark on the audit. Only the latest one goes, so
   // earlier weeks' audit history stays.
   if (data?.place === AUDIT_PLACE) {
