@@ -54,8 +54,10 @@ export default async function Report({ searchParams }: PageProps<"/report">) {
             <Switch name="report-colors" on={colors} label="Color tags (off for black and white)" />
           </div>
           <p className="muted">Open items are as they stand now. Sales are from the latest review saved.</p>
-          <SharePdf url={url} name={`${pages.length === 1 ? pages[0].name : `Department ${current!.number}`} ${week}`} />
-          <a href={url} className="btn-light" download>Download PDF</a>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <SharePdf url={url} name={`${pages.length === 1 ? pages[0].name : `Department ${current!.number}`} ${week}`} />
+            <a href={url} className="btn-light !min-h-[52px]" download>Download PDF</a>
+          </div>
           {pages.map((p, n) => <ReportView key={n} page={p} colors={colors} />)}
         </>
       )}

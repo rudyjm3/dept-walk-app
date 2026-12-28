@@ -1,0 +1,129 @@
+"use client";
+
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import type { ItemResult } from "@/lib/item-work";
+import type { Removed } from "@/lib/removed";
+import { Icon } from "./Icon";
+import { Link } from "./Link";
+import { SAVED_EVENT } from "./Toast";
+
+type Handled = { text: string; at: number; removed?: Removed };
+
+// Kept while the app is open, so going back to a list does not offer something already done.
+const handled = new Map<string, Handled>();
+
+/** Asked of the server directly rather than as a form action, which would redraw the list and take the item away. */
+async function ask(body: { do: "finish" | "undo" | "delete" | "restore"; id: string; by?: "associate" | "me"; removed?: Removed }): Promise<ItemResult> {
+  try {
+    const response = await fetch("/api/items", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(12_000),
+    });
+    if (response.status === 401 || response.status === 423) {
+      // Asks for the PIN or password, as any other tap would.
+      location.reload();
+      return { error: "Unlock the app and try again." };
+    }
+    if (response.ok) return await response.json();
+  } catch {}
+  return { error: "No answer from the app. Check the signal and try again." };
+}
+
+/**
+ * An open item with its two "did it" buttons, and Edit and Delete behind three dots. Once done or deleted
+ * it stays in its place as a navy bar with Undo, until the list is opened again.
+ */
+export function ItemCard({ id, loaded, edit, label, children }: {
+  /** Missing for a note about a whole aisle, which a walk closes. */
+  id: string | null;
+  /** When the server drew this list, to tell whether it already knows what was done here. */
+  loaded: number;
+  /** Left out where there is nothing more to edit than what is on the screen. */
+  edit?: string; label: string; children: ReactNode;
+}) {
+  const [state, setState] = useState<Handled | null>(() => (id && handled.get(id)) || null);
+  const [error, setError] = useState("");
+  const [busy, start] = useTransition();
+  const done = state && state.at > loaded ? state : null;
+
+  const run = (body: Omit<Parameters<typeof ask>[0], "id">, text: string) => start(async () => {
+    setError("");
+    const result = await ask({ ...body, id: id! });
+    if ("error" in result) return setError(result.error);
+    const next = text ? { text, at: result.at, removed: result.removed } : null;
+    if (next) handled.set(id!, next); else handled.delete(id!);
+    setState(next);
+    window.dispatchEvent(new Event(SAVED_EVENT));
+  });
+
+  if (done) return (
+    <div className="flex flex-col gap-2.5 border-b border-line py-3 last:border-b-0">
+      <div className="opacity-60">{children}</div>
+      <div role="status" className="flex min-h-[46px] items-center gap-2.5 rounded-lg bg-ink pl-3 pr-1.5 font-semibold text-white">
+        <span className="pop"><Icon name="check" size={24} width={3} /></span>
+        <span className="min-w-0 flex-1">{done.text}</span>
+        <button type="button" disabled={busy} className="min-h-11 cursor-pointer px-2.5 underline"
+          onClick={() => run(done.removed ? { do: "restore", removed: done.removed } : { do: "undo" }, "")}>{busy ? "Undoing…" : "Undo"}</button>
+      </div>
+      {error && <p role="alert" className="error">{error}</p>}
+    </div>
+  );
+
+  const button = "press min-h-[46px] cursor-pointer rounded-lg border-[1.5px] border-edge bg-white px-1.5 font-semibold";
+  return (
+    <div className="flex flex-col gap-2.5 border-b border-line py-3 last:border-b-0">
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">{children}</div>
+        {(edit || id) && <Menu edit={edit} label={label} onDelete={id ? () => run({ do: "delete" }, "Deleted") : undefined} />}
+      </div>
+      {id ? (
+        <div className="grid grid-cols-[1.5fr_1fr] gap-2">
+          <button type="button" className={button} disabled={busy} onClick={() => run({ do: "finish", by: "associate" }, "Associate did it")}>Associate did it</button>
+          <button type="button" className={button} disabled={busy} onClick={() => run({ do: "finish", by: "me" }, "You did it")}>I did it</button>
+        </div>
+      ) : <p className="muted">Closes when a walk marks it fixed.</p>}
+      {error && <p role="alert" className="error">{error}</p>}
+    </div>
+  );
+}
+
+function Menu({ edit, label, onDelete }: { edit?: string; label: string; onDelete?: () => void }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const dots = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    box.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus({ preventScroll: true });
+    const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { setOpen(false); dots.current?.focus(); }
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      e.preventDefault();
+      const items = [...(box.current?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? [])];
+      items[(items.indexOf(document.activeElement as HTMLElement) + 1) % items.length]?.focus();
+    };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", key); };
+  }, [open]);
+
+  const row = "flex min-h-[50px] w-full cursor-pointer items-center gap-3 px-4 text-left text-[17px] font-semibold";
+  return (
+    <div ref={box} className="relative -mr-2.5 -mt-2 flex-none">
+      <button ref={dots} type="button" aria-label={`${edit ? "Edit or delete" : "Delete"} ${label}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}
+        className="flex size-11 cursor-pointer items-center justify-center">
+        <svg aria-hidden width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2.2" /><circle cx="12" cy="12" r="2.2" /><circle cx="12" cy="19" r="2.2" /></svg>
+      </button>
+      {open && (
+        <div role="menu" className="menu-in absolute right-2 top-11 z-20 w-40 overflow-hidden rounded-lg bg-white shadow-[0_0_0_1.5px_#12283d,0_10px_24px_rgba(18,40,61,.28)]">
+          {edit && <Link href={edit} role="menuitem" className={row}><Icon name="edit" size={22} />Edit</Link>}
+          {onDelete && (
+            <button type="button" role="menuitem" className={`${row} text-danger ${edit ? "border-t border-line" : ""}`} onClick={() => { setOpen(false); onDelete(); }}>
+              <Icon name="trash" size={22} />Delete
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

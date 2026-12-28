@@ -1,52 +1,49 @@
-import { SubmitButton } from "@/components/SubmitButton";
-import { RemoveItem } from "@/components/RemoveItem";
-import { finishItem } from "@/app/open/actions";
-import { groupByBay } from "@/lib/bay-order";
-import { EditIcon } from "@/components/EditIcon";
+import type { ReactNode } from "react";
+import { ItemCard } from "@/components/ItemCard";
 import { Tags } from "@/components/Tags";
+import { groupByBay } from "@/lib/bay-order";
+import { serverNow } from "@/lib/dates";
 import type { OpenItem } from "@/lib/open-items";
 
-/** A list of open items with buttons to mark each done. `byBay` puts each bay's items together, lowest bay first. */
-export function OpenList({ items, back, byBay }: { items: OpenItem[]; back: string; byBay?: boolean }) {
-  if (!byBay) return <>{items.map((i) => <Item key={i.key} item={i} back={back} />)}</>;
+/** Open items beside the bay they are at. `byBay` puts each bay's items together, lowest bay first. */
+export function OpenList({ items, byBay, aisleShown }: {
+  items: OpenItem[]; byBay?: boolean;
+  /** Under a heading for its aisle, a bay needs only its own number. */
+  aisleShown?: boolean;
+}) {
+  const loaded = serverNow();
+  const groups = byBay ? groupByBay(items) : items.map((i) => ({ where: i.where, items: [i] }));
   return (
-    <>
-      {groupByBay(items).map((g) => (
-        <section key={g.where} className="flex flex-col gap-2 border-t-2 border-ink pt-2">
-          <h3 className="font-bold">{g.where}{g.items.length > 1 && <span className="muted"> · {g.items.length} items</span>}</h3>
-          {g.items.map((i) => <Item key={i.key} item={i} back={back} inBay />)}
-        </section>
+    <div className="flex flex-col gap-2.5">
+      {groups.map((g) => (
+        <BayBlock key={g.items[0].key} where={g.where} red={g.items.some((i) => i.safety)} short={aisleShown}>
+          {g.items.map((i) => <Item key={i.key} item={i} loaded={loaded} />)}
+        </BayBlock>
       ))}
-    </>
+    </div>
   );
 }
 
-/** `inBay` leaves out the bay number, which the group's heading already shows. */
-export function Item({ item: i, back, inBay }: { item: OpenItem; back: string; inBay?: boolean }) {
+/** The bay's number down the left, navy, or red when something there is a safety issue. */
+export function BayBlock({ where, red, short, children }: { where: string; red?: boolean; short?: boolean; children: ReactNode }) {
+  const at = where.lastIndexOf("-");
+  const [aisle, spot] = at < 0 ? [where.replace("Aisle ", ""), "aisle"] : [where.slice(0, at), where.slice(at + 1)];
   return (
-    <div className="flex flex-col gap-1 border-t border-line pt-2">
-      <div className="flex items-start gap-2">
-        <div className="min-w-0 flex-1">
-          {!inBay && <strong className={`block ${i.safety ? "text-danger" : ""}`}>{i.safety ? "Safety · " : ""}{i.where}</strong>}
-          <span className="flex flex-wrap items-center gap-1.5">
-            <Tags tags={i.carried ? [i.carried, ...i.tags] : i.tags} />
-            {(i.place || i.note) && <span className="muted">{[i.place, i.note].filter(Boolean).join(" · ")}</span>}
-          </span>
-        </div>
-        <EditIcon href={i.href ?? (i.spotId ? `/bays/${i.spotId}${i.edit ? `?place=${encodeURIComponent(i.edit)}#edit` : ""}` : `/walk/${i.aisleId}`)}
-          label={`Edit ${i.where}: ${i.tags.join(", ")}`} />
-      </div>
-      {i.flagId ? (
-        <form action={finishItem} className="grid grid-cols-2 gap-1">
-          <input type="hidden" name="id" value={i.flagId} />
-          <input type="hidden" name="back" value={back} />
-          <SubmitButton name="by" value="associate" className="chip">Associate did it</SubmitButton>
-          <SubmitButton name="by" value="me" className="chip">I did it</SubmitButton>
-          <RemoveItem />
-        </form>
-      ) : (
-        <p className="muted">Closes when a walk marks it fixed.</p>
-      )}
-    </div>
+    <section className="flex rounded-xl bg-white">
+      <h3 aria-label={where} className={`w-[58px] flex-none rounded-l-xl px-1 py-3.5 text-center font-display text-[26px] font-bold leading-none text-white ${red ? "bg-danger" : "bg-ink"}`}>
+        {!short && <span className={`block ${at < 0 ? "" : "text-[20px] opacity-80"}`}>{aisle}</span>}<span className={at < 0 ? "text-[17px]" : ""}>{spot}</span>
+      </h3>
+      <div className="min-w-0 flex-1 px-3.5">{children}</div>
+    </section>
+  );
+}
+
+function Item({ item: i, loaded }: { item: OpenItem; loaded: number }) {
+  const edit = i.href ?? (i.spotId ? `/bays/${i.spotId}${i.edit ? `?place=${encodeURIComponent(i.edit)}#edit` : ""}` : `/walk/${i.aisleId}`);
+  return (
+    <ItemCard id={i.flagId} loaded={loaded} edit={edit} label={`${i.where}: ${i.tags.join(", ")}`}>
+      <div className="flex flex-wrap items-center gap-1.5"><Tags tags={i.carried ? [i.carried, ...i.tags] : i.tags} /></div>
+      {(i.place || i.note) && <p className="mt-1.5 break-words leading-snug first-letter:uppercase">{[i.place, i.note].filter(Boolean).join(". ")}</p>}
+    </ItemCard>
   );
 }

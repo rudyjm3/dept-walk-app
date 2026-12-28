@@ -2,6 +2,9 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { Link } from "@/components/Link";
 import { redirect } from "next/navigation";
 import { Back } from "@/components/Back";
+import { Icon } from "@/components/Icon";
+import { Tabs } from "@/components/Tabs";
+import { loadOpenItems } from "@/lib/open-items";
 import { DepartmentSwitcher } from "@/components/DepartmentSwitcher";
 import { Notice } from "@/components/Notice";
 import { getDepartments } from "@/lib/department";
@@ -22,10 +25,12 @@ export default async function Associates({ searchParams }: PageProps<"/setup/ass
   const supabase = await pageUser();
   const { list, current } = await getDepartments(supabase);
   if (!current) redirect("/setup");
-  const { data, error: loadError } = await supabase
-    .from("associates")
-    .select("id, name, active, department_associates(department_id), assignments(role, end_date, aisles(label, department_id))")
-    .order("name");
+  const [{ data, error: loadError }, items] = await Promise.all([
+    supabase.from("associates")
+      .select("id, name, active, department_associates(department_id), assignments(role, end_date, aisles(label, department_id))")
+      .order("name"),
+    loadOpenItems(supabase, { department: current.id }),
+  ]);
   if (loadError) throw new Error(loadError.message);
   const people = ((data ?? []) as unknown as Person[]).filter((p) => !isFormer(p.name));
   const inDept = (p: Person) => p.department_associates.some((d) => d.department_id === current.id);
@@ -39,30 +44,39 @@ export default async function Associates({ searchParams }: PageProps<"/setup/ass
     sortAisles(p.assignments.filter((a) => !a.end_date && a.role === role && a.aisles.department_id === current.id).map((a) => a.aisles))
       .map((a) => a.label).join(", ");
 
+  const openFor = (p: Person) => {
+    const main = aisles(p, "main").split(", ");
+    return items.filter((i) => main.includes(i.aisle)).length;
+  };
+
   return (
     <main className="page">
       <header className="band">
         <Back />
-        <h1>Associates, department {current.number}</h1>
+        <div>
+          <h1>Associates</h1>
+          <p className="muted">{current.name} {current.number}</p>
+        </div>
         <DepartmentSwitcher list={list} currentId={current.id} back="/setup/associates" />
       </header>
       <Notice error={error} />
-      <Link href="/report" className="btn-light">Associate report (PDF)</Link>
-      <nav className="grid grid-cols-2 gap-1" aria-label="Which associates">
-        {([["Active", "/setup/associates", !gone, mine.filter((p) => p.active).length], ["Inactive", "/setup/associates?tab=inactive", gone, mine.filter((p) => !p.active).length]] as const).map(([label, href, on, count]) => (
-          <Link key={label} href={href} scroll={false} aria-current={on ? "page" : undefined}
-            className={`chip ${on ? "!border-ink !bg-ink text-white" : ""}`}>
-            {label} ({count})
-          </Link>
-        ))}
-      </nav>
+      <Tabs label="Which associates" tabs={[
+        { href: "/setup/associates", label: "Active", sub: String(mine.filter((p) => p.active).length), on: !gone },
+        { href: "/setup/associates?tab=inactive", label: "Inactive", sub: String(mine.filter((p) => !p.active).length), on: gone },
+      ]} />
       {shown.length === 0 && <p className="muted">{gone ? "No inactive associates." : "No active associates."}</p>}
       {shown.map((p) => (
-        <Link key={p.id} href={`/setup/associates/${p.id}`} className="card">
-          <strong>{p.name}</strong>
-          {!gone && <span className="muted">Main: {aisles(p, "main") || "none"} · Support: {aisles(p, "support") || "none"}</span>}
+        <Link key={p.id} href={`/setup/associates/${p.id}`} className="press flex items-center gap-3.5 rounded-xl bg-white p-3.5">
+          <span className="min-w-0 flex-1 leading-snug">
+            <strong className="text-[19px]">{p.name}</strong>
+            {!gone && <span className="block text-muted">Main: {aisles(p, "main") || "none"}<br />Support: {aisles(p, "support") || "none"}</span>}
+          </span>
+          {!gone && <span className="text-center text-sm text-muted"><span className="block font-display text-[34px] font-bold leading-none text-ink">{openFor(p)}</span>open</span>}
+          <Icon name="right" size={18} />
         </Link>
       ))}
+      {!gone && shown.length > 0 && <p className="muted">Open items in their main aisles.</p>}
+      <Link href="/report" className="btn-light">Associate report (PDF)</Link>
       {!gone && (
         <form key={people.length} action={addAssociate} className="card">
           <h2>Add an associate</h2>

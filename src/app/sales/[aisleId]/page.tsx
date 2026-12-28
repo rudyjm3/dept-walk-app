@@ -1,6 +1,7 @@
 import { Link } from "@/components/Link";
 import { notFound } from "next/navigation";
 import { Back } from "@/components/Back";
+import { Tabs } from "@/components/Tabs";
 import { SalesForm } from "@/components/SalesForm";
 import { addDays, lastMonth, today, workWeek } from "@/lib/dates";
 import { commas, EMPTY_BAY, EMPTY_SKU, NUMBERS, periodLabel, type Draft, type Kind, type Rank } from "@/lib/sales";
@@ -68,19 +69,13 @@ export default async function Review({ params, searchParams }: PageProps<"/sales
       <header className="band">
         <Back href="/sales" label="Sales review" />
         <div>
-          <h1>Sales review: Aisle {aisle.label}</h1>
+          <h1>Sales review, aisle {aisle.label}</h1>
           <p className="muted">Main: {main?.associates.name ?? "none"}</p>
         </div>
       </header>
-      <div className="grid grid-cols-2 gap-1">
-        {choices.map((c) => (
-          <Link key={c.kind} href={link(c.kind, c.start)} aria-current={c.kind === kind && c.start === start ? "page" : undefined}
-            className={`chip flex-col text-center ${c.kind === kind && c.start === start ? "!border-brand !bg-brand text-white" : ""}`}>
-            <span className="capitalize">{c.kind} ({c.note})</span>
-            <span className="text-xs">{periodLabel(c.kind, c.start)}</span>
-          </Link>
-        ))}
-      </div>
+      <Tabs label="Which review" tabs={choices.map((c) => ({
+        href: link(c.kind, c.start), label: `${c.kind === "monthly" ? "Monthly" : "Weekly"}, ${c.note}`, sub: periodLabel(c.kind, c.start), on: c.kind === kind && c.start === start,
+      }))} />
       <p className="muted">{found ? "Saved review for " : "New review for "}{periodLabel(kind, start)}.</p>
       <SalesForm key={`${kind}:${start}`} aisle={{ id: aisle.id, label: aisle.label }} kind={kind} start={start}
         bays={sortSpots((spotRows.data ?? []) as Spot[]).filter((s) => s.kind === "bay").map((s) => ({ id: s.id, code: spotCode(aisle.label, s.kind, s.num) }))}

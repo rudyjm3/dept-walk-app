@@ -2,6 +2,7 @@ import { Link } from "@/components/Link";
 import { weekEnds } from "@/lib/dates";
 import { inPeriod } from "@/lib/periods";
 import { byWeek, GOAL, rateOver, sum, totalsOver, type AssocWeek, type DeptWeek } from "@/lib/week-stats";
+import { MINE, STORE } from "@/lib/assist-colors";
 import { AssistChart } from "./AssistChart";
 
 /** In-Aisle Assistance and packdowns for the period picked on the results page. */
@@ -25,12 +26,14 @@ export function AssistCard({ range, depts, rows, names }: {
     return (
       <div className="flex justify-between gap-2">
         <span>{label} (goal {GOAL}%)</span>
-        <strong className={p !== null && p >= GOAL ? "text-ink" : "text-warn"}>{part ?? "–"}{p !== null && ` · ${p}%`}</strong>
+        <strong className={p !== null && p >= GOAL ? "text-ink" : "text-warn"}>{part ?? "–"}{p !== null && `, ${p}%`}</strong>
       </div>
     );
   };
   const line = (label: string, value: string | number, color?: string) => (
-    <div className="flex justify-between gap-2"><span>{label}</span><strong style={{ color }}>{value}</strong></div>
+    <div className="flex justify-between gap-2">
+      <span className="flex items-center gap-2">{color && <span aria-hidden className="size-3 flex-none" style={{ background: color }} />}{label}</span><strong>{value}</strong>
+    </div>
   );
 
   return (
@@ -52,8 +55,8 @@ export function AssistCard({ range, depts, rows, names }: {
       )}
       {split.length > 0 && (
         <div className="border-t border-line pt-2">
-          {line("Completed by your associates", split.reduce((n, w) => n + w.mine, 0), "#ea580c")}
-          {line("Completed by the rest of the store", split.reduce((n, w) => n + w.store, 0), "#2563eb")}
+          {line("Completed by your associates", split.reduce((n, w) => n + w.mine, 0), MINE)}
+          {line("Completed by the rest of the store", split.reduce((n, w) => n + w.store, 0), STORE)}
         </div>
       )}
       {mine.length > 0 && (

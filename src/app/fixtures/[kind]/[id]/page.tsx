@@ -1,18 +1,20 @@
 import { Link } from "@/components/Link";
 import { notFound } from "next/navigation";
 import { Back } from "@/components/Back";
-import { RemoveItem } from "@/components/RemoveItem";
+import { FlagSkus } from "@/components/FlagSkus";
+import { ItemCard } from "@/components/ItemCard";
+import { Tags } from "@/components/Tags";
+import { serverNow } from "@/lib/dates";
+import { issueName } from "@/lib/tags";
 import { StackForm, StripForm } from "@/components/FixtureForms";
 import { StackMark, StripMark } from "@/components/Marks";
 import { Notice } from "@/components/Notice";
 import { MoveFixture } from "@/components/MoveFixture";
 import { SubmitButton } from "@/components/SubmitButton";
-import { finishItem } from "@/app/open/actions";
 import { loadBay } from "@/lib/bay-data";
 import { FLAG_COLUMNS, stripLabel, type Flag } from "@/lib/fixtures";
 import { issuesFor } from "@/lib/issues";
 import { flagSkus } from "@/lib/sku";
-import { FlagSkus } from "@/components/FlagSkus";
 import { sortAisles, sortSpots, spotCode, type Spot } from "@/lib/spots";
 import { pageUser } from "@/lib/supabase/server";
 import { removeFixture, saveFlag } from "@/app/bays/actions";
@@ -66,14 +68,24 @@ export default async function FixturePage({ params, searchParams }: PageProps<"/
       </header>
       <Notice error={error} />
 
+      {current && (
+        <section className="card !gap-0">
+          <ItemCard id={current.id} loaded={serverNow()} label={title}>
+            <strong>Open problem</strong>
+            <span className="mt-1 flex flex-wrap gap-1.5"><Tags tags={current.issues.map(issueName)} /></span>
+            {current.note && <p className="mt-1.5 break-words leading-snug">{current.note}</p>}
+          </ItemCard>
+        </section>
+      )}
+
       <form key={current?.id ?? "new"} action={saveFlag} className="card">
-        <h2>{current ? "Open problem" : "Flag a problem"}</h2>
+        <h2>{current ? "Change the problem" : "Flag a problem"}</h2>
         <input type="hidden" name="spot" value={spot.id} />
         <input type="hidden" name="place" value={place} />
         <input type="hidden" name="id" value={current?.id ?? ""} />
         <input type="hidden" name="back" value={here} />
         <div className="grid grid-cols-2 gap-1">
-          {issuesFor(place).map((issue) => (
+          {[...new Set([...issuesFor(place), ...(current?.issues ?? []).map(issueName)])].map((issue) => (
             <label key={issue} className="chip pick text-center">
               <input type="checkbox" name="issue" value={issue} defaultChecked={current?.issues.includes(issue)} />{issue}
             </label>
@@ -84,15 +96,6 @@ export default async function FixturePage({ params, searchParams }: PageProps<"/
         <label className="field">Note<textarea className="input py-2" name="note" rows={2} maxLength={1000} defaultValue={current?.note} /></label>
         <SubmitButton className="btn">Save flag</SubmitButton>
       </form>
-      {current && (
-        <form action={finishItem} className="card grid grid-cols-2 gap-1">
-          <input type="hidden" name="id" value={current.id} />
-          <input type="hidden" name="back" value={here} />
-          <SubmitButton name="by" value="associate" className="chip">Associate did it</SubmitButton>
-          <SubmitButton name="by" value="me" className="chip">I did it</SubmitButton>
-          <RemoveItem />
-        </form>
-      )}
 
       <section className="card">
         <h2>Details</h2>

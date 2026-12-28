@@ -1,5 +1,5 @@
-import { Link } from "@/components/Link";
 import { AssistCard } from "@/components/AssistCard";
+import { Tabs } from "@/components/Tabs";
 import { DepartmentSwitcher } from "@/components/DepartmentSwitcher";
 import { addDays, shortDate, today, workWeek } from "@/lib/dates";
 import { allRows } from "@/lib/all-rows";
@@ -49,36 +49,30 @@ export default async function Results({ searchParams }: PageProps<"/results">) {
   return (
     <main className="page">
       <header className="band">
-        <h1>Department results</h1>
+        <div>
+          <h1>Department results</h1>
+          <p className="muted">{range.label}, {shortDate(range.from)} to {shortDate(range.to)}: {walks} aisle {walks === 1 ? "walk" : "walks"}</p>
+        </div>
         {current && <DepartmentSwitcher list={list} currentId={current.id} back="/results" />}
       </header>
-      <section className="card">
-        <h2>Results: {range.label.toLowerCase()}</h2>
-        <p className="muted">{shortDate(range.from)} to {shortDate(range.to)}</p>
-        <div className="grid grid-cols-2 gap-1">
-          {PERIODS.map((p) => (
-            <Link key={p.key} href={`/results?period=${p.key}`} scroll={false} aria-current={p.key === range.key ? "true" : undefined}
-              className={`chip ${p.key === range.key ? "!border-brand !bg-brand text-white" : ""}`}>
-              {p.label}
-            </Link>
-          ))}
-        </div>
-        <p>{walks} aisle {walks === 1 ? "walk" : "walks"}</p>
-      </section>
+      <Tabs label="Period" tabs={PERIODS.map((p) => ({ href: `/results?period=${p.key}`, label: p.label, on: p.key === range.key }))} />
       <AssistCard range={range} depts={deptWeeks} rows={assocWeeks} names={names} />
       <section className="card">
         <h2>Repeat issues</h2>
         {issues.length === 0 && <p className="muted">Nothing marked as needing work in this period.</p>}
         {issues.map((i) => (
           <div key={i.label}>
-            <div className="flex justify-between gap-2 text-sm">
+            <div className="flex justify-between gap-2">
               <span>{i.label}</span>
               <strong className="whitespace-nowrap">
-                {i.needs} of {i.walks} {i.walks === 1 ? "walk" : "walks"}{i.change ? ` · ${i.change > 0 ? "up" : "down"}` : ""}
+                {i.needs} of {i.walks} {i.walks === 1 ? "walk" : "walks"}{i.change ? `, ${i.change > 0 ? "up" : "down"}` : ""}
               </strong>
             </div>
-            <div className="h-2 rounded bg-line">
-              <div className="h-2 rounded" style={{ width: `${i.rate}%`, background: i.change !== null && i.change < 0 ? "#12283d" : "#a34708" }} />
+            {/* One block a walk while they fit, then a plain bar. */}
+            <div aria-hidden className="mt-1.5 flex h-3 gap-[3px]">
+              {i.walks <= 24
+                ? Array.from({ length: i.walks }, (_, n) => <span key={n} className={`flex-1 ${n < i.needs ? "bg-amber" : "bg-shade"}`} />)
+                : <span className="flex-1 bg-shade"><span className="block h-3 bg-amber" style={{ width: `${i.rate}%` }} /></span>}
             </div>
           </div>
         ))}
@@ -87,7 +81,11 @@ export default async function Results({ searchParams }: PageProps<"/results">) {
       <section className="card">
         <h2>Most repeated bays</h2>
         {spots.length === 0 && <p className="muted">No bay was marked on two or more walks in this period.</p>}
-        {spots.map((s) => <div key={s.code} className="flex justify-between"><span>{s.code}</span><strong>{s.walks} walks</strong></div>)}
+        <div className="grid grid-cols-3 gap-2">
+          {spots.map((s) => (
+            <div key={s.code} className="rounded-lg bg-ground p-2.5"><strong className="block font-display text-[23px] leading-tight">{s.code}</strong><span className="muted">{s.walks} walks</span></div>
+          ))}
+        </div>
       </section>
     </main>
   );

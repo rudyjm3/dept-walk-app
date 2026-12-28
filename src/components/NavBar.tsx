@@ -140,13 +140,13 @@ export function NavBar() {
       )}
       {shown === "menu" && (
         <div role="dialog" aria-label="Menu" className="fixed inset-0 z-40 overflow-y-auto bg-ground">
-          <div className="mx-auto flex w-full max-w-xl flex-col gap-2 px-4 py-3">
-            <div className="flex items-center justify-between">
+          <div className="mx-auto flex w-full max-w-xl flex-col gap-2 px-4 pb-6">
+            <div className="band !flex-row items-center justify-between">
               <h2 className="!text-[32px]">Menu</h2>
               {closeButton("Close menu")}
             </div>
             {MENU.map((group) => (
-              <section key={group.title} className="flex flex-col gap-1.5">
+              <section key={group.title} className="flex flex-col gap-1.5 pt-2">
                 <h3 className="font-display text-[22px] font-bold">{group.title}</h3>
                 <Links links={group.links} onPick={pick} />
               </section>

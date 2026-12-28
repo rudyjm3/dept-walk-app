@@ -44,7 +44,10 @@ export default async function Stats({ searchParams }: PageProps<"/stats">) {
     <main className="page">
       <header className="band">
         <Back />
-        <h1>Associate stats</h1>
+        <div>
+          <h1>Associate stats</h1>
+          <p className="muted">Week of {shortDate(week)} to {shortDate(addDays(week, 6))}</p>
+        </div>
         {current && <DepartmentSwitcher list={list} currentId={current.id} back="/stats" />}
       </header>
       <Notice error={error} />
@@ -66,7 +69,21 @@ export default async function Stats({ searchParams }: PageProps<"/stats">) {
         <form key={`${current.id}:${week}`} action={saveStats} className="flex flex-col gap-3">
           <input type="hidden" name="department" value={current.id} />
           <input type="hidden" name="week" value={week} />
-          <p className="muted">Week of {shortDate(week)} to {shortDate(addDays(week, 6))}</p>
+          <section className="card">
+            <h2>Per associate</h2>
+            {people.length === 0 && <p className="muted">Add associates to this department first.</p>}
+            {people.map((p) => {
+              const row = rows.find((r) => r.associate_id === p.associate_id);
+              return (
+                <div key={p.associate_id} className="grid grid-cols-[1.3fr_1fr_1fr] items-end gap-2 border-t border-line pt-2">
+                  <input type="hidden" name="associate" value={p.associate_id} />
+                  <strong className="pb-3 text-lg leading-tight">{p.associates.name}</strong>
+                  <label className="field">Assists<input className="input" name={`assists_${p.associate_id}`} inputMode="numeric" defaultValue={row?.assists ?? ""} /></label>
+                  <label className="field">Packdowns<input className="input" name={`packdowns_${p.associate_id}`} inputMode="numeric" defaultValue={row?.packdowns ?? ""} /></label>
+                </div>
+              );
+            })}
+          </section>
           <section className="card">
             <h2>In-Aisle Assistance, whole report</h2>
             <div className="grid grid-cols-2 gap-2">
@@ -77,21 +94,6 @@ export default async function Stats({ searchParams }: PageProps<"/stats">) {
               ))}
             </div>
             <p className="muted">Enter the totals from the report. Completed minus your associates is shown as the rest of the store.</p>
-          </section>
-          <section className="card">
-            <h2>Per associate</h2>
-            {people.length === 0 && <p className="muted">Add associates to this department first.</p>}
-            {people.map((p) => {
-              const row = rows.find((r) => r.associate_id === p.associate_id);
-              return (
-                <div key={p.associate_id} className="grid grid-cols-[1.3fr_1fr_1fr] items-end gap-2 border-t border-line pt-2">
-                  <input type="hidden" name="associate" value={p.associate_id} />
-                  <strong className="pb-2">{p.associates.name}</strong>
-                  <label className="field">Assists<input className="input" name={`assists_${p.associate_id}`} inputMode="numeric" defaultValue={row?.assists ?? ""} /></label>
-                  <label className="field">Packdowns<input className="input" name={`packdowns_${p.associate_id}`} inputMode="numeric" defaultValue={row?.packdowns ?? ""} /></label>
-                </div>
-              );
-            })}
           </section>
           <SubmitButton className="btn">Save stats</SubmitButton>
         </form>

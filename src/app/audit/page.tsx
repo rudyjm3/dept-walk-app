@@ -4,14 +4,15 @@ import { Fragment } from "react";
 import { Back } from "@/components/Back";
 import { NoteBox, SaveProblem, TagNumber } from "@/components/AuditFields";
 import { DepartmentSwitcher } from "@/components/DepartmentSwitcher";
+import { Icon } from "@/components/Icon";
 import { Notice } from "@/components/Notice";
 import { DoneList } from "@/components/DoneList";
 import { OpenList } from "@/components/OpenList";
-import { AUDIT_ISSUES, auditOrder, orderSpots } from "@/lib/audit";
+import { AUDIT_ISSUES, auditOrder, nextUnchecked, orderSpots } from "@/lib/audit";
 import { loadAudit } from "@/lib/audit-data";
 import { addDays, shortDate, today, workWeek } from "@/lib/dates";
 import { getDepartments } from "@/lib/department";
-import { loadAuditItems, loadDoneItems } from "@/lib/open-items";
+import { inAisleBayOrder, loadAuditItems, loadDoneItems } from "@/lib/open-items";
 import { spotCode } from "@/lib/spots";
 import { pageUser } from "@/lib/supabase/server";
 import { markAisle, markSpot } from "./actions";
@@ -33,6 +34,8 @@ export default async function Audit({ searchParams }: PageProps<"/audit">) {
   const spot = walk.find((s) => s.id === spotId) ?? walk.find((s) => !aisle!.marks.has(s.id)) ?? walk[0];
   const mark = spot && aisle.marks.get(spot.id);
   const done = aisles.filter((a) => a.checked === a.total).length;
+  const nextId = spot && nextUnchecked(aisle.spots, aisle.marks, spot.id, order);
+  const after = walk.find((s) => s.id === nextId);
 
   return (
     <main className="page">
@@ -40,7 +43,7 @@ export default async function Audit({ searchParams }: PageProps<"/audit">) {
         <Back />
         <div>
           <h1>Bear tag audit</h1>
-          <p className="muted">Overheads · week of {shortDate(week)} to {shortDate(addDays(week, 6))}</p>
+          <p className="muted">{done} of {aisles.length} aisles done, week of {shortDate(week)} to {shortDate(addDays(week, 6))}</p>
         </div>
         {current && <DepartmentSwitcher list={list} currentId={current.id} back="/audit" />}
       </header>
@@ -49,43 +52,50 @@ export default async function Audit({ searchParams }: PageProps<"/audit">) {
 
       {aisle && spot && (
         <>
-          <section className="card">
-            <div className="flex justify-between gap-2"><span>Aisles done</span><strong>{done} of {aisles.length}</strong></div>
-            {aisles.map((a) => (
-              <div key={a.id} className="flex flex-col gap-1">
-                <div className="flex items-stretch gap-1">
-                  <Link href={`/audit?aisle=${a.id}${o}`} scroll={false}
-                    className={`flex min-h-11 flex-1 items-center justify-between gap-2 rounded-lg px-2 text-sm font-semibold ${a.id === aisle.id ? "border-2 border-ink" : "border border-line"} ${a.checked === a.total ? "bg-shade" : "bg-white"}`}>
-                    <span>Aisle {a.label}</span>
-                    <span>
-                      {a.checked === a.total ? "Done" : a.checked ? `${a.checked} of ${a.total} checked` : "Not started"}
-                      {a.problems ? ` · ${a.fixed} of ${a.problems} fixed` : ""}
-                    </span>
-                  </Link>
-                  {a.checked < a.total && (
-                    <form action={markAisle}>
-                      <input type="hidden" name="department" value={current!.id} />
-                      <input type="hidden" name="aisle" value={a.id} />
-                      <input type="hidden" name="order" value={order} />
-                      <SubmitButton busy="…" name="what" value="good" confirm={`Mark ${a.total - a.checked} unchecked bays in aisle ${a.label} as correct?`} className="btn-light h-full !min-h-11 !px-2 text-sm">All good</SubmitButton>
-                    </form>
+          <section aria-label="Aisles" className="tabs !flex-col">
+            {[...aisles].reverse().map((a) => {
+              const full = a.checked === a.total;
+              return (
+                <div key={a.id} className={`border-b border-line px-0 py-1.5 last:border-b-0 ${a.id === aisle.id ? "shadow-[inset_4px_0_0_var(--color-brand)] !pl-3 -ml-3" : ""}`}>
+                  <div className="flex items-center gap-3">
+                    <Link href={`/audit?aisle=${a.id}${o}`} scroll={false} aria-current={a.id === aisle.id ? "true" : undefined} className="press flex min-h-12 min-w-0 flex-1 items-center gap-3">
+                      <span className="w-[30px] flex-none font-display text-[28px] font-bold leading-none"><span className="sr-only">Aisle </span>{a.label}</span>
+                      <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+                        <span aria-hidden className="h-2 bg-shade"><span className={`block h-2 ${full ? "bg-ink" : "bg-brand"}`} style={{ width: `${(100 * a.checked) / a.total}%` }} /></span>
+                        <span className={`text-[15px] leading-none ${full ? "font-semibold" : "text-muted"}`}>
+                          {full ? "Done" : a.checked ? `${a.checked} of ${a.total} checked` : "Not started"}{a.problems ? `, ${a.fixed} of ${a.problems} fixed` : ""}
+                        </span>
+                      </span>
+                      {full && <Icon name="check" size={26} width={3} />}
+                    </Link>
+                    {!full && (
+                      <form action={markAisle}>
+                        <input type="hidden" name="department" value={current!.id} />
+                        <input type="hidden" name="aisle" value={a.id} />
+                        <input type="hidden" name="order" value={order} />
+                        <SubmitButton busy="…" name="what" value="good" confirm={`Mark ${a.total - a.checked} unchecked bays in aisle ${a.label} as correct?`} className="btn-light !min-h-11 text-[15px]">All good</SubmitButton>
+                      </form>
+                    )}
+                  </div>
+                  {a.open.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 pb-1 pl-[42px] pt-1 text-sm">
+                      <span className="muted">Fix overhead:</span>
+                      {a.open.map((s) => (
+                        <Link key={s.id} href={`/audit?aisle=${a.id}&spot=${s.id}${o}`} scroll={false}
+                          className="chip !border-danger !px-2.5 font-semibold text-danger">{s.code}</Link>
+                      ))}
+                    </div>
                   )}
                 </div>
-                {a.open.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1 px-1 text-sm">
-                    <span className="muted">Fix overhead:</span>
-                    {a.open.map((s) => (
-                      <Link key={s.id} href={`/audit?aisle=${a.id}&spot=${s.id}${o}`} scroll={false}
-                        className="chip !min-h-9 !border-danger !px-2 font-semibold text-danger">{s.code}</Link>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ))}
+              );
+            })}
           </section>
 
           <section className="card">
-            <h2>{spotCode(aisle.label, spot.kind, spot.num)}</h2>
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 className="!text-[34px] !leading-none">{spotCode(aisle.label, spot.kind, spot.num)}</h2>
+              {after && <span className="muted">Next: {spotCode(aisle.label, after.kind, after.num)}</span>}
+            </div>
             <p className="muted">Scan the bay label in the store system, compare its bear tags with the overhead, then mark it.</p>
             <form key={`${spot.id}:${mark?.issues.join()}`} action={markSpot} className="flex flex-col gap-2">
               <input type="hidden" name="department" value={current!.id} />
@@ -93,11 +103,13 @@ export default async function Audit({ searchParams }: PageProps<"/audit">) {
               <input type="hidden" name="spot" value={spot.id} />
               <input type="hidden" name="order" value={order} />
               <SubmitButton className="btn" name="what" value="good">All tags correct</SubmitButton>
-              {AUDIT_ISSUES.map((issue) => (
-                <label key={issue} className="chip pick text-center">
-                  <input type="checkbox" name="issue" value={issue} defaultChecked={mark?.issues.includes(issue)} />{issue}
-                </label>
-              ))}
+              <div className="grid grid-cols-2 gap-2">
+                {AUDIT_ISSUES.map((issue) => (
+                  <label key={issue} className="chip pick text-center leading-tight">
+                    <input type="checkbox" name="issue" value={issue} defaultChecked={mark?.issues.includes(issue)} />{issue}
+                  </label>
+                ))}
+              </div>
               <TagNumber value={mark?.tag_number} />
               <NoteBox value={mark?.note} />
               <SaveProblem />
@@ -151,9 +163,9 @@ export default async function Audit({ searchParams }: PageProps<"/audit">) {
       )}
 
       {problems.length > 0 && (
-        <section className="card">
+        <section className="flex flex-col gap-2.5 pt-2">
           <h2>Tag problems to fix: {problems.length}</h2>
-          <OpenList items={problems} back="/audit" />
+          <OpenList items={inAisleBayOrder(problems)} byBay />
         </section>
       )}
       {completed && <DoneList done={completed} back="/audit" />}

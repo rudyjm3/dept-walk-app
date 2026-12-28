@@ -1,6 +1,6 @@
 import { today } from "@/lib/dates";
 import { bayWalkRows, notOurs } from "@/lib/save-bay-walk";
-import { apiAccess } from "@/lib/supabase/api";
+import { apiAccess, ownPost } from "@/lib/supabase/api";
 import { excludedSpots, walkChecks } from "@/lib/walk-checks";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -8,11 +8,7 @@ const reply = (status: number, body: object = {}) => Response.json(body, { statu
 
 /** Saves a new walk, whether sent straight away or later from the tablet's queue. */
 export async function POST(request: Request) {
-  // Only this site's own pages may post here.
-  const origin = request.headers.get("origin");
-  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
-  if (!request.headers.get("content-type")?.startsWith("application/json") || (origin && new URL(origin).host !== host))
-    return reply(403);
+  if (!ownPost(request)) return reply(403);
 
   const access = await apiAccess();
   if (access.status !== 200) return reply(access.status);

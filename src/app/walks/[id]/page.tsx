@@ -97,10 +97,10 @@ export default async function WalkSummary({ params, searchParams }: PageProps<"/
         </form>
       </div>
       <Notice error={error} />
-      <section className="card">
+      <section className="flex flex-col gap-2.5 pt-1">
         <h2>Open in this aisle now: {items.length}</h2>
         <p className="muted">From this walk, earlier walks and bay view.</p>
-        {items.length > 0 && <OpenList items={items} back={`/walks/${id}`} />}
+        {items.length > 0 && <OpenList items={items} byBay aisleShown />}
       </section>
       <DoneList done={done} back={`/walks/${id}`} />
       <h2>What this walk recorded</h2>
