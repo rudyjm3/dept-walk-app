@@ -81,7 +81,8 @@ export async function switchDepartment(form: FormData) {
   (await cookies()).set(DEPARTMENT_COOKIE, text(form, "id"), {
     path: "/", sameSite: "lax", maxAge: 60 * 60 * 24 * 365,
   });
-  redirect(safePath(text(form, "back")));
+  // Setting the cookie re-draws the screen where it is.
+  if (!form.has("stay")) redirect(safePath(text(form, "back")));
 }
 
 /** Saves an on/off switch. Setting a cookie re-draws the screen where it is. */
