@@ -81,6 +81,11 @@ describe("what a walk saves", () => {
   it("counts a bay where something was found fixed as looked at", () => {
     expect(bayWalkRows(toSend(walk({ fixed: ["f3"] }), stops, open))?.p_bays).toEqual([{ spot: B, note: "", tags: [] }]);
   });
+  it("keeps a note typed at a bay without moving on", () => {
+    const typed = walk({ notes: { [C]: "ask about truck", [A]: " " } });
+    expect(toSend(typed, stops, open).bays).toEqual([{ spot: C, note: "ask about truck", tags: [] }]);
+    expect(counts(typed, stops, open)).toMatchObject({ good: 1, left: 2 });
+  });
   it("gives no answer for a check whose aisle note is still open", () => {
     const rows = bayWalkRows(toSend(walk({ seen: [C] }), stops, open))!;
     expect(rows.p_checks.some((c) => c.key === "clean")).toBe(false);

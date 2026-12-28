@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState } from "react";
-import { stillOpen, stopName, tagged, type BayWalk, type WalkOpen, type WalkStop } from "@/lib/bay-walk";
+import { looked, stillOpen, stopName, tagged, type BayWalk, type WalkOpen, type WalkStop } from "@/lib/bay-walk";
 import type { WalkAisle } from "@/lib/offline";
 import { spotCode } from "@/lib/spots";
 import { WalkFigure } from "./WalkFigure";
@@ -41,7 +41,7 @@ export function AislePlan({ aisle, walk, open, current, showCurrent, onPick }: P
   const tile = (s: WalkStop, className = "") => {
     const tags = tagged(walk, s.id).length;
     const still = stillOpen(open, walk, s.id).length;
-    const seen = walk.seen.includes(s.id);
+    const seen = looked(walk, s.id);
     const side = s.kind === "side_cap";
     const word = tags ? `${tags} ${tags === 1 ? "tag" : "tags"}` : still ? `${still} open` : seen ? "✓" : "";
     const look = tags ? "border-amber bg-amber text-ink" : seen && still ? "border-amber bg-amber-soft text-ink"

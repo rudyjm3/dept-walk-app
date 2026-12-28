@@ -167,29 +167,58 @@ end $$;
 revoke execute on function public.save_bay_walk from public, anon;
 grant execute on function public.save_bay_walk to authenticated;
 
--- Deleting a walk done bay by bay also reopens what it found fixed, whichever screen the item came from.
+-- Deletes a walk of either form. What only it marked goes, what it found fixed opens again, and that
+-- day's bay view marks go with the last walk of the day. A walk done bay by bay speaks only for the bays
+-- it looked at, so unlike delete_walk this never takes a later OK as an answer for the whole aisle.
 create function public.delete_bay_walk(p_walk uuid, p_zone text) returns void
 language plpgsql set search_path = '' as $$
-declare v_aisle uuid; v_at timestamptz;
+declare v_aisle uuid; v_on date; v_at timestamptz; v_spots uuid[];
 begin
-  select aisle_id, created_at into v_aisle, v_at from public.walks where id = p_walk for update;
+  select aisle_id, walked_on into v_aisle, v_on from public.walks where id = p_walk;
   if not found then raise exception 'Walk not found'; end if;
-  if exists (select 1 from public.walk_spots where walk_id = p_walk) then
-    -- A later walk that looked at the bay has seen it fixed: the closing is that walk's now.
-    update public.flags f set fixed_at = coalesce((
-        select min(l.created_at) from public.walk_spots s join public.walks l on l.id = s.walk_id
-        where s.spot_id = f.spot_id and l.created_at > v_at), 'infinity')
-    where f.fixed_by = 'walk' and f.fixed_at = v_at
-      and f.spot_id in (select id from public.spots where aisle_id = v_aisle);
-    update public.flags f set fixed_at = null, fixed_by = null
-    where f.fixed_by = 'walk' and f.fixed_at = 'infinity'
-      and f.spot_id in (select id from public.spots where aisle_id = v_aisle)
-      and not exists (select 1 from public.flags o where o.spot_id = f.spot_id and o.place = f.place and o.fixed_at is null);
-    update public.flags f set fixed_at = v_at
-    where f.fixed_by = 'walk' and f.fixed_at = 'infinity'
-      and f.spot_id in (select id from public.spots where aisle_id = v_aisle);
-  end if;
-  perform public.delete_walk_day(p_walk, p_zone);
+  perform pg_advisory_xact_lock(hashtextextended(v_aisle::text || ':' || v_on::text, 0));
+  select created_at into v_at from public.walks where id = p_walk for update;
+  if not found then raise exception 'Walk not found'; end if;
+  select coalesce(array_agg(id), '{}') into v_spots from public.spots where aisle_id = v_aisle;
+
+  -- Drop open items this walk marked, unless another walk marked or carried the same one. A mark from
+  -- before the item was last closed was for an earlier one.
+  delete from public.flags f using public.walk_checks c, public.walk_check_spots s
+  where c.walk_id = p_walk and s.walk_check_id = c.id and not s.carried
+    and f.spot_id = s.spot_id and f.place = 'walk:' || c.check_key and f.fixed_at is null
+    and not exists (
+      select 1 from public.walk_check_spots w
+      join public.walk_checks k on k.id = w.walk_check_id join public.walks x on x.id = k.walk_id
+      where w.spot_id = f.spot_id and k.check_key = c.check_key and x.id <> p_walk
+        and not exists (select 1 from public.flags d
+          where d.spot_id = f.spot_id and d.place = f.place and d.fixed_at > x.created_at));
+
+  -- What this walk closed: a later walk that found the same thing fixed keeps it closed.
+  update public.flags f set fixed_at = later.at
+  from (
+    select g.id, min(x.created_at) as at from public.flags g join public.walks x on x.aisle_id = v_aisle and x.created_at > v_at
+    where g.fixed_by = 'walk' and g.fixed_at = v_at and g.spot_id = any (v_spots) and (
+      exists (select 1 from public.walk_spots s where s.walk_id = x.id and s.spot_id = g.spot_id)
+      or (not exists (select 1 from public.walk_spots s where s.walk_id = x.id)
+        and exists (select 1 from public.walk_checks k where k.walk_id = x.id
+          and g.place = 'walk:' || k.check_key and k.status in ('ok', 'na'))))
+    group by g.id
+  ) later where later.id = f.id;
+  -- The rest opens again, unless the same thing is open already or no walk that marked it is left.
+  update public.flags f set fixed_at = null, fixed_by = null
+  where f.fixed_by = 'walk' and f.fixed_at = v_at and f.spot_id = any (v_spots) and f.place <> 'audit:tags'
+    and not exists (select 1 from public.flags o where o.spot_id = f.spot_id and o.place = f.place and o.fixed_at is null)
+    and (f.place not like 'walk:%' or exists (
+      select 1 from public.walk_check_spots w
+      join public.walk_checks k on k.id = w.walk_check_id join public.walks x on x.id = k.walk_id
+      where w.spot_id = f.spot_id and f.place = 'walk:' || k.check_key and x.id <> p_walk and x.created_at < v_at));
+
+  delete from public.walks where id = p_walk;
+
+  -- Another walk of this aisle on the same day still owns that day's marks.
+  if exists (select 1 from public.walks where aisle_id = v_aisle and walked_on = v_on) then return; end if;
+  delete from public.flags f
+  where f.spot_id = any (v_spots) and f.place ~ '^(shelf|strip|stack):' and (f.created_at at time zone p_zone)::date = v_on;
 end $$;
 revoke execute on function public.delete_bay_walk from public, anon;
 grant execute on function public.delete_bay_walk to authenticated;

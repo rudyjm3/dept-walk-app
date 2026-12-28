@@ -59,8 +59,8 @@ export const alreadyOpen = (open: WalkOpen[], walk: BayWalk, spot: string, key: 
 
 export const stillOpen = (open: WalkOpen[], walk: BayWalk, spot: string) => open.filter((o) => o.spot === spot && !walk.fixed.includes(o.id));
 export const tagged = (walk: BayWalk, spot: string) => Object.keys(walk.tags[spot] ?? {});
-/** Seen, or tagged without moving on. */
-export const looked = (walk: BayWalk, spot: string) => walk.seen.includes(spot) || tagged(walk, spot).length > 0;
+/** Seen, or tagged or noted without moving on. */
+export const looked = (walk: BayWalk, spot: string) => walk.seen.includes(spot) || tagged(walk, spot).length > 0 || !!walk.notes[spot]?.trim();
 
 /**
  * Lines a kept draft up with what is there now: bays since removed drop out, and so does a tag that
@@ -87,7 +87,7 @@ export function counts(walk: BayWalk, stops: WalkStop[], open: WalkOpen[]) {
   const n = { good: 0, tagged: 0, open: 0, left: 0 };
   for (const s of stops) {
     if (tagged(walk, s.id).length) n.tagged++;
-    else if (!walk.seen.includes(s.id)) n.left++;
+    else if (!looked(walk, s.id)) n.left++;
     else if (stillOpen(open, walk, s.id).length) n.open++;
     else n.good++;
   }
