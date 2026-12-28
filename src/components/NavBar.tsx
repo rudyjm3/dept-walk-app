@@ -69,6 +69,8 @@ export function NavBar() {
   const hidden = HIDDEN.includes(path);
   // Tied to the page it was opened on, so going back or forward closes it.
   const [panel, setPanel] = useState<{ name: "walk" | "menu"; path: string } | null>(null);
+  // Dropped once the next page arrives, so it does not reopen on a later visit to this one.
+  if (panel && panel.path !== path) setPanel(null);
   const shown = panel?.path === path ? panel.name : null;
   const [info, setInfo] = useState({ open: 0, hasPin: false });
 
