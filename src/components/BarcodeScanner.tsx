@@ -102,14 +102,14 @@ export function BarcodeScanner({ onCode, onClose }: { onCode: (barcode: string) 
   }, []);
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Scan barcode" className="fixed inset-0 z-50 flex flex-col bg-[#0f1417] text-white">
+    <div role="dialog" aria-modal="true" aria-label="Scan barcode" className="fixed inset-0 z-50 flex flex-col bg-[#0c1c2b] text-white">
       <div className="flex items-center justify-between p-4">
-        <button ref={cancel} type="button" onClick={() => onClose(false)} className="min-h-11 cursor-pointer rounded-lg border border-[#6b7782] px-4 font-semibold">Cancel</button>
+        <button ref={cancel} type="button" onClick={() => onClose(false)} className="min-h-11 cursor-pointer rounded-lg border border-[#6f8ba6] px-4 font-semibold">Cancel</button>
         {torch.available && (
-          <button type="button" onClick={torch.toggle} aria-pressed={torch.on} className="min-h-11 cursor-pointer rounded-lg border border-[#6b7782] px-4 font-semibold aria-pressed:bg-white aria-pressed:text-[#0f1417]">Flashlight</button>
+          <button type="button" onClick={torch.toggle} aria-pressed={torch.on} className="min-h-11 cursor-pointer rounded-lg border border-[#6f8ba6] px-4 font-semibold aria-pressed:bg-white aria-pressed:text-[#0c1c2b]">Flashlight</button>
         )}
       </div>
-      <div className="relative flex min-h-0 flex-1 items-center justify-center bg-[#2a3238]">
+      <div className="relative flex min-h-0 flex-1 items-center justify-center bg-[#1d3b58]">
         <video ref={video} playsInline muted className="h-full w-full object-cover" />
         {!problem && (
           <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 h-40 w-[80%] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl border-[3px] border-white">
@@ -121,7 +121,7 @@ export function BarcodeScanner({ onCode, onClose }: { onCode: (barcode: string) 
         {problem
           ? <p role="alert" className="text-center text-base">{problem}</p>
           : <p role="status" className="text-center text-base font-semibold">{unknown ? `Read "${unknown}", which is not a barcode this app knows.` : "Hold steady over the barcode. It reads on its own."}</p>}
-        <button type="button" onClick={() => onClose(true)} className="min-h-12 cursor-pointer rounded-lg border border-[#9aa5b1] px-4 font-semibold">Type the SKU instead</button>
+        <button type="button" onClick={() => onClose(true)} className="min-h-12 cursor-pointer rounded-lg border border-[#8598ab] px-4 font-semibold">Type the SKU instead</button>
       </div>
     </div>
   );

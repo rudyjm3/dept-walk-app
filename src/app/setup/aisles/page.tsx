@@ -18,9 +18,11 @@ export default async function Aisles({ searchParams }: PageProps<"/setup/aisles"
   const { error } = await searchParams;
   return (
     <main className="page">
-      <Back />
-      <h1>Aisles, department {current.number}</h1>
-      <DepartmentSwitcher list={list} currentId={current.id} back="/setup/aisles" />
+      <header className="band">
+        <Back />
+        <h1>Aisles, department {current.number}</h1>
+        <DepartmentSwitcher list={list} currentId={current.id} back="/setup/aisles" />
+      </header>
       <Notice error={error} />
       {sortAisles(data ?? []).map((a) => (
         <Link key={a.id} href={`/setup/aisles/${a.id}`} className="card">

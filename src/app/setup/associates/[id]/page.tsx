@@ -44,8 +44,10 @@ export default async function Associate({ params, searchParams }: PageProps<"/se
 
   return (
     <main className="page">
-      <Back href="/setup/associates" label="Associates" />
-      <h1>{person.name}</h1>
+      <header className="band">
+        <Back href="/setup/associates" label="Associates" />
+        <h1>{person.name}</h1>
+      </header>
       <Notice error={error} />
 
       <section className="card">
@@ -90,7 +92,7 @@ export default async function Associate({ params, searchParams }: PageProps<"/se
       <form action={deleteAssociate}>
         <input type="hidden" name="id" value={id} />
         <SubmitButton busy="Deleting…" confirm={`Permanently delete ${person.name}? Their name is erased and their aisles are ended. Past records stay, shown as "${FORMER}". This cannot be undone.`}
-          className="min-h-11 w-full cursor-pointer rounded-lg border border-[#b91c1c] bg-white font-semibold text-[#b91c1c]">Delete permanently</SubmitButton>
+          className="min-h-11 w-full cursor-pointer rounded-lg border border-danger bg-white font-semibold text-danger">Delete permanently</SubmitButton>
       </form>
     </main>
   );

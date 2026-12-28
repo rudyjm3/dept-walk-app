@@ -25,20 +25,22 @@ export default async function Sales() {
 
   return (
     <main className="page">
-      <Back />
-      <div>
-        <h1>Sales review</h1>
-        <p className="muted">{monthName(month)} is due in the first week of {monthName(now)}. Weekly reviews are optional.</p>
-      </div>
-      {current && <DepartmentSwitcher list={list} currentId={current.id} back="/sales" />}
+      <header className="band">
+        <Back />
+        <div>
+          <h1>Sales review</h1>
+          <p className="muted">{monthName(month)} is due in the first week of {monthName(now)}. Weekly reviews are optional.</p>
+        </div>
+        {current && <DepartmentSwitcher list={list} currentId={current.id} back="/sales" />}
+      </header>
       <section className="card">
         {aisles.length === 0 && <p className="muted">Add aisles first.</p>}
         {aisles.map((a) => {
           const done = a.sales_reviews.length > 0;
           return (
-            <Link key={a.id} href={`/sales/${a.id}`} className="flex min-h-11 items-center justify-between gap-2 border-t border-[#d9ddd6] pt-2">
+            <Link key={a.id} href={`/sales/${a.id}`} className="flex min-h-11 items-center justify-between gap-2 border-t border-line pt-2">
               <strong>Aisle {a.label}</strong>
-              <span className={done ? "text-[#166534]" : late ? "font-semibold text-[#b91c1c]" : "text-[#9a3412]"}>
+              <span className={done ? "text-ink" : late ? "font-semibold text-danger" : "text-warn"}>
                 {done ? "Done" : late ? "Overdue" : "Due"}
               </span>
             </Link>

@@ -42,9 +42,11 @@ export default async function Stats({ searchParams }: PageProps<"/stats">) {
 
   return (
     <main className="page">
-      <Back />
-      <h1>Associate stats</h1>
-      {current && <DepartmentSwitcher list={list} currentId={current.id} back="/stats" />}
+      <header className="band">
+        <Back />
+        <h1>Associate stats</h1>
+        {current && <DepartmentSwitcher list={list} currentId={current.id} back="/stats" />}
+      </header>
       <Notice error={error} />
 
       <form className="card" action="/stats">
@@ -82,7 +84,7 @@ export default async function Stats({ searchParams }: PageProps<"/stats">) {
             {people.map((p) => {
               const row = rows.find((r) => r.associate_id === p.associate_id);
               return (
-                <div key={p.associate_id} className="grid grid-cols-[1.3fr_1fr_1fr] items-end gap-2 border-t border-[#d9ddd6] pt-2">
+                <div key={p.associate_id} className="grid grid-cols-[1.3fr_1fr_1fr] items-end gap-2 border-t border-line pt-2">
                   <input type="hidden" name="associate" value={p.associate_id} />
                   <strong className="pb-2">{p.associates.name}</strong>
                   <label className="field">Assists<input className="input" name={`assists_${p.associate_id}`} inputMode="numeric" defaultValue={row?.assists ?? ""} /></label>

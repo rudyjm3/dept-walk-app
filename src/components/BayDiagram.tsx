@@ -20,7 +20,7 @@ type Props = {
 export function BayDiagram({ spot, strips, stacks, types, flags, mappedColor, selected, front }: Props) {
   const href = (place: string) => `/bays/${spot.id}?place=${encodeURIComponent(place)}`;
   const open = (place: string) => flags.find((f) => f.place === place);
-  const ring = (place: string) => (selected === place ? "outline outline-[3px] outline-offset-2 outline-[#17212b]" : "");
+  const ring = (place: string) => (selected === place ? "outline outline-[3px] outline-offset-2 outline-ink" : "");
 
   const rows = levels(spot.overhead_shelves, spot.selling_shelves);
   // Clip strips hang by the top selling shelf, below the overheads; wing stacks sit at the floor.
@@ -55,7 +55,7 @@ export function BayDiagram({ spot, strips, stacks, types, flags, mappedColor, se
     return (
       <Link scroll={false} href={href(place)} aria-current={selected === place ? "true" : undefined}
         aria-label={`${levelName(level)}, ${label.toLowerCase()}${flag ? `, ${flag.issues.join(", ")}` : ""}`}
-        className={`flex min-h-9 items-center rounded-md border px-3 text-xs font-bold ${flag ? "border-[#9a3412] bg-[#9a3412] text-white" : "border-[#0f5f52] bg-white text-[#0f5f52]"}`}>
+        className={`flex min-h-9 items-center rounded-md border px-3 text-xs font-bold ${flag ? "border-amber bg-amber text-ink" : "border-edge bg-white text-ink"}`}>
         {label}
       </Link>
     );
@@ -63,15 +63,15 @@ export function BayDiagram({ spot, strips, stacks, types, flags, mappedColor, se
 
   return (
     <div className="card !grid !grid-cols-[2.75rem_1fr_2.75rem] !gap-x-1.5 !gap-y-1.5 !px-1.5">
-      <span className="text-center text-xs text-[#4f5b66]">Left</span>
+      <span className="text-center text-xs text-muted">Left</span>
       <span />
-      <span className="text-center text-xs text-[#4f5b66]">Right</span>
+      <span className="text-center text-xs text-muted">Right</span>
       {rows.map((level) => (
         <Fragment key={level}>
           {post("left", level)}
-          <div className="min-w-0 border-b-[5px] border-[#7c8591] pb-1">
+          <div className="min-w-0 border-b-[5px] border-edge pb-1">
             <div className="flex items-center justify-between gap-2 pb-1">
-              <span className="text-xs text-[#4f5b66]">{levelName(level)}</span>
+              <span className="text-xs text-muted">{levelName(level)}</span>
               {wholeButton(level)}
             </div>
             <div className={`grid grid-cols-4 gap-1 rounded-md ${ring(`shelf:${level}:${WHOLE}`)}`}>
@@ -84,8 +84,8 @@ export function BayDiagram({ spot, strips, stacks, types, flags, mappedColor, se
                 return (
                   <Link key={zone} scroll={false} href={href(place)}
                     aria-label={`${levelName(level)}, ${zone}${flag ? `, ${flag.issues.join(", ")}` : ""}`}
-                    className={`flex min-h-11 items-center justify-center rounded-md border text-xs font-bold text-white ${selected === whole ? "border-2 border-[#17212b]" : "border-[#d9ddd6]"} ${level.startsWith("oh") ? "min-h-14" : ""} ${ring(place)}`}
-                    style={{ background: flag ? (safety ? "#b91c1c" : "#9a3412") : level.startsWith("oh") ? "#efe6d6" : "#f3f4f1" }}>
+                    className={`flex min-h-11 items-center justify-center rounded-md border text-xs font-bold ${safety ? "text-white" : "text-ink"} ${selected === whole ? "border-2 border-ink" : "border-line"} ${level.startsWith("oh") ? "min-h-14" : ""} ${ring(place)}`}
+                    style={{ background: flag ? (safety ? "#c0271f" : "#f5b301") : level.startsWith("oh") ? "#dfe8f1" : "#e9eef3" }}>
                     {flag ? (safety ? "Safety" : "Flag") + (flag.issues.length > 1 ? ` ${flag.issues.length}` : "") : ""}
                   </Link>
                 );

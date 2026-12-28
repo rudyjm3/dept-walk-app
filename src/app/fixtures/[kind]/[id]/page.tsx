@@ -46,19 +46,21 @@ export default async function FixturePage({ params, searchParams }: PageProps<"/
 
   return (
     <main className="page">
-      <div className="flex flex-wrap justify-between gap-3">
-        <Back href={`/bays/${spot.id}`} label={`Bay ${code}`} />
-        <Back href={`/aisles/${spot.aisles.id}`} label={`Aisle ${spot.aisles.label} map`} />
-        <Back href="/map" label="Department map" />
-      </div>
-      <div className="flex items-center gap-3">
-        {strip ? <StripMark strip={strip} color={mappedColor} size={48} flagged={!!current} />
-          : <StackMark type={types.find((t) => t.id === stack?.type_id)} code={stack?.map_code ?? null} department="" size={48} flagged={!!current} />}
-        <div>
-          <h1>{title}</h1>
-          <p className="muted">{code}{strip ? `, ${strip.post} post` : stack ? `, ${stack.side} side` : ""}</p>
+      <header className="band">
+        <div className="flex flex-wrap justify-between gap-3">
+          <Back href={`/bays/${spot.id}`} label={`Bay ${code}`} />
+          <Back href={`/aisles/${spot.aisles.id}`} label={`Aisle ${spot.aisles.label} map`} />
+          <Back href="/map" label="Department map" />
         </div>
-      </div>
+        <div className="flex items-center gap-3">
+          {strip ? <StripMark strip={strip} color={mappedColor} size={48} flagged={!!current} />
+            : <StackMark type={types.find((t) => t.id === stack?.type_id)} code={stack?.map_code ?? null} department="" size={48} flagged={!!current} />}
+          <div>
+            <h1>{title}</h1>
+            <p className="muted">{code}{strip ? `, ${strip.post} post` : stack ? `, ${stack.side} side` : ""}</p>
+          </div>
+        </div>
+      </header>
       <Notice error={error} />
 
       <form key={current?.id ?? "new"} action={saveFlag} className="card">

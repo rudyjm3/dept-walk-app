@@ -41,15 +41,17 @@ export default async function Associates({ searchParams }: PageProps<"/setup/ass
 
   return (
     <main className="page">
-      <Back />
-      <h1>Associates, department {current.number}</h1>
-      <DepartmentSwitcher list={list} currentId={current.id} back="/setup/associates" />
+      <header className="band">
+        <Back />
+        <h1>Associates, department {current.number}</h1>
+        <DepartmentSwitcher list={list} currentId={current.id} back="/setup/associates" />
+      </header>
       <Notice error={error} />
       <Link href="/report" className="btn-light">Associate report (PDF)</Link>
       <nav className="grid grid-cols-2 gap-1" aria-label="Which associates">
         {([["Active", "/setup/associates", !gone, mine.filter((p) => p.active).length], ["Inactive", "/setup/associates?tab=inactive", gone, mine.filter((p) => !p.active).length]] as const).map(([label, href, on, count]) => (
           <Link key={label} href={href} scroll={false} aria-current={on ? "page" : undefined}
-            className={`chip ${on ? "!border-[#17212b] !bg-[#17212b] text-white" : ""}`}>
+            className={`chip ${on ? "!border-ink !bg-ink text-white" : ""}`}>
             {label} ({count})
           </Link>
         ))}

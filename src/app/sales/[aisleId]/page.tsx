@@ -65,15 +65,17 @@ export default async function Review({ params, searchParams }: PageProps<"/sales
 
   return (
     <main className="page">
-      <Back href="/sales" label="Sales review" />
-      <div>
-        <h1>Sales review: Aisle {aisle.label}</h1>
-        <p className="muted">Main: {main?.associates.name ?? "none"}</p>
-      </div>
+      <header className="band">
+        <Back href="/sales" label="Sales review" />
+        <div>
+          <h1>Sales review: Aisle {aisle.label}</h1>
+          <p className="muted">Main: {main?.associates.name ?? "none"}</p>
+        </div>
+      </header>
       <div className="grid grid-cols-2 gap-1">
         {choices.map((c) => (
           <Link key={c.kind} href={link(c.kind, c.start)} aria-current={c.kind === kind && c.start === start ? "page" : undefined}
-            className={`chip flex-col text-center ${c.kind === kind && c.start === start ? "!border-[#0f5f52] !bg-[#0f5f52] text-white" : ""}`}>
+            className={`chip flex-col text-center ${c.kind === kind && c.start === start ? "!border-brand !bg-brand text-white" : ""}`}>
             <span className="capitalize">{c.kind} ({c.note})</span>
             <span className="text-xs">{periodLabel(c.kind, c.start)}</span>
           </Link>

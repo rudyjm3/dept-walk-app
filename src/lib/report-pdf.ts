@@ -3,12 +3,12 @@ import type { Block, Entry, ReportPage, Row, Stat } from "./report";
 import { tagColor } from "./tags";
 
 const [WIDTH, HEIGHT, MARGIN] = [612, 792, 40]; // US Letter, in points
-const INK = rgb(0.09, 0.13, 0.17);
-const MUTED = rgb(0.31, 0.36, 0.4);
-const RED = rgb(0.73, 0.11, 0.11);
-const RULE = rgb(0.85, 0.87, 0.84);
-const ACCENT = rgb(0.06, 0.37, 0.32);
-const BAND = rgb(0.91, 0.93, 0.9);
+const INK = rgb(0.07, 0.16, 0.24);
+const MUTED = rgb(0.28, 0.38, 0.48);
+const RED = rgb(0.75, 0.15, 0.12);
+const RULE = rgb(0.76, 0.81, 0.85);
+const ACCENT = rgb(0.1, 0.34, 0.77);
+const BAND = rgb(0.91, 0.93, 0.95);
 const RED_BAND = rgb(0.98, 0.91, 0.91);
 
 const hex = (h: string) => rgb(...([1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as [number, number, number]));

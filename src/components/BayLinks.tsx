@@ -1,8 +1,8 @@
 import Link from "next/link";
 import type { Neighbor } from "@/lib/bay-neighbors";
 
-const link = "inline-flex min-h-11 items-center gap-0.5 text-xl font-semibold text-[#0f5f52] underline underline-offset-4";
-const none = "inline-flex min-h-11 items-center gap-0.5 text-xl font-semibold text-[#4f5b66]";
+const link = "inline-flex min-h-11 items-center gap-0.5 text-lg font-semibold text-brand underline underline-offset-4";
+const none = "inline-flex min-h-11 items-center gap-0.5 text-lg font-semibold text-[#c6d5e4]";
 
 /** Plain links to the bay (or aisle) before and after this one, beside the page's title. */
 export function BayLinks({ prev, next, base = "/bays", label = "Neighbouring bays" }: { prev: Neighbor | null; next: Neighbor | null; base?: string; label?: string }) {

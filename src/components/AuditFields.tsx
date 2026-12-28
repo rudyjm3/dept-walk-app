@@ -39,7 +39,7 @@ export function NoteBox({ value }: { value?: string }) {
           e.preventDefault();
           resize((box.current?.offsetHeight ?? 96) + (e.key === "ArrowDown" ? 32 : -32));
         }}>
-        <span aria-hidden className="h-1.5 w-16 rounded-full bg-[#a9b0aa]" />
+        <span aria-hidden className="h-1.5 w-16 rounded-full bg-edge" />
       </button>
     </div>
   );
@@ -50,7 +50,7 @@ export function SaveProblem() {
   const [missing, setMissing] = useState(false);
   return (
     <>
-      {missing && <p role="alert" className="card !border-[#b91c1c] text-[#b91c1c] [form:has(input[name=issue]:checked)_&]:hidden">Pick what is wrong first.</p>}
+      {missing && <p role="alert" className="card !border-danger text-danger [form:has(input[name=issue]:checked)_&]:hidden">Pick what is wrong first.</p>}
       <SubmitButton className="btn-light" name="what" value="problem"
         onClick={(e) => {
           const none = !e.currentTarget.form?.querySelector('input[name="issue"]:checked');

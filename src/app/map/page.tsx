@@ -34,13 +34,15 @@ export default async function WideMap() {
   const wingTypes = (types.data ?? []) as WingType[];
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-3 py-5">
-      <Back />
-      <div>
-        <h1>Department {current.number} map</h1>
-        <p className="muted">Front of the aisles is on the left. Tap a bay or cap. Circles are clip strips, squares are wing stacks. Turn the tablet sideways or swipe to see it all.</p>
-      </div>
-      <div className="max-w-xl"><DepartmentSwitcher list={list} currentId={current.id} back="/map" /></div>
+    <main className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-3 pb-5">
+      <header className="band">
+        <Back />
+        <div>
+          <h1>Department {current.number} map</h1>
+          <p className="muted">Front of the aisles is on the left. Tap a bay or cap. Circles are clip strips, squares are wing stacks. Turn the tablet sideways or swipe to see it all.</p>
+        </div>
+        <div className="max-w-xl"><DepartmentSwitcher list={list} currentId={current.id} back="/map" /></div>
+      </header>
       {aisles.length === 0
         ? <p className="muted">No aisles set up yet.</p>
         : <DepartmentMap blocks={departmentMap(aisles.map((a) => shareWalkthroughs(a, all)))} strips={(strips.data ?? []) as Strip[]} stacks={(stacks.data ?? []) as Stack[]}

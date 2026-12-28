@@ -14,7 +14,7 @@ import { SubmitButton } from "./SubmitButton";
 
 export type Entry = { status: Status; note: string; spots: string[] };
 const EMPTY: Entry = { status: "not_checked", note: "", spots: [] };
-const COLORS: Record<string, string> = { ok: "#166534", needs_work: "#9a3412", na: "#4f5b66" };
+const COLORS: Record<string, string> = { ok: "#12283d", needs_work: "#a34708", na: "#48607a" };
 
 export const draftKey = (aisleId: string) => `walk-draft:${aisleId}`;
 
@@ -126,7 +126,7 @@ export function WalkForm({ aisle, checks, saved, bays }: {
   };
 
   if (held) return (
-    <div role="status" className="card !border-2 !border-[#9a3412]">
+    <div role="status" className="card !border-2 !border-warn">
       <h2>Saved on this tablet</h2>
       <p>{held === "locked" ? "It sends after you unlock the app." : "No signal. It sends on its own when the signal is back."}</p>
       {/* A full load, so it works whether or not there is signal. */}
@@ -151,7 +151,7 @@ export function WalkForm({ aisle, checks, saved, bays }: {
       {checks.map((c) => {
         const entry = entries[c.key] ?? EMPTY;
         return (
-          <fieldset key={c.key} className={`card ${c.key === "safety" ? "!border-2 !border-[#9a3412]" : ""}`}>
+          <fieldset key={c.key} className={`card ${c.key === "safety" ? "!border-2 !border-warn" : ""}`}>
             <legend className="sr-only">{c.label}</legend>
             <input type="hidden" name="key" value={c.key} />
             <h2 aria-hidden>{c.label}</h2>
@@ -177,7 +177,7 @@ export function WalkForm({ aisle, checks, saved, bays }: {
                         const on = entry.spots.includes(s.id);
                         return (
                           <button key={s.id} type="button" aria-pressed={on}
-                            className={`chip !px-0 ${on ? "!border-[#9a3412] !bg-[#9a3412] text-white" : ""}`}
+                            className={`chip !px-0 ${on ? "!border-warn !bg-warn text-white" : ""}`}
                             onClick={() => update(c.key, { spots: on ? entry.spots.filter((x) => x !== s.id) : [...entry.spots, s.id] })}>
                             {spotCode(aisle.label, s.kind, s.num)}
                           </button>

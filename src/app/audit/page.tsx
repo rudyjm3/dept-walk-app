@@ -34,12 +34,14 @@ export default async function Audit({ searchParams }: PageProps<"/audit">) {
 
   return (
     <main className="page">
-      <Back />
-      <div>
-        <h1>Bear tag audit</h1>
-        <p className="muted">Overheads · week of {shortDate(week)} to {shortDate(addDays(week, 6))}</p>
-      </div>
-      {current && <DepartmentSwitcher list={list} currentId={current.id} back="/audit" />}
+      <header className="band">
+        <Back />
+        <div>
+          <h1>Bear tag audit</h1>
+          <p className="muted">Overheads · week of {shortDate(week)} to {shortDate(addDays(week, 6))}</p>
+        </div>
+        {current && <DepartmentSwitcher list={list} currentId={current.id} back="/audit" />}
+      </header>
       <Notice error={error} />
       {!aisle && <p className="card muted">No bays with overhead shelves yet. Set them in Aisles.</p>}
 
@@ -51,7 +53,7 @@ export default async function Audit({ searchParams }: PageProps<"/audit">) {
               <div key={a.id} className="flex flex-col gap-1">
                 <div className="flex items-stretch gap-1">
                   <Link href={`/audit?aisle=${a.id}${o}`} scroll={false}
-                    className={`flex min-h-11 flex-1 items-center justify-between gap-2 rounded-lg px-2 text-sm font-semibold ${a.id === aisle.id ? "border-2 border-[#17212b]" : "border border-[#d9ddd6]"} ${a.checked === a.total ? "bg-[#dcefe0]" : "bg-white"}`}>
+                    className={`flex min-h-11 flex-1 items-center justify-between gap-2 rounded-lg px-2 text-sm font-semibold ${a.id === aisle.id ? "border-2 border-ink" : "border border-line"} ${a.checked === a.total ? "bg-shade" : "bg-white"}`}>
                     <span>Aisle {a.label}</span>
                     <span>
                       {a.checked === a.total ? "Done" : a.checked ? `${a.checked} of ${a.total} checked` : "Not started"}
@@ -72,7 +74,7 @@ export default async function Audit({ searchParams }: PageProps<"/audit">) {
                     <span className="muted">Fix overhead:</span>
                     {a.open.map((s) => (
                       <Link key={s.id} href={`/audit?aisle=${a.id}&spot=${s.id}${o}`} scroll={false}
-                        className="chip !min-h-9 !border-[#b91c1c] !px-2 font-semibold text-[#b91c1c]">{s.code}</Link>
+                        className="chip !min-h-9 !border-danger !px-2 font-semibold text-danger">{s.code}</Link>
                     ))}
                   </div>
                 )}
@@ -106,7 +108,7 @@ export default async function Audit({ searchParams }: PageProps<"/audit">) {
             <div className="grid grid-cols-2 gap-1" role="group" aria-label="Order of the bays">
               {([["bay", "In bay order"], ["sides", "Odd side, then even"]] as const).map(([v, label]) => (
                 <Link key={v} href={`/audit?aisle=${aisle.id}&spot=${spot.id}${v === "sides" ? "&order=sides" : ""}`} scroll={false}
-                  aria-current={order === v} className={`chip text-center ${order === v ? "!border-[#17212b] !bg-[#17212b] text-white" : ""}`}>
+                  aria-current={order === v} className={`chip text-center ${order === v ? "!border-ink !bg-ink text-white" : ""}`}>
                   {label}
                 </Link>
               ))}
@@ -115,15 +117,15 @@ export default async function Audit({ searchParams }: PageProps<"/audit">) {
               {walk.map((s, i) => {
                 const startsEven = order === "sides" && s.kind === "bay" && s.num % 2 === 0 && !(walk[i - 1]?.kind === "bay" && walk[i - 1].num % 2 === 0);
                 const m = aisle.marks.get(s.id);
-                const color = m ? (m.issues.length ? "!border-[#b91c1c] !bg-[#b91c1c] text-white" : "!border-[#166534] !bg-[#166534] text-white") : "";
+                const color = m ? (m.issues.length ? "!border-danger !bg-danger text-white" : "!border-ink !bg-ink text-white") : "";
                 const code = spotCode(aisle.label, s.kind, s.num);
-                const gap = startsEven && i > 0 ? <div key={`gap-${s.id}`} className="col-span-4 my-1 border-t border-[#d9ddd6]" /> : null;
+                const gap = startsEven && i > 0 ? <div key={`gap-${s.id}`} className="col-span-4 my-1 border-t border-line" /> : null;
                 return (
                   <Fragment key={s.id}>
                   {gap}
                   <Link href={`/audit?aisle=${aisle.id}&spot=${s.id}${o}`}
                     aria-label={`${code}, ${m ? (m.issues.length ? "needs a fix" : "checked") : "not checked"}`}
-                    className={`chip !px-0 ${color} ${s.id === spot.id ? "outline outline-[3px] outline-[#17212b]" : ""}`}>
+                    className={`chip !px-0 ${color} ${s.id === spot.id ? "outline outline-[3px] outline-ink" : ""}`}>
                     {code}
                   </Link>
                   </Fragment>
@@ -141,7 +143,7 @@ export default async function Audit({ searchParams }: PageProps<"/audit">) {
                 <SubmitButton busy="Clearing…" name="what" value="clear" confirm={`Clear all ${aisle.checked} marks in aisle ${aisle.label} this week? Problems saved from them will be removed too.`} className="btn-light">Clear whole aisle</SubmitButton>
               )}
             </form>
-            <p className="muted">Green is checked, red needs a fix, white is not checked. Bays with no overhead are left out.{order === "sides" && " Odd bays are on the right, even bays on the left."}</p>
+            <p className="muted">Navy is checked, red needs a fix, white is not checked. Bays with no overhead are left out.{order === "sides" && " Odd bays are on the right, even bays on the left."}</p>
           </section>
         </>
       )}

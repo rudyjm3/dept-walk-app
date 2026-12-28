@@ -16,17 +16,17 @@ export function OpenByAisle({ items, back }: { items: OpenItem[]; back: string }
   ];
   return (
     <>
-      <nav aria-label="Jump to" className="sticky top-0 z-10 -mx-1 flex gap-1.5 overflow-x-auto bg-[#f3f3f1] px-1 py-2">
+      <nav aria-label="Jump to" className="sticky top-0 z-10 -mx-1 flex gap-1.5 overflow-x-auto bg-ground px-1 py-2">
         {jump.map((j) => (
-          <a key={j.id} href={`#${j.id}`} className={`chip shrink-0 gap-1.5 px-3 ${j.red ? "text-[#b91c1c]" : ""}`}>
-            {j.label}<span className="font-normal text-[#4f5b66]">{j.count}</span>
+          <a key={j.id} href={`#${j.id}`} className={`chip shrink-0 gap-1.5 px-3 ${j.red ? "text-danger" : ""}`}>
+            {j.label}<span className="font-normal text-muted">{j.count}</span>
           </a>
         ))}
       </nav>
       <section className="card">
         {safety.length > 0 && (
           <section id="safety" className="flex scroll-mt-16 flex-col gap-2">
-            <h2 className="text-[#b91c1c]">Safety first <span className="muted">· {safety.length}</span></h2>
+            <h2 className="text-danger">Safety first <span className="muted">· {safety.length}</span></h2>
             {safety.map((i) => <Item key={i.key} item={i} back={back} />)}
           </section>
         )}

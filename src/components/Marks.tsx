@@ -2,7 +2,7 @@ import { stripLabel, textOn, type Strip, type WingType } from "@/lib/fixtures";
 
 export function Dept({ number }: { number: string }) {
   return number ? (
-    <span aria-label={`From department ${number}`} className="absolute -right-2 -top-2 rounded bg-[#17212b] px-1 text-[9px] font-bold leading-3 text-white">{number}</span>
+    <span aria-label={`From department ${number}`} className="absolute -right-2 -top-2 rounded bg-ink px-1 text-[9px] font-bold leading-3 text-white">{number}</span>
   ) : null;
 }
 
@@ -11,7 +11,7 @@ export function StripMark({ strip, color, flagged, size = 28 }: { strip: Strip; 
   const bg = strip.mapped ? color : "#ffffff";
   return (
     <span className="relative inline-flex flex-none items-center justify-center rounded-full border-2 text-[9px] font-bold"
-      style={{ width: size, height: size, background: bg, color: textOn(bg), borderColor: strip.mapped ? color : "#4f5b66", boxShadow: flagged ? "0 0 0 3px #b91c1c" : undefined }}>
+      style={{ width: size, height: size, background: bg, color: textOn(bg), borderColor: strip.mapped ? color : "#48607a", boxShadow: flagged ? "0 0 0 3px #c0271f" : undefined }}>
       {stripLabel(strip)}<Dept number={strip.other_department} />
     </span>
   );
@@ -24,7 +24,7 @@ export function StackMark({ type, code, department, flagged, size = 30 }: {
   const bg = type?.color ?? "#ffffff";
   return (
     <span className="relative inline-flex flex-none items-center justify-center whitespace-nowrap rounded border-2 text-[9px] font-bold"
-      style={{ width: size, height: size, background: bg, color: textOn(bg), borderColor: bg === "#ffffff" ? "#4f5b66" : bg, boxShadow: flagged ? "0 0 0 3px #b91c1c" : undefined }}>
+      style={{ width: size, height: size, background: bg, color: textOn(bg), borderColor: bg === "#ffffff" ? "#48607a" : bg, boxShadow: flagged ? "0 0 0 3px #c0271f" : undefined }}>
       {code ? `WS-${code}` : "WS"}<Dept number={department} />
     </span>
   );
@@ -38,15 +38,15 @@ export function StackBox({ type, code, department, flagged, front }: {
   type?: WingType; code: number | null; department: string; flagged?: boolean; front: "left" | "right";
 }) {
   const bg = type?.color ?? "#ffffff";
-  const edge = bg === "#ffffff" ? "#4f5b66" : "#17212b";
+  const edge = bg === "#ffffff" ? "#48607a" : "#12283d";
   // Drawn facing right, then mirrored. The text is placed separately so it stays readable.
   const flip = front === "left" ? "translate(42 0) scale(-1 1)" : undefined;
   return (
     <span className="relative inline-flex flex-none">
       <svg width="42" height="70" viewBox="0 0 42 70" aria-hidden>
-        <rect x="16" y="0" width="9" height="70" fill="#7c8591" />
+        <rect x="16" y="0" width="9" height="70" fill="#8598ab" />
         <g transform={flip} strokeLinejoin="round">
-          {flagged && <path d="M2 11 L11 4 L40 10 L40 60 L11 66 L2 59 Z" fill="none" stroke="#b91c1c" strokeWidth="5" />}
+          {flagged && <path d="M2 11 L11 4 L40 10 L40 60 L11 66 L2 59 Z" fill="none" stroke="#c0271f" strokeWidth="5" />}
           <path d="M2 11 L11 4 L11 66 L2 59 Z" fill={bg} />
           <path d="M2 11 L11 4 L11 66 L2 59 Z" fill="#000000" fillOpacity="0.35" stroke={edge} />
           <path d="M11 4 L40 10 L40 60 L11 66 Z" fill={bg} stroke={edge} />

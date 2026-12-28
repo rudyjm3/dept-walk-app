@@ -58,18 +58,20 @@ export default async function Dashboard() {
 
   return (
     <main className="page">
-      <div>
-        <h1>Dashboard</h1>
-        <p className="muted">{shortDate(now)}</p>
-      </div>
-      {current && <DepartmentSwitcher list={list} currentId={current.id} back="/" />}
+      <header className="band">
+        <div>
+          <h1>Dashboard</h1>
+          <p className="muted">{shortDate(now)}</p>
+        </div>
+        {current && <DepartmentSwitcher list={list} currentId={current.id} back="/" />}
+      </header>
       {!hasPin && <Link href="/settings" className="card muted">Set a 4-digit PIN for quicker sign-in →</Link>}
 
       {aisles.length > 0 ? (
         <>
           {safety.length > 0 && (
-            <Link href="/open" className="card !border-2 !border-[#b91c1c]">
-              <strong className="text-[#b91c1c]">{safety.length} safety {safety.length === 1 ? "issue" : "issues"} open</strong>
+            <Link href="/open" className="card !border-2 !border-danger">
+              <strong className="text-danger">{safety.length} safety {safety.length === 1 ? "issue" : "issues"} open</strong>
               <span>{safety.slice(0, 3).map((i) => i.where).join(", ")}</span>
             </Link>
           )}
@@ -84,7 +86,7 @@ export default async function Dashboard() {
             <Link href="/open" className="btn-light">Follow up</Link>
           </section>
           {audit.length > 0 && (
-            <section className={`card ${audited < audit.length ? "!border-2 !border-[#9a3412]" : ""}`}>
+            <section className={`card ${audited < audit.length ? "!border-2 !border-warn" : ""}`}>
               <h2>Bear tag audit{audited < audit.length ? " is due" : " is done"}</h2>
               <p>{audited} of {audit.length} aisles done this week</p>
               {tagProblems > 0 && <p>{tagProblems} tag {tagProblems === 1 ? "problem" : "problems"} to fix</p>}
@@ -97,7 +99,7 @@ export default async function Dashboard() {
               <Link href="/audit" className="btn-light">{audit.some((a) => a.checked > 0) ? "Continue audit" : "Start audit"}</Link>
             </section>
           )}
-          <section className={`card ${unreviewed.length ? "!border-2 !border-[#9a3412]" : ""}`}>
+          <section className={`card ${unreviewed.length ? "!border-2 !border-warn" : ""}`}>
             <h2>Sales review, {monthName(lastMonth(now))}</h2>
             <p>{aisles.length - unreviewed.length} of {aisles.length} aisles done</p>
             {unreviewed.length > 0 && (
@@ -112,10 +114,10 @@ export default async function Dashboard() {
               const last = a.walks[0];
               const open = items.filter((i) => i.aisleId === a.id).length;
               return (
-                <div key={a.id} className="flex items-center justify-between gap-2 border-t border-[#d9ddd6] pt-2">
+                <div key={a.id} className="flex items-center justify-between gap-2 border-t border-line pt-2">
                   <Link href={`/walk/${a.id}`}>
                     <strong>Aisle {a.label}</strong> · {main?.associates.name ?? "No main"}
-                    <br /><span className={open ? "text-sm font-semibold text-[#9a3412]" : "muted"}>{open} open</span>
+                    <br /><span className={open ? "text-sm font-semibold text-warn" : "muted"}>{open} open</span>
                   </Link>
                   <span className="flex items-center gap-3">
                     {last ? <Link href={`/walks/${last.id}`} className="muted underline">{shortDate(last.walked_on)}</Link> : <span className="muted">Not walked</span>}
