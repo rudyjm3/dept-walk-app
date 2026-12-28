@@ -114,7 +114,7 @@ export function toSend(walk: BayWalk, stops: WalkStop[], open: WalkOpen[]): Sent
   const before = notes.find((o) => key(o) === AISLE_NOTE && !walk.fixed.includes(o.id))?.detail ?? "";
   const note = walk.note.trim();
   return {
-    bays: stops.filter((s) => looked(walk, s.id)).map((s) => {
+    bays: stops.filter((s) => looked(walk, s.id) || open.some((o) => o.spot === s.id && walk.fixed.includes(o.id))).map((s) => {
       const mine = walk.tags[s.id] ?? {};
       const carried = new Set(stillOpen(open, walk, s.id).flatMap((o) => o.keys).filter((k) => !(k in mine)));
       return {

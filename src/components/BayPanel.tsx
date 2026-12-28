@@ -33,6 +33,11 @@ export function BayPanel({ stop, code, hasClipStrips, walk, open, change, onBayV
     put({ ...mine, [key]: list.includes(issue) ? list.filter((i) => i !== issue) : [...list, issue] });
   };
 
+  // Finding something fixed means this bay was looked at.
+  const fix = (id: string) => change(walk.fixed.includes(id)
+    ? { fixed: walk.fixed.filter((x) => x !== id) }
+    : { fixed: [...walk.fixed, id], seen: [...new Set([...walk.seen, stop.id])] });
+
   const chip = (label: string, on: boolean, was: boolean, red: boolean, tap: () => void) => (
     <button key={label} type="button" aria-pressed={on || was} disabled={was} onClick={tap}
       className={`min-h-12 rounded-lg border-[1.5px] px-2 py-1 font-semibold leading-tight ${was ? "border-amber bg-amber-soft" : "cursor-pointer"} ${
@@ -58,7 +63,7 @@ export function BayPanel({ stop, code, hasClipStrips, walk, open, change, onBayV
                   <strong>{o.tags.join(", ")}</strong> {o.since && <span className="text-sm font-semibold text-[#7a2e0e]">{o.since}</span>}
                   {o.detail && <span className="block break-words">{o.detail}</span>}
                 </span>
-                <button type="button" aria-pressed={fixed} onClick={() => change({ fixed: fixed ? walk.fixed.filter((id) => id !== o.id) : [...walk.fixed, o.id] })}
+                <button type="button" aria-pressed={fixed} onClick={() => fix(o.id)}
                   className={`min-h-11 flex-none cursor-pointer rounded-lg border-[1.5px] px-3.5 font-semibold ${fixed ? "border-ink bg-ink text-white" : "border-edge bg-white"}`}>
                   {fixed ? "✓ Fixed" : "Fixed?"}
                 </button>

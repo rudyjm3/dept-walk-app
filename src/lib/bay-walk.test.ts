@@ -78,6 +78,9 @@ describe("what a walk saves", () => {
     const status = (key: string) => rows.p_checks.find((c) => c.key === key)?.status;
     expect([status("clean"), status("clip_strips"), status("signage"), status("aisle"), status("stock")]).toEqual(["needs_work", "needs_work", "ok", "needs_work", undefined]);
   });
+  it("counts a bay where something was found fixed as looked at", () => {
+    expect(bayWalkRows(toSend(walk({ fixed: ["f3"] }), stops, open))?.p_bays).toEqual([{ spot: B, note: "", tags: [] }]);
+  });
   it("gives no answer for a check whose aisle note is still open", () => {
     const rows = bayWalkRows(toSend(walk({ seen: [C] }), stops, open))!;
     expect(rows.p_checks.some((c) => c.key === "clean")).toBe(false);

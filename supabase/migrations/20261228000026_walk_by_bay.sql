@@ -44,7 +44,7 @@ create function public.save_bay_walk(
 language plpgsql set search_path = '' as $$
 declare
   v_walk uuid := p_walk; v_aisle uuid := p_aisle; v_at timestamptz := least(coalesce(p_at, now()), now());
-  v_old_form boolean := false; v_check uuid; v_was text[]; v_spots uuid[]; v_issues text[]; v_label text; c jsonb; r record;
+  v_old_form boolean := false; v_check uuid; v_was text[]; v_spots uuid[]; v_issues text[]; v_later text[]; v_label text; c jsonb; r record;
 begin
   if p_walk is null then
     perform pg_advisory_xact_lock(hashtextextended(p_client::text, 0));
@@ -109,6 +109,11 @@ begin
       note = case when v_old_form and excluded.note = '' then public.walk_checks.note else excluded.note end;
   end loop;
 
+  -- An aisle note cleared in a correction leaves no answer, so one from an earlier walk counts again.
+  update public.walk_checks set status = 'not_checked', note = ''
+  where p_walk is not null and not v_old_form and walk_id = v_walk and check_key = 'aisle' and status = 'needs_work'
+    and not exists (select 1 from jsonb_array_elements(p_checks) x where x->>'key' = 'aisle');
+
   if not v_old_form then
     insert into public.walk_spots (walk_id, spot_id, note)
     select v_walk, (b->>'spot')::uuid, coalesce(b->>'note', '')
@@ -134,9 +139,15 @@ begin
       v_issues := array[coalesce(v_label, r.key)];
     end if;
     if (r.spot || ':' || r.key) = any (v_was) then
-      -- Only the item itself changes: one already finished stays finished.
-      update public.flags f set issues = v_issues,
-        note = case when v_old_form and r.note = '' then f.note else r.note end
+      -- Only the item itself changes: one already finished stays finished. What a later walk found
+      -- wrong with the same thing stays on it, and so does the note as that walk left it.
+      select array_agg(distinct i) into v_later from public.walk_check_spots lw
+      join public.walk_checks lk on lk.id = lw.walk_check_id join public.walks l on l.id = lk.walk_id
+      left join lateral unnest(lw.issues) i on true
+      where lw.spot_id = r.spot and lk.check_key = r.key and not lw.carried and l.created_at > v_at;
+      update public.flags f set
+        issues = (select array_agg(distinct x) from unnest(v_issues || array_remove(coalesce(v_later, '{}'), null)) x),
+        note = case when v_later is not null or (v_old_form and r.note = '') then f.note else r.note end
       where f.spot_id = r.spot and f.place = 'walk:' || r.key and f.fixed_at is null;
       continue;
     end if;
