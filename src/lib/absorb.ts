@@ -25,12 +25,14 @@ export async function absorbWalkItems(supabase: SupabaseClient, flag: string, sp
     .eq("spot_id", spot).like("place", "walk:%").is("fixed_at", null);
   const taken = ((data ?? []) as Found[]).map((f) => ({ f, left: leftOver(f, place, issues) })).filter(({ f, left }) => left.length < f.issues.length);
   if (!taken.length) return;
-  const { data: mine } = await supabase.from("flags").select("note, created_at, open_since").eq("id", flag).maybeSingle();
+  const { data: mine } = await supabase.from("flags").select("note, created_at, open_since, absorbed").eq("id", flag).maybeSingle();
   if (!mine) return;
   const since = (f: { created_at: string; open_since: string | null }) => f.open_since ?? f.created_at;
-  const oldest = [since(mine as Found), ...taken.map(({ f }) => since(f))].sort()[0];
+  const oldest = [since(mine as unknown as Found), ...taken.map(({ f }) => since(f))].sort()[0];
+  // Remembered with the mark, so deleting its day gives them back to the walk.
+  const took = taken.map(({ f, left }) => ({ place: f.place, issues: f.issues.filter((i) => !left.includes(i)), note: f.note, created_at: since(f) }));
   const { error } = await supabase.from("flags")
-    .update({ open_since: oldest, note: mine.note || taken.find(({ f }) => f.note)?.f.note || "" }).eq("id", flag);
+    .update({ open_since: oldest, absorbed: [...((mine.absorbed ?? []) as unknown[]), ...took], note: mine.note || taken.find(({ f }) => f.note)?.f.note || "" }).eq("id", flag);
   if (error) return;
   await Promise.all(taken.map(({ f, left }) => (left.length
     ? supabase.from("flags").update({ issues: left }).eq("id", f.id)

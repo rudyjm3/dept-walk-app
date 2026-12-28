@@ -33,6 +33,8 @@ alter table public.walk_checks add column note_open boolean not null default fal
 -- When a mark in bay view takes over an item a walk found earlier, how long that has been open.
 -- `created_at` stays the day the mark itself was made.
 alter table public.flags add column open_since timestamptz;
+-- What it took over, as [{place, issues, note, created_at}], to give back if the mark's own day is deleted.
+alter table public.flags add column absorbed jsonb not null default '[]' check (jsonb_typeof(absorbed) = 'array');
 
 -- Every SKU on a flag as [{"sku", "description"}]. `sku` stays the first one, for the deployed app.
 alter table public.flags add column skus jsonb not null default '[]'
@@ -265,8 +267,19 @@ begin
 
   -- Another walk of this aisle on the same day still owns that day's marks.
   if exists (select 1 from public.walks where aisle_id = v_aisle and walked_on = v_on) then return; end if;
-  delete from public.flags f
-  where f.spot_id = any (v_spots) and f.place ~ '^(shelf|strip|stack):' and (f.created_at at time zone p_zone)::date = v_on;
+  with gone as (
+    delete from public.flags f
+    where f.spot_id = any (v_spots) and f.place ~ '^(shelf|strip|stack):' and (f.created_at at time zone p_zone)::date = v_on
+    returning f.spot_id, f.absorbed, f.fixed_at
+  )
+  -- What such a mark had taken over from a walk that is still there is open again as that walk's item.
+  insert into public.flags (spot_id, place, issues, note, created_at)
+  select g.spot_id, a->>'place', array_agg(distinct i), max(coalesce(a->>'note', '')), min((a->>'created_at')::timestamptz)
+  from gone g, jsonb_array_elements(g.absorbed) a, jsonb_array_elements_text(a->'issues') i
+  where g.fixed_at is null and public.walk_item_stands(g.spot_id, substr(a->>'place', 6), p_walk)
+  group by g.spot_id, a->>'place'
+  on conflict (spot_id, place) where fixed_at is null do update set
+    issues = (select array_agg(distinct x) from unnest(public.flags.issues || excluded.issues) x);
 end $$;
 revoke execute on function public.delete_bay_walk from public, anon;
 grant execute on function public.delete_bay_walk to authenticated;
