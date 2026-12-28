@@ -8,7 +8,8 @@ import { Notice } from "@/components/Notice";
 import { DoneList } from "@/components/DoneList";
 import { OpenList } from "@/components/OpenList";
 import { Tags } from "@/components/Tags";
-import { CHECKS, STATUS_LABEL, type Status } from "@/lib/checks";
+import { tagWords } from "@/lib/bay-walk";
+import { AISLE_NOTE, CHECKS, STATUS_LABEL, type Status } from "@/lib/checks";
 import { shortDate } from "@/lib/dates";
 import { inBayOrder, loadBayViewItems, loadDoneItems, loadEarlierOpen, loadOpenItems } from "@/lib/open-items";
 import { sortSpots, spotCode, type SpotKind } from "@/lib/spots";
@@ -17,11 +18,13 @@ import { pageUser } from "@/lib/supabase/server";
 type WalkRow = {
   walked_on: string;
   aisles: { id: string; label: string };
+  /** The bays looked at. A walk from the old form has none. */
+  walk_spots: { note: string; spots: { id: string; kind: SpotKind; num: number } }[];
   walk_checks: {
     check_key: string;
     status: Status;
     note: string;
-    walk_check_spots: { spots: { id: string; kind: SpotKind; num: number } }[];
+    walk_check_spots: { issues: string[]; carried: boolean; spots: { id: string; kind: SpotKind; num: number } }[];
   }[];
 };
 
@@ -30,7 +33,7 @@ export default async function WalkSummary({ params, searchParams }: PageProps<"/
   const supabase = await pageUser();
   const { data } = await supabase
     .from("walks")
-    .select("walked_on, aisles(id, label), walk_checks(check_key, status, note, walk_check_spots(spots(id, kind, num)))")
+    .select("walked_on, aisles(id, label), walk_spots(note, spots(id, kind, num)), walk_checks(check_key, status, note, walk_check_spots(issues, carried, spots(id, kind, num)))")
     .eq("id", id)
     .maybeSingle();
   if (!data) notFound();
@@ -58,6 +61,19 @@ export default async function WalkSummary({ params, searchParams }: PageProps<"/
     }
     return [...groups].sort(([a], [b]) => a.localeCompare(b)).map(([walkedOn, spots]) => ({ walkedOn, spots }));
   };
+
+  // A walk done bay by bay reads the same way it was walked: what was tagged at each bay.
+  const looked = walk.walk_spots;
+  const byBay = looked.length > 0 || (walk.walk_checks.length > 0 && walk.walk_checks.every((c) => c.check_key === AISLE_NOTE));
+  const at = (id: string, carried: boolean) => Object.fromEntries(CHECKS.flatMap((c) => {
+    const mark = walk.walk_checks.find((r) => r.check_key === c.key)?.walk_check_spots.find((s) => s.spots.id === id && s.carried === carried);
+    return mark ? [[c.key, mark.issues]] : [];
+  }));
+  const seen = looked.map((s) => ({ ...s.spots, note: s.note, tags: at(s.spots.id, false), open: at(s.spots.id, true) }));
+  const tagged = sortSpots(seen.filter((s) => Object.keys(s.tags).length || s.note));
+  const still = seen.filter((s) => !Object.keys(s.tags).length && Object.keys(s.open).length).length;
+  const fine = seen.filter((s) => !Object.keys(s.tags).length && !Object.keys(s.open).length).length;
+  const aisleNote = walk.walk_checks.find((c) => c.check_key === AISLE_NOTE)?.note;
 
   return (
     <main className="page">
@@ -88,8 +104,20 @@ export default async function WalkSummary({ params, searchParams }: PageProps<"/
       </section>
       <DoneList done={done} back={`/walks/${id}`} />
       <h2>What this walk recorded</h2>
-      {found.every((r) => r.status === "not_checked") && <p className="muted">No walk form answers yet.</p>}
-      {found.map((r) => (
+      {byBay && (
+        <section className="card">
+          <p>{looked.length} bays and caps looked at: <strong>{fine} good</strong>, {tagged.filter((s) => Object.keys(s.tags).length).length} tagged{still ? `, ${still} still open from before` : ""}.</p>
+          {tagged.map((s) => (
+            <Link key={s.id} href={`/bays/${s.id}`} className="press flex gap-3.5 border-t border-line py-2 leading-snug">
+              <strong className="w-[72px] flex-none font-display text-[23px] leading-none">{spotCode(walk.aisles.label, s.kind, s.num)}</strong>
+              <span className="min-w-0 flex-1"><strong className="font-semibold">{tagWords(s.tags) || "Good"}</strong>{s.note && <span className="block break-words text-muted">{s.note}</span>}</span>
+            </Link>
+          ))}
+          {aisleNote && <p className="border-t border-line pt-2"><strong>Whole aisle:</strong> {aisleNote}</p>}
+        </section>
+      )}
+      {!byBay && found.every((r) => r.status === "not_checked") && <p className="muted">Only bay view marks so far.</p>}
+      {!byBay && found.map((r) => (
         <section key={r.check_key} className="card">
           <div className="flex justify-between gap-2">
             <h2>{r.label}</h2>

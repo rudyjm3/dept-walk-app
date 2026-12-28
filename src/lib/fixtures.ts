@@ -1,3 +1,5 @@
+import type { FlagSku } from "./sku";
+
 export type WingType = { id: string; name: string; color: string };
 export type Strip = {
   id: string; spot_id: string; post: "left" | "right"; mapped: boolean; cs_number: number | null;
@@ -9,7 +11,7 @@ export type Stack = {
   location: "home" | "secondary" | "none"; start_date: string | null; end_date: string | null;
   wing_stack_skus: StackSku[];
 };
-export type Flag = { id: string; spot_id: string; place: string; issues: string[]; sku: string; note: string; created_at: string };
+export type Flag = { id: string; spot_id: string; place: string; issues: string[]; sku: string; skus: FlagSku[]; note: string; created_at: string; open_since: string | null };
 
 export const DEFAULT_TYPES = [
   { name: "Regional", color: "#c2410c" },
@@ -21,7 +23,7 @@ export const DEFAULT_TYPES = [
 
 export const STRIP_COLUMNS = "id, spot_id, post, mapped, cs_number, sku, item, other_department";
 export const STACK_COLUMNS = "id, spot_id, type_id, map_code, side, location, start_date, end_date, wing_stack_skus(sku, description, other_department)";
-export const FLAG_COLUMNS = "id, spot_id, place, issues, sku, note, created_at";
+export const FLAG_COLUMNS = "id, spot_id, place, issues, sku, skus, note, created_at, open_since";
 
 /** Warnings for a bay that has two of something where there should be one. */
 export function fixtureConflicts(strips: Pick<Strip, "post">[], stacks: unknown[]): string[] {

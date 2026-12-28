@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { today, weekEnds, workWeek } from "./dates";
 import { sortAisles, spotCode } from "./spots";
-import { checksFor } from "./checks";
 import { safePath } from "./form";
 
 describe("work week", () => {
@@ -23,17 +22,6 @@ describe("locations", () => {
   });
   it("sorts aisles by number", () => {
     expect(sortAisles([{ label: "28/27" }, { label: "10" }, { label: "9" }]).map((a) => a.label)).toEqual(["9", "10", "28/27"]);
-  });
-});
-
-describe("walk checks", () => {
-  const spot = { id: "a", kind: "bay" as const, num: 1, overhead_shelves: 0, selling_shelves: 4 };
-  it("skips overhead, cap and clip strip checks that do not apply", () => {
-    const keys = checksFor([spot], false).map((c) => c.key);
-    expect(keys).not.toContain("overhead_tags");
-    expect(keys).not.toContain("clip_strips");
-    expect(keys).not.toContain("caps");
-    expect(keys).toContain("safety");
   });
 });
 

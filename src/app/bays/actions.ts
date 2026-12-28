@@ -5,7 +5,9 @@ import { today } from "@/lib/dates";
 import { startDayWalk } from "@/lib/day-walk";
 import { DEFAULT_TYPES } from "@/lib/fixtures";
 import { backTo, fail, text } from "@/lib/form";
+import { absorbWalkItems } from "@/lib/absorb";
 import { issuesFor } from "@/lib/issues";
+import { issueName } from "@/lib/tags";
 import { rememberBarcodes } from "@/lib/barcode-memory";
 import { parseSku } from "@/lib/sku";
 import { flash } from "@/lib/flash";
@@ -19,12 +21,18 @@ export async function saveFlag(form: FormData) {
   const place = text(form, "place");
   const path0 = `/bays/${spot}`;
   const path = backTo(form, path0);
-  const issues = form.getAll("issue").map(String).filter((i) => issuesFor(place).includes(i));
-  const sku = parseSku(text(form, "sku"));
-  if (!issues.length) fail(path, "Pick at least one problem, or tap Fixed.");
-  if (sku === null) fail(path, "A SKU is 6 or 10 digits.");
-  const row = { issues, sku, note: text(form, "note").slice(0, 1000) };
   const id = text(form, "id");
+  // An older item may have a problem that is no longer offered for a new one.
+  const { data: was } = id ? await supabase.from("flags").select("issues").eq("id", id).maybeSingle() : { data: null };
+  const allowed = [...issuesFor(place), ...((was?.issues ?? []) as string[]).map(issueName)];
+  const issues = form.getAll("issue").map(String).filter((i) => allowed.includes(i));
+  const products = form.getAll("sku").map((value, i) => ({
+    sku: parseSku(String(value)), description: String(form.getAll("description")[i] ?? "").trim().slice(0, 120), barcode: String(form.getAll("barcode")[i] ?? ""),
+  })).filter((k) => k.sku !== "" || k.description).slice(0, 20);
+  if (!issues.length) fail(path, "Pick at least one problem, or tap Fixed.");
+  if (products.some((k) => k.sku === null)) fail(path, "A SKU is 6 or 10 digits.");
+  const skus = products.map((k) => ({ sku: k.sku ?? "", description: k.description }));
+  const row = { issues, sku: skus[0]?.sku ?? "", skus, note: text(form, "note").slice(0, 1000) };
   // A clip strip or wing stack may have been moved since this form opened: flag it where it is now.
   let flagSpot = spot;
   const [kind, fixtureId] = place.split(":");
@@ -34,12 +42,14 @@ export async function saveFlag(form: FormData) {
     if (!data) fail(path, "That item was removed. Reopen the bay and try again.");
     flagSpot = data.spot_id;
   }
-  const { error } = id
-    ? await supabase.from("flags").update(row).eq("id", id)
-    : await supabase.from("flags").insert({ ...row, spot_id: flagSpot, place });
-  if (error) fail(path, "The flag did not save. Try again.");
+  const { data: saved, error } = await (id
+    ? supabase.from("flags").update(row).eq("id", id)
+    : supabase.from("flags").insert({ ...row, spot_id: flagSpot, place })).select("id, spot_id").maybeSingle();
+  if (error || !saved) fail(path, "The flag did not save. Try again.");
   if (!id) await startDayWalk(supabase, flagSpot);
-  await flash(id ? "Flag updated." : "Flag saved.");
+  await absorbWalkItems(supabase, saved.id, saved.spot_id, place, issues);
+  const remembered = await rememberBarcodes(supabase, products.map((k) => ({ ...k, sku: k.sku ?? "" })));
+  await flash(`${id ? "Flag updated." : "Flag saved."}${remembered}`);
   redirect(path);
 }
 

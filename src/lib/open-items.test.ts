@@ -10,6 +10,16 @@ describe("walk notes with no bay", () => {
     expect(aisleNotes(aisle("not_checked"))).toHaveLength(1);
     expect(aisleNotes(aisle("ok"))).toHaveLength(0);
   });
+  it("stay open when a later walk only tagged the same thing at a bay", () => {
+    const later = { ...check("needs_work", ["x"]), note_open: true };
+    expect(aisleNotes({ id: "a", label: "13", walks: [{ walk_checks: [later] }, { walk_checks: [check("needs_work")] }] })).toHaveLength(1);
+  });
+  it("add up until a walk marks them fixed", () => {
+    const note = (text: string, note_open = false) => ({ walk_checks: [{ check_key: "aisle", status: "needs_work", note: text, note_open, walk_check_spots: [] }] });
+    const shown = (...walks: ReturnType<typeof note>[]) => aisleNotes({ id: "a", label: "13", walks }).map((i) => i.note);
+    expect(shown(note("Wet floor", true), note("Lights out"))).toEqual(["Lights out. Wet floor"]);
+    expect(shown(note("Wet floor"), note("Lights out"))).toEqual(["Wet floor"]);
+  });
   it("are left to the flags when bays were picked", () => {
     expect(aisleNotes({ id: "a", label: "13", walks: [{ walk_checks: [check("needs_work", ["x"])] }] })).toHaveLength(0);
   });
@@ -22,7 +32,7 @@ describe("trends", () => {
   });
   const walks = [walk("2026-12-10", "needs_work"), walk("2026-12-03", "needs_work"), walk("2026-11-02", "ok")];
   it("compares a period with the same length before", () => {
-    expect(repeatIssues(walks, { from: "2026-11-16", to: "2026-12-13" }, { from: "2026-10-19", to: "2026-11-15" })).toEqual([{ label: "Clean and clear", needs: 2, walks: 2, rate: 100, change: 100 }]);
+    expect(repeatIssues(walks, { from: "2026-11-16", to: "2026-12-13" }, { from: "2026-10-19", to: "2026-11-15" })).toEqual([{ label: "Clean-up needed", needs: 2, walks: 2, rate: 100, change: 100 }]);
   });
   it("counts bays marked on more than one walk", () => {
     expect(repeatSpots(walks, { from: "2026-11-16", to: "2026-12-13" })).toEqual([{ code: "13-004", walks: 2 }]);

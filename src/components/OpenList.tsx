@@ -45,7 +45,7 @@ export function Item({ item: i, back, inBay }: { item: OpenItem; back: string; i
           <RemoveItem />
         </form>
       ) : (
-        <p className="muted">Closes when a walk marks this check OK.</p>
+        <p className="muted">Closes when a walk marks it fixed.</p>
       )}
     </div>
   );
