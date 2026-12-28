@@ -1,128 +1,105 @@
-import { Link } from "@/components/Link";
 import { DepartmentSwitcher } from "@/components/DepartmentSwitcher";
+import { Icon } from "@/components/Icon";
+import { Link } from "@/components/Link";
+import { MiniAisle } from "@/components/MiniAisle";
+import { ProgressTile } from "@/components/ProgressTile";
 import { shortDate, today, workWeek, lastMonth, monthName } from "@/lib/dates";
 import { getDepartments } from "@/lib/department";
 import { loadAudit } from "@/lib/audit-data";
-import { loadAuditItems, loadOpenItems, type OpenItem } from "@/lib/open-items";
-import { sortAisles } from "@/lib/spots";
+import { loadAuditItems, loadOpenItems, mapFlags, type OpenItem } from "@/lib/open-items";
+import { sortAisles, sortSpots, type Spot } from "@/lib/spots";
 import { pageUser } from "@/lib/supabase/server";
+import { walkDue, walkedThisWeek } from "@/lib/week-walks";
 
-type Row = {
-  id: string;
-  label: string;
-  assignments: { role: string; end_date: string | null; associates: { name: string } }[];
-  walks: { id: string; walked_on: string }[];
-};
+type Row = { id: string; label: string; layout: string; spots: Spot[] };
 
 export default async function Dashboard() {
   const supabase = await pageUser();
   const [{ list, current }, { data: hasPin }] = await Promise.all([getDepartments(supabase), supabase.rpc("has_pin")]);
   const now = today();
+  const month = lastMonth(now);
 
   let aisles: Row[] = [];
   let items: OpenItem[] = [];
   let audit: Awaited<ReturnType<typeof loadAudit>> = [];
   let tagProblems = 0;
   let reviewed = new Set<string>();
+  let walked = new Set<string>();
   if (current) {
-    const [aisleRows, openItems, marks, tags, reviews] = await Promise.all([
+    const [aisleRows, openItems, walks, marks, tags, reviews] = await Promise.all([
       supabase.from("aisles")
-        .select("id, label, assignments(role, end_date, associates(name)), walks(id, walked_on)")
-        .eq("department_id", current.id).eq("active", true)
-        .order("walked_on", { referencedTable: "walks", ascending: false })
-        .order("created_at", { referencedTable: "walks", ascending: false })
-        .limit(1, { referencedTable: "walks" }),
+        .select("id, label, layout, spots(id, kind, num, overhead_shelves, selling_shelves, other_department)")
+        .eq("department_id", current.id).eq("active", true).eq("spots.active", true).eq("spots.kind", "bay"),
       loadOpenItems(supabase, { department: current.id }),
+      walkedThisWeek(supabase, current.id),
       loadAudit(supabase, current.id, workWeek(now).start),
       loadAuditItems(supabase, current.id),
-      supabase.from("sales_reviews").select("aisle_id").eq("kind", "monthly").eq("period_start", lastMonth(now)),
+      supabase.from("sales_reviews").select("aisle_id").eq("kind", "monthly").eq("period_start", month),
     ]);
-    if (aisleRows.error) throw new Error(aisleRows.error.message);
+    const failed = aisleRows.error ?? reviews.error;
+    if (failed) throw new Error(failed.message);
     aisles = sortAisles((aisleRows.data ?? []) as unknown as Row[]);
     items = openItems;
-    if (reviews.error) throw new Error(reviews.error.message);
+    walked = walks;
     audit = marks;
     tagProblems = tags.length;
     reviewed = new Set((reviews.data ?? []).map((r) => r.aisle_id as string));
   }
 
-  const week = workWeek(now);
-  const walked = aisles.filter((a) => a.walks[0] && a.walks[0].walked_on >= week.start).length;
+  const toWalk = aisles.filter((a) => !walked.has(a.id));
   const safety = items.filter((i) => i.safety);
+  const flags = mapFlags(items);
   const audited = audit.filter((a) => a.checked === a.total).length;
   const unreviewed = aisles.filter((a) => !reviewed.has(a.id));
+  const reviewNote = !unreviewed.length ? `${monthName(month)}, all done`
+    : `${monthName(month)}, ${Number(now.slice(8)) > 7 ? "overdue" : "due this week"}`;
 
   return (
     <main className="page">
-      <header className="band">
-        <div>
-          <h1>Dashboard</h1>
-          <p className="muted">{shortDate(now)}</p>
-        </div>
+      <header className="band !gap-4">
         {current && <DepartmentSwitcher list={list} currentId={current.id} back="/" />}
+        <div>
+          <h1 className="!text-[40px] !leading-none">{aisles.length ? `${aisles.length - toWalk.length} of ${aisles.length} aisles walked` : "Department walk"}</h1>
+          <p className="muted mt-1.5">{shortDate(now)}{aisles.length ? `. ${walkDue(!toWalk.length, now)}` : ""}</p>
+        </div>
       </header>
-      {!hasPin && <Link href="/settings" className="card muted">Set a 4-digit PIN for quicker sign-in →</Link>}
+      {!hasPin && (
+        <Link href="/settings" className="card !flex-row items-center justify-between font-semibold">Set a 4-digit PIN for quicker sign-in<Icon name="right" size={18} /></Link>
+      )}
 
       {aisles.length > 0 ? (
         <>
+          <section aria-label="Aisles" className="card !gap-1.5">
+            {[...aisles].reverse().map((a) => (
+              <MiniAisle key={a.id} aisle={a} bays={sortSpots(a.spots)} flags={flags} walked={walked.has(a.id)}
+                open={items.filter((i) => i.aisleId === a.id).length} />
+            ))}
+            <p className="flex flex-wrap gap-x-4 pb-1.5 pt-1 text-sm text-muted">
+              {([["bg-amber", "Open item"], ["bg-danger", "Safety"], ["bg-[#9db4c9]", "Walked, clear"]] as const).map(([color, name]) => (
+                <span key={name} className="flex items-center gap-1.5"><span className={`size-3 ${color}`} />{name}</span>
+              ))}
+            </p>
+            {toWalk.length
+              ? <Link href={`/walk/${toWalk[0].id}`} className="btn">Walk aisle {toWalk[0].label}</Link>
+              : <Link href="/walk" className="btn-light">Walk an aisle again</Link>}
+          </section>
           {safety.length > 0 && (
-            <Link href="/open" className="card !border-2 !border-danger">
-              <strong className="text-danger">{safety.length} safety {safety.length === 1 ? "issue" : "issues"} open</strong>
-              <span>{safety.slice(0, 3).map((i) => i.where).join(", ")}</span>
+            <Link href="/open" className="press flex items-center gap-3 rounded-xl bg-danger px-3.5 py-3 leading-snug text-white">
+              <Icon name="warn" size={28} />
+              <span className="min-w-0 flex-1">
+                <strong>{safety.length} safety {safety.length === 1 ? "issue" : "issues"} open</strong><br />
+                {[...new Set(safety.map((i) => i.where))].slice(0, 3).join(", ")}
+              </span>
+              <Icon name="right" size={20} />
             </Link>
           )}
-          <section className="card">
-            <h2>Department walk, week of {shortDate(week.start)}</h2>
-            <p>{walked} of {aisles.length} aisles walked</p>
-            <p className="muted">Due {shortDate(week.due)}</p>
-            <Link href="/walk" className="btn">Start walk</Link>
-          </section>
-          <section className="card">
-            <h2>Open items: {items.length}</h2>
-            <Link href="/open" className="btn-light">Follow up</Link>
-          </section>
-          {audit.length > 0 && (
-            <section className={`card ${audited < audit.length ? "!border-2 !border-warn" : ""}`}>
-              <h2>Bear tag audit{audited < audit.length ? " is due" : " is done"}</h2>
-              <p>{audited} of {audit.length} aisles done this week</p>
-              {tagProblems > 0 && <p>{tagProblems} tag {tagProblems === 1 ? "problem" : "problems"} to fix</p>}
-              {audit.some((a) => a.checked > 0 && a.checked < a.total) && (
-                <p className="muted">Started: {audit.filter((a) => a.checked > 0 && a.checked < a.total).map((a) => `${a.label} (${a.checked} of ${a.total})`).join(", ")}</p>
-              )}
-              {audit.some((a) => a.checked === 0) && (
-                <p className="muted">Not started: {audit.filter((a) => a.checked === 0).map((a) => a.label).join(", ")}</p>
-              )}
-              <Link href="/audit" className="btn-light">{audit.some((a) => a.checked > 0) ? "Continue audit" : "Start audit"}</Link>
-            </section>
-          )}
-          <section className={`card ${unreviewed.length ? "!border-2 !border-warn" : ""}`}>
-            <h2>Sales review, {monthName(lastMonth(now))}</h2>
-            <p>{aisles.length - unreviewed.length} of {aisles.length} aisles done</p>
-            {unreviewed.length > 0 && (
-              <p className="muted">{Number(now.slice(8)) > 7 ? "Overdue" : "Due this week"}: {unreviewed.map((a) => a.label).join(", ")}</p>
+          <div className="flex gap-3">
+            {audit.length > 0 && (
+              <ProgressTile href="/audit" title="Bear tag audit" done={audited} total={audit.length}
+                note={tagProblems ? `${tagProblems} tag ${tagProblems === 1 ? "problem" : "problems"} to fix` : "Aisles done this week"} />
             )}
-            <Link href="/sales" className="btn-light">Sales review</Link>
-          </section>
-          <section className="card">
-            <h2>Aisles</h2>
-            {aisles.map((a) => {
-              const main = a.assignments.find((x) => x.role === "main" && !x.end_date);
-              const last = a.walks[0];
-              const open = items.filter((i) => i.aisleId === a.id).length;
-              return (
-                <div key={a.id} className="flex items-center justify-between gap-2 border-t border-line pt-2">
-                  <Link href={`/walk/${a.id}`}>
-                    <strong>Aisle {a.label}</strong> · {main?.associates.name ?? "No main"}
-                    <br /><span className={open ? "text-sm font-semibold text-warn" : "muted"}>{open} open</span>
-                  </Link>
-                  <span className="flex items-center gap-3">
-                    {last ? <Link href={`/walks/${last.id}`} className="muted underline">{shortDate(last.walked_on)}</Link> : <span className="muted">Not walked</span>}
-                    <Link href={`/aisles/${a.id}`} className="btn-light !min-h-9 text-sm">Map</Link>
-                  </span>
-                </div>
-              );
-            })}
-          </section>
+            <ProgressTile href="/sales" title="Sales review" done={aisles.length - unreviewed.length} total={aisles.length} note={reviewNote} />
+          </div>
         </>
       ) : (
         <section className="card">
@@ -131,7 +108,6 @@ export default async function Dashboard() {
           <Link href={current ? "/setup/aisles" : "/setup"} className="btn">{current ? "Add aisles" : "Add a department"}</Link>
         </section>
       )}
-
     </main>
   );
 }

@@ -14,8 +14,9 @@ import { aisleFeet } from "@/lib/dept-map";
 import { shareWalkthroughs } from "@/lib/layout";
 import { loadWalkthroughs } from "@/lib/walkthroughs";
 import { OpenList } from "@/components/OpenList";
-import { STACK_COLUMNS, STRIP_COLUMNS, type Flag, type Stack, type Strip, type WingType } from "@/lib/fixtures";
+import { STACK_COLUMNS, STRIP_COLUMNS, type Stack, type Strip, type WingType } from "@/lib/fixtures";
 import { AUDIT_PLACE, loadDoneItems, loadOpenItems } from "@/lib/open-items";
+import type { MapFlag } from "@/lib/spot-tone";
 import { sortSpots, type Spot } from "@/lib/spots";
 import { pageUser } from "@/lib/supabase/server";
 
@@ -52,7 +53,7 @@ export default async function MapPage({ params, searchParams }: PageProps<"/aisl
   const [strips, stacks, flags] = await Promise.all([
     supabase.from("clip_strips").select(STRIP_COLUMNS).in("spot_id", ids).eq("active", true),
     supabase.from("wing_stacks").select(STACK_COLUMNS).in("spot_id", ids).eq("active", true).order("id"),
-    supabase.from("flags").select("spot_id, place").in("spot_id", ids).neq("place", AUDIT_PLACE).is("fixed_at", null),
+    supabase.from("flags").select("spot_id, place, issues").in("spot_id", ids).neq("place", AUDIT_PLACE).is("fixed_at", null),
   ]);
   const failed = strips.error ?? stacks.error ?? types.error ?? flags.error;
   if (failed) throw new Error(failed.message);
@@ -79,7 +80,7 @@ export default async function MapPage({ params, searchParams }: PageProps<"/aisl
       <AisleMap aisle={shareWalkthroughs(aisle, all)} spots={spots} strips={(strips.data ?? []) as Strip[]} stacks={(stacks.data ?? []) as Stack[]}
         feet={aisleFeet(all)} behind={{ odd: backs(-1), even: backs(1) }}
         nextRack={next ? { label: next.label as string, caps: nextCaps } : null}
-        types={wingTypes} flags={(flags.data ?? []) as Pick<Flag, "spot_id" | "place">[]}
+        types={wingTypes} flags={(flags.data ?? []) as MapFlag[]}
         mappedColor={wingTypes.find((t) => t.name.startsWith("CMAP"))?.color ?? "#1d4ed8"} />
       <Notice error={problem} />
       <section className="card">

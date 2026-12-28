@@ -7,6 +7,7 @@ import { formatSku } from "./sku";
 import { issueName } from "./tags";
 import { compareSpots, sortAisles, spotCode, type SpotKind } from "./spots";
 import { dayStart, thisMonday } from "./done-weeks";
+import { isSafety, type MapFlag } from "./spot-tone";
 
 export type OpenItem = {
   key: string;
@@ -81,6 +82,10 @@ export async function loadProducts(supabase: SupabaseClient, rows: FlagRow[]) {
   return products;
 }
 
+/** Open items as the maps mark them. A note for a whole aisle has no bay to mark. */
+export const mapFlags = (items: OpenItem[]): MapFlag[] =>
+  items.flatMap((i) => (i.spotId && i.flagId ? [{ spot_id: i.spotId, place: i.edit ?? "", safety: i.safety }] : []));
+
 /** Flags as items, each with its product text ahead of its note. */
 export async function flagItems(supabase: SupabaseClient, rows: FlagRow[]) {
   const products = await loadProducts(supabase, rows);
@@ -104,7 +109,7 @@ export function fromFlag(f: FlagRow, product: Product = { text: "", skus: [] }):
     note: [product.text, f.sku && !product.skus.includes(f.sku) ? `SKU ${formatSku(f.sku)}` : "", f.note].filter(Boolean).join(" · "),
     ...(/^(shelf|strip|stack):/.test(f.place) && { edit: f.place }),
     ...(f.place === AUDIT_PLACE && { href: `/audit?aisle=${aisles.id}&spot=${f.spots.id}` }),
-    safety: f.place === "walk:safety" || f.issues.includes("Safety issue"),
+    safety: isSafety(f),
   };
 }
 

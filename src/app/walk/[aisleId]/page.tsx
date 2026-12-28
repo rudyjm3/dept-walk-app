@@ -44,7 +44,7 @@ export default async function Walk({ params, searchParams }: PageProps<"/walk/[a
       </header>
       <Notice error={error} />
       <Link href={`/aisles/${aisle.id}`} className="btn-light">Aisle map and bay view{openCount ? ` · ${openCount} open` : ""}</Link>
-      {last && <Link href={`/walks/${last.id}/edit`} className="btn-light">Edit last walk ({shortDate(last.walked_on)})</Link>}
+      {last && <Link href={`/walks/${last.id}`} className="btn-light">Last walk ({shortDate(last.walked_on)})</Link>}
       <WalkForm
         aisle={{ id: aisle.id, label: aisle.label, oneRun: aisle.layout === "one_run" }}
         bays={spots.map((s) => ({ id: s.id, code: spotCode(aisle.label, s.kind, s.num) }))}
