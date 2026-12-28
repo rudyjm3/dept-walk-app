@@ -1,7 +1,7 @@
 import { Link } from "@/components/Link";
 import { Fragment } from "react";
 import { CUT_FEET, FEET, rackCaps, rackFeet, sectionFeet, type Block, type MapAisle, type Row } from "@/lib/dept-map";
-import { fixtureConflicts, textOn, type Stack, type Strip, type WingType } from "@/lib/fixtures";
+import { fixtureConflicts, stripSkus, stripType, textOn, type Stack, type Strip, type WingType } from "@/lib/fixtures";
 import { byPost } from "@/lib/posts";
 import { spotCode, type Spot } from "@/lib/spots";
 import { spotTone, type MapFlag } from "@/lib/spot-tone";
@@ -14,20 +14,19 @@ type Props = {
   flags: MapFlag[];
   /** "Walked, 3 open" for each aisle. */
   status: Record<string, string>;
-  mappedColor: string;
 };
 
 /** The least a foot of store is drawn at. A wider screen stretches the whole map to fill it. */
 const PX = 7.9;
 
 /** The whole department at once. It fits a tablet held upright, and scrolls sideways on a phone. */
-export function DepartmentMap({ blocks, strips, stacks, types, flags, status, mappedColor }: Props) {
+export function DepartmentMap({ blocks, strips, stacks, types, flags, status }: Props) {
   const ring = (place: string) => (flags.some((f) => f.place === place) ? "0 0 0 2px #c0271f" : undefined);
   const stripDot = (s: Strip) => {
-    const bg = s.mapped ? mappedColor : "#ffffff";
+    const bg = stripType(s, types)?.color ?? "#ffffff";
     return (
       <Link key={s.id} href={`/fixtures/strip/${s.id}`} aria-label="Clip strip" className="flex size-[18px] flex-none items-center justify-center rounded-full border-2 text-[8px] font-bold leading-none"
-        style={{ background: bg, color: textOn(bg), borderColor: s.mapped ? mappedColor : "#48607a", boxShadow: ring(`strip:${s.id}`) }}>CS</Link>
+        style={{ background: bg, color: textOn(bg), borderColor: bg === "#ffffff" ? "#48607a" : bg, boxShadow: ring(`strip:${s.id}`) }}>CS</Link>
     );
   };
   const stackSquare = (s: Stack) => {
@@ -54,13 +53,13 @@ export function DepartmentMap({ blocks, strips, stacks, types, flags, status, ma
     }
     const { open, tile: tone, count } = spotTone(flags, spot);
     const mine = strips.filter((s) => s.spot_id === spot.id);
-    const stack = stacks.find((s) => s.spot_id === spot.id);
+    const standing = stacks.filter((s) => s.spot_id === spot.id);
     // Items from another department carry its number.
-    const warn = fixtureConflicts(mine, stacks.filter((s) => s.spot_id === spot.id));
-    const others = [...new Set([...mine.map((s) => s.other_department), ...(stack?.wing_stack_skus.map((k) => k.other_department) ?? [])].filter(Boolean))];
+    const warn = fixtureConflicts(mine, standing);
+    const others = [...new Set([...mine.flatMap(stripSkus), ...standing.flatMap((s) => s.wing_stack_skus)].map((k) => k.other_department).filter(Boolean))];
     return (
       <Link key={spot.id} href={`/bays/${spot.id}`}
-        aria-label={`${spotCode(aisle.label, spot.kind, spot.num)}${open ? `, ${open} open` : ""}${mine.length ? `, ${mine.length} clip strips` : ""}${stack ? ", wing stack" : ""}`}
+        aria-label={`${spotCode(aisle.label, spot.kind, spot.num)}${open ? `, ${open} open` : ""}${mine.length ? `, ${mine.length} clip strips` : ""}${standing.length ? ", wing stack" : ""}`}
         className={`relative flex ${size} flex-col items-center justify-center gap-0.5 border font-display text-[16px] font-semibold leading-none ${tone} ${className}`}>
         <span className={`flex items-center gap-1 ${spot.kind === "end_cap" ? "flex-col" : ""}`}>
           {text}

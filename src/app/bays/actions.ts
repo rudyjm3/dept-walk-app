@@ -65,69 +65,44 @@ export async function fixFlag(form: FormData) {
   redirect(path);
 }
 
-/** A bay that now belongs to another department takes nothing: a form opened before that may still be sent. */
-async function refuseOtherDepartment(supabase: Awaited<ReturnType<typeof requireUser>>, spot: string, path: string) {
-  const { data } = await supabase.from("spots").select("other_department").eq("id", spot).maybeSingle();
-  if (!data || data.other_department) fail(path, "That bay belongs to another department.");
-}
+export type SaveResult = { id?: string; moved?: boolean; taken?: boolean; error?: string };
 
-export async function addStrip(form: FormData) {
+/**
+ * Saves a clip strip or wing stack: a new one, or changes to one, which may include where it is. Answers
+ * instead of redirecting, so whatever was typed is still there if it did not save. `taken` means that
+ * post already has one and nothing was saved: send it again with confirm set to save it anyway.
+ */
+export async function saveFixture(form: FormData): Promise<SaveResult> {
   const supabase = await requireUser();
-  const spot = text(form, "spot");
-  const path = `/bays/${spot}/setup`;
-  const post = text(form, "post") === "right" ? "right" : "left";
-  const sku = parseSku(text(form, "sku"));
-  if (sku === null) fail(path, "A SKU is 6 or 10 digits.");
-  await refuseOtherDepartment(supabase, spot, path);
-  const mapped = text(form, "kind") === "mapped";
-  const { error } = await supabase.from("clip_strips").insert({
-    spot_id: spot, post, mapped, sku,
-    cs_number: mapped ? Number(text(form, "cs_number")) || null : null,
-    item: text(form, "item").slice(0, 120),
-    other_department: text(form, "department").slice(0, 6),
+  const strip = text(form, "kind") === "strip";
+  const name = strip ? "Clip strip" : "Wing stack";
+  const id = text(form, "id") || null;
+  const from = text(form, "from");
+  const to = text(form, "to");
+  const each = (key: string, i: number) => String(form.getAll(key)[i] ?? "").trim();
+  const rows = form.getAll("sku").map((value, i) => ({
+    sku: parseSku(String(value)), description: each("description", i).slice(0, 120), other_department: each("department", i).slice(0, 6), barcode: each("barcode", i),
+  })).filter((k) => k.sku !== "" || k.description || k.other_department).slice(0, 20);
+  if (rows.some((k) => k.sku === null)) return { error: "A SKU is 6 or 10 digits." };
+  // A clip strip's first product may be just a description, as before.
+  if (rows.some((k, i) => k.sku === "" && !(strip && i === 0))) return { error: "Add the SKU for each product, or delete the ones you don't need." };
+  const start = text(form, "start") || null;
+  const end = text(form, "end") || null;
+  if (start && end && end < start) return { error: "The end date is before the start date." };
+  if (!to) return { error: "Choose a bay or end cap." };
+  const { data, error } = await supabase.rpc("save_fixture", {
+    p_kind: strip ? "strip" : "stack", p_id: id, p_from: from, p_to: to, p_side: text(form, "side") === "right" ? "right" : "left",
+    p_type: text(form, "type") || null, p_code: Number(text(form, "code")) || null,
+    p_location: ["home", "secondary"].includes(text(form, "location")) ? text(form, "location") : "none",
+    p_start: start, p_end: end, p_skus: rows.map(({ sku, description, other_department }) => ({ sku, description, other_department })),
+    p_confirm: text(form, "confirm") === "yes",
   });
-  if (error) fail(path, error.code === DUPLICATE ? "That post already has a clip strip." : "Could not add the clip strip.");
-  const remembered = await rememberBarcodes(supabase, [{ barcode: text(form, "barcode"), sku: sku ?? "", description: text(form, "item") }]);
-  await flash(`Clip strip added.${remembered}`);
-  redirect(path);
-}
-
-/** Fills in or changes a clip strip, such as one tagged in bulk with no details yet. */
-export async function updateStrip(form: FormData) {
-  const supabase = await requireUser();
-  const path0 = `/bays/${text(form, "spot")}/setup`;
-  const path = backTo(form, path0);
-  const sku = parseSku(text(form, "sku"));
-  if (sku === null) fail(path, "A SKU is 6 or 10 digits.");
-  const mapped = text(form, "kind") === "mapped";
-  const { error } = await supabase.from("clip_strips").update({
-    mapped, sku,
-    cs_number: mapped ? Number(text(form, "cs_number")) || null : null,
-    item: text(form, "item").slice(0, 120),
-    other_department: text(form, "department").slice(0, 6),
-  }).eq("id", text(form, "id"));
-  if (error) fail(path, "Could not save the clip strip.");
-  const remembered = await rememberBarcodes(supabase, [{ barcode: text(form, "barcode"), sku: sku ?? "", description: text(form, "item") }]);
-  await flash(`Clip strip saved.${remembered}`);
-  redirect(path);
-}
-
-/** Moves a clip strip or wing stack to another bay or end cap of the department. */
-export async function moveFixture(form: FormData) {
-  const supabase = await requireUser();
-  const kind = text(form, "kind") === "strip" ? "strip" : "stack";
-  const id = text(form, "id");
-  const here = `/fixtures/${kind}/${id}`;
-  const spot = text(form, "spot");
-  if (!spot) fail(here, "Choose where to move it.");
-  const { data: target } = await supabase.from("spots").select("other_department").eq("id", spot).maybeSingle();
-  if (!target || target.other_department) fail(here, "That bay belongs to another department.");
-  const { error } = await supabase.rpc("move_fixture", {
-    p_kind: kind, p_id: id, p_spot: spot, p_side: text(form, "side") === "right" ? "right" : "left",
-  });
-  if (error) fail(here, "Could not move it. It needs a bay or end cap in the same department.");
-  await flash("Moved.");
-  redirect(here);
+  if (error) return { error: `The ${name.toLowerCase()} did not save. It may have been moved or removed since you opened it. Reopen the bay and try again.` };
+  if (!data) return { taken: true };
+  const remembered = await rememberBarcodes(supabase, rows.map((k) => ({ ...k, sku: k.sku ?? "" })));
+  const moved = from !== to;
+  await flash(`${name} ${!id ? "added" : moved ? "moved" : "saved"}.${remembered}`);
+  return { id: data as string, moved };
 }
 
 /** Removing keeps the history, and closes anything still open on it. */
@@ -141,37 +116,6 @@ export async function removeFixture(form: FormData) {
   await supabase.from("flags").update({ fixed_at: new Date().toISOString() })
     .eq("place", `${strip ? "strip" : "stack"}:${id}`).is("fixed_at", null);
   await flash(strip ? "Clip strip removed." : "Wing stack removed.");
-  redirect(path);
-}
-
-export async function saveStack(form: FormData) {
-  const supabase = await requireUser();
-  const spot = text(form, "spot");
-  const path0 = `/bays/${spot}/setup`;
-  const path = backTo(form, path0);
-  const skus = form.getAll("sku").map((value, i) => ({
-    sku: parseSku(String(value)),
-    description: String(form.getAll("description")[i] ?? "").trim().slice(0, 120),
-    other_department: String(form.getAll("department")[i] ?? "").trim().slice(0, 6),
-  })).filter((s) => s.sku !== "");
-  if (skus.some((s) => s.sku === null)) fail(path, "A SKU is 6 or 10 digits.");
-  await refuseOtherDepartment(supabase, spot, path);
-  const start = text(form, "start") || null;
-  const end = text(form, "end") || null;
-  if (start && end && end < start) fail(path, "The end date is before the start date.");
-  const { error } = await supabase.rpc("save_wing_stack", {
-    p_spot: spot, p_type: text(form, "type") || null, p_code: Number(text(form, "code")) || null,
-    p_location: text(form, "location"), p_start: start, p_end: end, p_skus: skus,
-    p_side: text(form, "side") === "right" ? "right" : "left",
-    p_id: text(form, "id") || null,
-  });
-  if (error) fail(path, "Could not save the wing stack.");
-  const remembered = await rememberBarcodes(supabase, form.getAll("sku").map((value, i) => ({
-    barcode: String(form.getAll("barcode")[i] ?? ""),
-    sku: String(value),
-    description: String(form.getAll("description")[i] ?? ""),
-  })));
-  await flash(`Wing stack saved.${remembered}`);
   redirect(path);
 }
 

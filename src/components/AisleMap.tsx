@@ -15,7 +15,6 @@ type Props = {
   stacks: Stack[];
   types: WingType[];
   flags: MapFlag[];
-  mappedColor: string;
   nextRack: { label: string; caps: Spot[] } | null;
   /** How long every aisle of the department is, in feet, so each one's map is the same length. */
   feet: number;
@@ -31,7 +30,7 @@ const px = (feet: number) => feet * PX;
  * Drawn to scale, as you walk it: bay 1 is at the bottom, odd bays on the right. A bay is 8 ft
  * along the aisle and 4 ft deep; an end cap is 4 ft deep and spans its whole 8 ft rack.
  */
-export function AisleMap({ aisle, spots, strips, stacks, types, flags, mappedColor, nextRack, feet, behind }: Props) {
+export function AisleMap({ aisle, spots, strips, stacks, types, flags, nextRack, feet, behind }: Props) {
   const find = (kind: Spot["kind"], num: number) => spots.find((s) => s.kind === kind && s.num === num);
   const flagged = (place: string) => flags.some((f) => f.place === place);
 
@@ -60,7 +59,7 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, mappedCol
 
   const stripLink = (s: Strip, className = "", size = 28) => (
     <Link key={s.id} href={`/fixtures/strip/${s.id}`} aria-label={`Clip strip ${stripLabel(s)}`} className={className}>
-      <StripMark strip={s} color={mappedColor} flagged={flagged(`strip:${s.id}`)} size={size} />
+      <StripMark strip={s} types={types} flagged={flagged(`strip:${s.id}`)} size={size} />
     </Link>
   );
   const stackLink = (stack: Stack, size: number) => (
@@ -104,7 +103,11 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, mappedCol
       return (
         <div key={num} className="relative min-h-0 flex-1 basis-0">
           {tile(spot, "flex-col")}
-          {mine.map((s) => stripLink(s, `absolute z-10 ${side} ${up(num, s.post) ? "-top-1.5" : "-bottom-1.5"}`))}
+          {[true, false].map((top) => (
+            <div key={String(top)} className={`absolute z-10 flex gap-px ${side} ${top ? "-top-1.5" : "-bottom-1.5"}`}>
+              {mine.filter((s) => up(num, s.post) === top).map((s) => stripLink(s))}
+            </div>
+          ))}
           {row(below, false)}
           {row(above, true)}
         </div>

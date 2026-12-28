@@ -20,7 +20,7 @@ const TONE: Record<Status["tone"], string> = {
  * stay ordinary form fields marked data-scan="sku" and data-scan="description"; a scan fills them in.
  * A handheld scanner that types the barcode into the SKU box and presses Enter works the same way.
  */
-export function ScanRow({ children }: { children: ReactNode }) {
+export function ScanRow({ children, keep = false }: { children: ReactNode; /** Sending the form may not save it, so the scan stays until this row is replaced. */ keep?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   // The description this row filled in from a typed SKU, so it can be replaced if the SKU changes.
   const filled = useRef("");
@@ -33,7 +33,7 @@ export function ScanRow({ children }: { children: ReactNode }) {
   if (wasPending !== pending) {
     setWasPending(pending);
     // Saved: the rows may have moved up, so a barcode must not carry over to another item.
-    if (!pending) { setBarcode(""); setStatus(null); }
+    if (!pending && !keep) { setBarcode(""); setStatus(null); }
   }
 
   const field = (name: string) => box.current?.querySelector<HTMLInputElement>(`[data-scan="${name}"]`) ?? null;

@@ -11,7 +11,7 @@ import { BayDiagram } from "@/components/BayDiagram";
 import { Tags } from "@/components/Tags";
 import { Notice } from "@/components/Notice";
 import { loadBay } from "@/lib/bay-data";
-import { FLAG_COLUMNS, fixtureConflicts, stripLabel, type Flag } from "@/lib/fixtures";
+import { FLAG_COLUMNS, fixtureConflicts, stripLabel, stripSkus, type Flag, type StackSku } from "@/lib/fixtures";
 import { issueName } from "@/lib/tags";
 import { issuesFor, levelName, zoneName } from "@/lib/issues";
 import { AUDIT_PLACE, carriedAt, loadDoneItems } from "@/lib/open-items";
@@ -24,7 +24,7 @@ import { fixFlag, saveFlag } from "../actions";
 export default async function BayView({ params, searchParams }: PageProps<"/bays/[spotId]">) {
   const { spotId } = await params;
   const supabase = await pageUser();
-  const [{ spot, strips, stacks, types, mappedColor, aisleSpots }, { data, error: loadError }, done] = await Promise.all([
+  const [{ spot, strips, stacks, types, aisleSpots }, { data, error: loadError }, done] = await Promise.all([
     loadBay(supabase, spotId),
     supabase.from("flags").select(FLAG_COLUMNS)
       .eq("spot_id", spotId).neq("place", AUDIT_PLACE).is("fixed_at", null).order("created_at"),
@@ -36,16 +36,17 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
   const { place: raw, error } = await searchParams;
   const place = typeof raw === "string" ? raw : "";
 
+  const products = (list: StackSku[]) => list.map((k) => [k.description, formatSku(k.sku)].filter(Boolean).join(" ")).join(" · ");
   const describe = (p: string): { where: string; info: string } | null => {
     const [kind, a, b] = p.split(":");
     if (kind === "shelf" && zoneName(a, b)) return { where: `${levelName(a)}, ${zoneName(a, b)}`, info: "" };
     if (kind === "strip") {
       const s = strips.find((x) => x.id === a);
-      return s ? { where: `Clip strip ${stripLabel(s)}, ${s.post} post`, info: [s.item, formatSku(s.sku)].filter(Boolean).join(" · ") } : null;
+      return s ? { where: `Clip strip ${stripLabel(s)}, ${s.post} post`, info: products(stripSkus(s)) } : null;
     }
     const stack = kind === "stack" ? stacks.find((x) => x.id === a) : undefined;
     if (stack) {
-      return { where: "Wing stack", info: stack.wing_stack_skus.map((k) => [k.description, formatSku(k.sku)].filter(Boolean).join(" ")).join(" · ") };
+      return { where: "Wing stack", info: products(stack.wing_stack_skus) };
     }
     return kind === "walk" ? { where: "From walk", info: "" } : null;
   };
@@ -78,7 +79,7 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
           ⚠ {w}. Open one to move or remove it.
         </p>
       ))}
-      <BayDiagram spot={spot} strips={strips} stacks={stacks} types={types} flags={flags} mappedColor={mappedColor} selected={place} front={front} />
+      <BayDiagram spot={spot} strips={strips} stacks={stacks} types={types} flags={flags} selected={place} front={front} />
 
       {selected && (
         <form id="edit" key={`${place}:${current?.id}`} action={saveFlag} className="card scroll-mt-2 !border-2 !border-ink">
@@ -118,7 +119,7 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
         </section>
       )}
       <DoneList done={done} back={`/bays/${spot.id}`} />
-      <Link href={`/bays/${spot.id}/setup`} className="btn-light">Set up shelves, clip strips and wing stack</Link>
+      <Link href={`/bays/${spot.id}/setup`} className="btn-light">Set up shelves, clip strips and wing stacks</Link>
     </main>
   );
 }
