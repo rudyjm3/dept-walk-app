@@ -32,7 +32,7 @@ export function bayWalkRows(sent: Partial<Record<keyof SentWalk, unknown>>, excl
     ...[...needsWork].map((key) => ({ ...row(key, "needs_work"), ...(openNotes.has(key) && { note_open: true }) })),
     // Looked at, and nothing found. A tag with an aisle note still open on it has no such answer.
     ...(bays.length ? WALK_TAGS : []).filter((t) => !needsWork.has(t.key) && !openNotes.has(t.key) && !fixedNotes.includes(t.key)).map((t) => row(t.key, "ok")),
-    ...fixedNotes.filter((k) => !needsWork.has(k) && !(k === AISLE_NOTE && note)).map((key) => row(key, "ok")),
+    ...fixedNotes.filter((k) => !needsWork.has(k) && !(k === AISLE_NOTE && note)).map((key) => ({ ...row(key, "ok"), fixed: true })),
     ...(note ? [{ ...row(AISLE_NOTE, "needs_work", note), ...(openNotes.has(AISLE_NOTE) && { note_open: true }) }] : []),
   ];
   return { p_checks: checks, p_bays: bays, p_fixed: ids(sent.fixed) };

@@ -74,7 +74,7 @@ grant execute on function public.walk_item_stands to authenticated;
 
 /*
  * Saves a walk done bay by bay: a new one, or with p_walk a correction of one.
- *   p_checks: [{key, label, status, note, note_open}]
+ *   p_checks: [{key, label, status, note, note_open, fixed}]
  *   p_bays:   [{spot, note, tags: [{key, issues, open}]}], one for each bay looked at.
  *             `open` marks a tag that was already open and still is.
  *   p_fixed:  open items found fixed. In a correction, any this walk closed that is left out opens again.
@@ -142,8 +142,9 @@ begin
     and exists (select 1 from unnest(v_was) x where split_part(x, ':', 2) = k.check_key);
 
   for c in select * from jsonb_array_elements(p_checks) loop
-    -- A walk from the old form never said which bays were good, so it gets no new OK answers.
-    continue when v_old_form and c->>'status' <> 'needs_work';
+    -- A walk from the old form never said which bays were good, so it gets no new OK answers,
+    -- other than for an aisle note marked fixed.
+    continue when v_old_form and c->>'status' <> 'needs_work' and not coalesce((c->>'fixed')::boolean, false);
     insert into public.walk_checks (walk_id, check_key, status, note, note_open)
     values (v_walk, c->>'key', c->>'status', coalesce(c->>'note', ''), coalesce((c->>'note_open')::boolean, false))
     on conflict (walk_id, check_key) do update set status = excluded.status,
@@ -277,6 +278,10 @@ begin
   select g.spot_id, a->>'place', array_agg(distinct i), max(coalesce(a->>'note', '')), min((a->>'created_at')::timestamptz)
   from gone g, jsonb_array_elements(g.absorbed) a, jsonb_array_elements_text(a->'issues') i
   where g.fixed_at is null and public.walk_item_stands(g.spot_id, substr(a->>'place', 6), p_walk)
+    -- For a clip strip or wing stack, only the problems a walk still there found.
+    and (a->>'place' not in ('walk:clip_strips', 'walk:wing_stacks') or i in ('Clip strip', 'Wing stack') or exists (
+      select 1 from public.walk_check_spots w join public.walk_checks k on k.id = w.walk_check_id
+      where w.spot_id = g.spot_id and k.check_key = substr(a->>'place', 6) and i = any (w.issues)))
   group by g.spot_id, a->>'place'
   on conflict (spot_id, place) where fixed_at is null do update set
     issues = (select array_agg(distinct x) from unnest(public.flags.issues || excluded.issues) x);
