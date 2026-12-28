@@ -1,5 +1,5 @@
 import { SubmitButton } from "@/components/SubmitButton";
-import Link from "next/link";
+import { Link } from "@/components/Link";
 import { redirect } from "next/navigation";
 import { Back } from "@/components/Back";
 import { DepartmentSwitcher } from "@/components/DepartmentSwitcher";
@@ -7,7 +7,7 @@ import { Notice } from "@/components/Notice";
 import { getDepartments } from "@/lib/department";
 import { isFormer } from "@/lib/associates";
 import { sortAisles } from "@/lib/spots";
-import { requireUser } from "@/lib/supabase/server";
+import { pageUser } from "@/lib/supabase/server";
 import { addAssociate } from "../actions";
 
 type Person = {
@@ -19,7 +19,7 @@ type Person = {
 };
 
 export default async function Associates({ searchParams }: PageProps<"/setup/associates">) {
-  const supabase = await requireUser();
+  const supabase = await pageUser();
   const { list, current } = await getDepartments(supabase);
   if (!current) redirect("/setup");
   const { data, error: loadError } = await supabase

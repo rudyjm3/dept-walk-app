@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "@/components/Link";
 import { notFound } from "next/navigation";
 import { Back } from "@/components/Back";
 import { RemoveItem } from "@/components/RemoveItem";
@@ -13,23 +13,25 @@ import { FLAG_COLUMNS, stripLabel, type Flag } from "@/lib/fixtures";
 import { issuesFor } from "@/lib/issues";
 import { formatSku } from "@/lib/sku";
 import { sortAisles, sortSpots, spotCode, type Spot } from "@/lib/spots";
-import { requireUser } from "@/lib/supabase/server";
+import { pageUser } from "@/lib/supabase/server";
 import { removeFixture, saveFlag } from "@/app/bays/actions";
 
 /** One clip strip or wing stack: its details, flagging a problem with it, and removing it. */
 export default async function FixturePage({ params, searchParams }: PageProps<"/fixtures/[kind]/[id]">) {
   const { kind, id } = await params;
   if (kind !== "strip" && kind !== "stack") notFound();
-  const supabase = await requireUser();
+  const supabase = await pageUser();
   const { data: row } = await supabase.from(kind === "strip" ? "clip_strips" : "wing_stacks").select("spot_id").eq("id", id).eq("active", true).maybeSingle();
   if (!row) notFound();
-  const { spot, strips, stacks, types, mappedColor } = await loadBay(supabase, row.spot_id);
+  const place = `${kind}:${id}`;
+  const [{ spot, strips, stacks, types, mappedColor }, { data, error: loadError }] = await Promise.all([
+    loadBay(supabase, row.spot_id),
+    supabase.from("flags").select(FLAG_COLUMNS).eq("spot_id", row.spot_id).eq("place", place).is("fixed_at", null),
+  ]);
   const strip = kind === "strip" ? strips.find((s) => s.id === id) : undefined;
   const stack = kind === "stack" ? stacks.find((s) => s.id === id) : undefined;
   if (!strip && !stack) notFound();
 
-  const place = `${kind}:${id}`;
-  const { data, error: loadError } = await supabase.from("flags").select(FLAG_COLUMNS).eq("spot_id", spot.id).eq("place", place).is("fixed_at", null);
   if (loadError) throw new Error(loadError.message);
   const current = ((data ?? []) as Flag[])[0];
   const { data: aisleRows } = await supabase.from("aisles").select("id, label, spots(id, kind, num, active, other_department)")

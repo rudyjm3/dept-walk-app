@@ -1,6 +1,6 @@
 import { SubmitButton } from "@/components/SubmitButton";
 import { RemoveItem } from "@/components/RemoveItem";
-import Link from "next/link";
+import { Link } from "@/components/Link";
 import { Back } from "@/components/Back";
 import { BackToWalk } from "@/components/BackToWalk";
 import { BayLinks } from "@/components/BayLinks";
@@ -18,21 +18,20 @@ import { issuesFor, levelName, zoneName } from "@/lib/issues";
 import { AUDIT_PLACE, carriedAt, loadDoneItems } from "@/lib/open-items";
 import { formatSku } from "@/lib/sku";
 import { spotCode } from "@/lib/spots";
-import { requireUser } from "@/lib/supabase/server";
+import { pageUser } from "@/lib/supabase/server";
 import { fixFlag, saveFlag } from "../actions";
 
 export default async function BayView({ params, searchParams }: PageProps<"/bays/[spotId]">) {
   const { spotId } = await params;
-  const supabase = await requireUser();
-  const { spot, strips, stacks, types, mappedColor } = await loadBay(supabase, spotId);
-  const { data, error: loadError } = await supabase.from("flags").select(FLAG_COLUMNS)
-    .eq("spot_id", spotId).neq("place", AUDIT_PLACE).is("fixed_at", null).order("created_at");
+  const supabase = await pageUser();
+  const [{ spot, strips, stacks, types, mappedColor, aisleSpots }, { data, error: loadError }, done] = await Promise.all([
+    loadBay(supabase, spotId),
+    supabase.from("flags").select(FLAG_COLUMNS)
+      .eq("spot_id", spotId).neq("place", AUDIT_PLACE).is("fixed_at", null).order("created_at"),
+    loadDoneItems(supabase, { spot: spotId }),
+  ]);
   if (loadError) throw new Error(loadError.message);
   const flags = (data ?? []) as Flag[];
-  const { data: aisleSpots, error: spotsError } = await supabase.from("spots")
-    .select("id, kind, num, other_department").eq("aisle_id", spot.aisles.id).eq("active", true);
-  if (spotsError) throw new Error(spotsError.message);
-  const done = await loadDoneItems(supabase, { spot: spotId });
   const { place: raw, error } = await searchParams;
   const place = typeof raw === "string" ? raw : "";
 
@@ -52,7 +51,7 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
   const selected = place.startsWith("walk:") || place === AUDIT_PLACE ? null : describe(place);
   const current = flags.find((f) => f.place === place);
   const code = spotCode(spot.aisles.label, spot.kind, spot.num);
-  const { prev, next } = bayNeighbors(spot.aisles.label, aisleSpots ?? [], spot.id, spot.aisles.walkthrough_after);
+  const { prev, next } = bayNeighbors(spot.aisles.label, aisleSpots, spot.id, spot.aisles.walkthrough_after);
   // Bay 001 is at the front: facing an even (left side) bay it is on your left, otherwise on your right.
   const front = spot.aisles.layout !== "one_run" && spot.num % 2 === 0 ? "left" : "right";
 

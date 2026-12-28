@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "@/components/Link";
 import { notFound } from "next/navigation";
 import { Back } from "@/components/Back";
 import { SalesForm } from "@/components/SalesForm";
@@ -6,13 +6,13 @@ import { addDays, lastMonth, today, workWeek } from "@/lib/dates";
 import { commas, EMPTY_BAY, EMPTY_SKU, NUMBERS, periodLabel, type Draft, type Kind, type Rank } from "@/lib/sales";
 import { formatSku } from "@/lib/sku";
 import { sortSpots, spotCode, type Spot } from "@/lib/spots";
-import { requireUser } from "@/lib/supabase/server";
+import { pageUser } from "@/lib/supabase/server";
 
 type Line = { rank: Rank; position: number; spot_id: string; sku?: string } & Record<(typeof NUMBERS)[number], number | null>;
 
 export default async function Review({ params, searchParams }: PageProps<"/sales/[aisleId]">) {
   const { aisleId } = await params;
-  const supabase = await requireUser();
+  const supabase = await pageUser();
   const { data: aisle } = await supabase.from("aisles")
     .select("id, label, assignments(role, end_date, associates(name))").eq("id", aisleId).eq("active", true).maybeSingle();
   if (!aisle) notFound();

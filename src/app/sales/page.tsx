@@ -1,15 +1,15 @@
-import Link from "next/link";
+import { Link } from "@/components/Link";
 import { Back } from "@/components/Back";
 import { DepartmentSwitcher } from "@/components/DepartmentSwitcher";
 import { lastMonth, monthName, today } from "@/lib/dates";
 import { getDepartments } from "@/lib/department";
 import { sortAisles } from "@/lib/spots";
-import { requireUser } from "@/lib/supabase/server";
+import { pageUser } from "@/lib/supabase/server";
 
 type Row = { id: string; label: string; sales_reviews: { id: string }[] };
 
 export default async function Sales() {
-  const supabase = await requireUser();
+  const supabase = await pageUser();
   const { list, current } = await getDepartments(supabase);
   const now = today();
   const month = lastMonth(now);

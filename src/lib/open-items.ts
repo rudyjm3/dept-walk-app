@@ -288,18 +288,32 @@ export async function loadDoneWeek(supabase: SupabaseClient, where: DoneScope, w
   return inAisleBayOrder(await doneItems(supabase, rows as unknown as DoneRow[]));
 }
 
+const aisleWalks = (supabase: SupabaseClient, column: string, value: string) => supabase.from("aisles")
+  .select("id, label, walks(walked_on, walk_checks(check_key, status, note, walk_check_spots(spot_id)))")
+  .eq(column, value).eq("active", true)
+  .order("created_at", { referencedTable: "walks", ascending: false })
+  // Over a year of weekly walks, so "Open since" reaches back to when a note first appeared.
+  .limit(60, { referencedTable: "walks" });
+
+/** How many items `loadOpenItems` would list for a department, without reading what they say. */
+export async function countOpenItems(supabase: SupabaseClient, department: string) {
+  const [flags, aisles] = await Promise.all([
+    supabase.from("flags").select("id, spots!inner(id, active, aisles!inner(id, department_id))", { count: "exact", head: true })
+      .is("fixed_at", null).eq("spots.active", true).eq("spots.aisles.department_id", department).neq("place", AUDIT_PLACE),
+    aisleWalks(supabase, "department_id", department),
+  ]);
+  const failed = flags.error ?? aisles.error;
+  if (failed) throw new Error(failed.message);
+  return (flags.count ?? 0) + ((aisles.data ?? []) as unknown as AisleWalks[]).flatMap(aisleNotes).length;
+}
+
 /** Everything from aisle walks still open in a department, or in one aisle. */
 export async function loadOpenItems(supabase: SupabaseClient, where: { department: string } | { aisle: string }) {
   const column = "aisle" in where ? "id" : "department_id";
   const value = "aisle" in where ? where.aisle : where.department;
   const [flags, aisles] = await Promise.all([
     flagQuery(supabase, where).neq("place", AUDIT_PLACE),
-    supabase.from("aisles")
-      .select("id, label, walks(walked_on, walk_checks(check_key, status, note, walk_check_spots(spot_id)))")
-      .eq(column, value).eq("active", true)
-      .order("created_at", { referencedTable: "walks", ascending: false })
-      // Over a year of weekly walks, so "Open since" reaches back to when a note first appeared.
-      .limit(60, { referencedTable: "walks" }),
+    aisleWalks(supabase, column, value),
   ]);
   const failed = flags.error ?? aisles.error;
   if (failed) throw new Error(failed.message);

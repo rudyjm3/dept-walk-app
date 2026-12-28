@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "@/components/Link";
 import type { Neighbor } from "@/lib/bay-neighbors";
 
 const link = "inline-flex min-h-11 items-center gap-0.5 text-lg font-semibold text-brand underline underline-offset-4";

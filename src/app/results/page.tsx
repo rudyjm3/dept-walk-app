@@ -1,16 +1,16 @@
-import Link from "next/link";
+import { Link } from "@/components/Link";
 import { AssistCard } from "@/components/AssistCard";
 import { DepartmentSwitcher } from "@/components/DepartmentSwitcher";
 import { addDays, shortDate, today, workWeek } from "@/lib/dates";
 import { allRows } from "@/lib/all-rows";
 import { getDepartments } from "@/lib/department";
 import { inPeriod, period, PERIODS } from "@/lib/periods";
-import { requireUser } from "@/lib/supabase/server";
+import { pageUser } from "@/lib/supabase/server";
 import { repeatIssues, repeatSpots, type TrendWalk } from "@/lib/trends";
 import type { AssocWeek, DeptWeek } from "@/lib/week-stats";
 
 export default async function Results({ searchParams }: PageProps<"/results">) {
-  const supabase = await requireUser();
+  const supabase = await pageUser();
   const { list, current } = await getDepartments(supabase);
   const now = today();
   const range = period((await searchParams).period, now);

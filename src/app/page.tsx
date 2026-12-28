@@ -1,11 +1,11 @@
-import Link from "next/link";
+import { Link } from "@/components/Link";
 import { DepartmentSwitcher } from "@/components/DepartmentSwitcher";
 import { shortDate, today, workWeek, lastMonth, monthName } from "@/lib/dates";
 import { getDepartments } from "@/lib/department";
 import { loadAudit } from "@/lib/audit-data";
 import { loadAuditItems, loadOpenItems, type OpenItem } from "@/lib/open-items";
 import { sortAisles } from "@/lib/spots";
-import { requireUser } from "@/lib/supabase/server";
+import { pageUser } from "@/lib/supabase/server";
 
 type Row = {
   id: string;
@@ -15,9 +15,8 @@ type Row = {
 };
 
 export default async function Dashboard() {
-  const supabase = await requireUser();
-  const { list, current } = await getDepartments(supabase);
-  const { data: hasPin } = await supabase.rpc("has_pin");
+  const supabase = await pageUser();
+  const [{ list, current }, { data: hasPin }] = await Promise.all([getDepartments(supabase), supabase.rpc("has_pin")]);
   const now = today();
 
   let aisles: Row[] = [];
@@ -26,7 +25,7 @@ export default async function Dashboard() {
   let tagProblems = 0;
   let reviewed = new Set<string>();
   if (current) {
-    const [aisleRows, openItems] = await Promise.all([
+    const [aisleRows, openItems, marks, tags, reviews] = await Promise.all([
       supabase.from("aisles")
         .select("id, label, assignments(role, end_date, associates(name)), walks(id, walked_on)")
         .eq("department_id", current.id).eq("active", true)
@@ -34,16 +33,13 @@ export default async function Dashboard() {
         .order("created_at", { referencedTable: "walks", ascending: false })
         .limit(1, { referencedTable: "walks" }),
       loadOpenItems(supabase, { department: current.id }),
-    ]);
-    if (aisleRows.error) throw new Error(aisleRows.error.message);
-    aisles = sortAisles((aisleRows.data ?? []) as unknown as Row[]);
-    items = openItems;
-
-    const [marks, tags, reviews] = await Promise.all([
       loadAudit(supabase, current.id, workWeek(now).start),
       loadAuditItems(supabase, current.id),
       supabase.from("sales_reviews").select("aisle_id").eq("kind", "monthly").eq("period_start", lastMonth(now)),
     ]);
+    if (aisleRows.error) throw new Error(aisleRows.error.message);
+    aisles = sortAisles((aisleRows.data ?? []) as unknown as Row[]);
+    items = openItems;
     if (reviews.error) throw new Error(reviews.error.message);
     audit = marks;
     tagProblems = tags.length;

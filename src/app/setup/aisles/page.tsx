@@ -1,16 +1,16 @@
 import { SubmitButton } from "@/components/SubmitButton";
-import Link from "next/link";
+import { Link } from "@/components/Link";
 import { redirect } from "next/navigation";
 import { Back } from "@/components/Back";
 import { DepartmentSwitcher } from "@/components/DepartmentSwitcher";
 import { Notice } from "@/components/Notice";
 import { getDepartments } from "@/lib/department";
 import { sortAisles } from "@/lib/spots";
-import { requireUser } from "@/lib/supabase/server";
+import { pageUser } from "@/lib/supabase/server";
 import { addAisles } from "../actions";
 
 export default async function Aisles({ searchParams }: PageProps<"/setup/aisles">) {
-  const supabase = await requireUser();
+  const supabase = await pageUser();
   const { list, current } = await getDepartments(supabase);
   if (!current) redirect("/setup");
   const { data, error: loadError } = await supabase.from("aisles").select("id, label, bay_count, active").eq("department_id", current.id);

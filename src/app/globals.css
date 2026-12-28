@@ -58,7 +58,20 @@ h2 { font-size: 1.375rem; }
 .pick:has(input:checked) { background: var(--color-brand); border-color: var(--color-brand); color: #fff; }
 .pick:has(input:focus-visible) { outline: 3px solid var(--color-amber); outline-offset: 2px; }
 
+/* The loading screen stays out of the way until a page has taken a third of a second. */
+.page-loading { animation: fade-in 160ms ease-out 330ms backwards; }
+/* Under the navigation bar, but over a menu the tap came from. */
+body:has([role="dialog"]) .page-loading { z-index: 50; }
+
 @media (prefers-reduced-motion: no-preference) {
+  /* A new page's content eases up into place under its header. */
+  main:has(> .band) > :not(.band) { animation: ease-up 240ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+
+  /* Loading: someone walks one aisle over and over, and a few bays light up as they pass. */
+  .aisle-walker { animation: aisle-walker 2.6s linear infinite; }
+  .aisle-walker .walk-step { animation-iteration-count: infinite; }
+  .aisle-bay { animation: aisle-bay 2.6s ease-out infinite backwards; }
+
   /* A tap presses the button in; letting go springs it back. */
   button, summary, .btn, .btn-light, .chip, .press { transition: scale 280ms cubic-bezier(0.2, 1.9, 0.4, 1), filter 150ms; }
   :is(button, .btn, .btn-light, .chip, .press):active:not(:disabled) { scale: 0.95; filter: brightness(0.9); transition-duration: 60ms; }
@@ -75,6 +88,10 @@ h2 { font-size: 1.375rem; }
   .walk-step { animation: walk-step 360ms ease-in-out 12; }
   .walk-bay { animation: walk-bay 700ms ease-out backwards; }
 }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes ease-up { from { opacity: 0; translate: 0 10px; } }
+@keyframes aisle-walker { from { translate: -128px 0; } to { translate: 128px 0; } }
+@keyframes aisle-bay { 0%, 100% { fill: #fff; } 8%, 45% { fill: #f5b301; } 70% { fill: #fff; } }
 @keyframes toast-in { from { opacity: 0; transform: translateY(-12px) scale(0.98); } }
 @keyframes walk-trail { from { stroke-dashoffset: 1000; } }
 @keyframes walk-along { from { offset-distance: 0%; } }

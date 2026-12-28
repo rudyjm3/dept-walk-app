@@ -7,14 +7,14 @@ import { Notice } from "@/components/Notice";
 import { OpenByAisle } from "@/components/OpenByAisle";
 import { getDepartments } from "@/lib/department";
 import { loadDoneItems, loadOpenItems } from "@/lib/open-items";
-import { requireUser } from "@/lib/supabase/server";
+import { pageUser } from "@/lib/supabase/server";
 
 export default async function OpenItems({ searchParams }: PageProps<"/open">) {
-  const supabase = await requireUser();
+  const supabase = await pageUser();
   const { list, current } = await getDepartments(supabase);
   if (!current) redirect("/setup");
-  const items = await loadOpenItems(supabase, { department: current.id });
-  const done = await loadDoneItems(supabase, { department: current.id });
+  const where = { department: current.id };
+  const [items, done] = await Promise.all([loadOpenItems(supabase, where), loadDoneItems(supabase, where)]);
   const { error } = await searchParams;
   return (
     <main className="page">

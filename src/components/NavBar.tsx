@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { Link } from "@/components/Link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { lockNow } from "@/app/actions";
@@ -50,12 +50,12 @@ function Icon({ name, size = 24 }: { name: keyof typeof ICONS; size?: number }) 
   );
 }
 
-function Links({ links, onPick }: { links: string[][]; onPick: () => void }) {
+function Links({ links, onPick }: { links: string[][]; onPick: (href: string) => void }) {
   return (
     <ul className="flex-none overflow-hidden rounded-xl bg-white">
       {links.map(([label, href]) => (
         <li key={href} className="border-b border-line last:border-b-0">
-          <Link href={href} onClick={onPick} className="flex min-h-[54px] items-center justify-between gap-2 px-3.5 text-[17px] font-semibold">
+          <Link href={href} onClick={() => onPick(href)} className="flex min-h-[54px] items-center justify-between gap-2 px-3.5 text-[17px] font-semibold">
             {label}<span aria-hidden className="text-muted">›</span>
           </Link>
         </li>
@@ -69,6 +69,8 @@ export function NavBar() {
   const hidden = HIDDEN.includes(path);
   // Tied to the page it was opened on, so going back or forward closes it.
   const [panel, setPanel] = useState<{ name: "walk" | "menu"; path: string } | null>(null);
+  // Dropped once the next page arrives, so it does not reopen on a later visit to this one.
+  if (panel && panel.path !== path) setPanel(null);
   const shown = panel?.path === path ? panel.name : null;
   const [info, setInfo] = useState({ open: 0, hasPin: false });
 
@@ -99,11 +101,13 @@ export function NavBar() {
   if (hidden) return null;
 
   const close = () => setPanel(null);
+  // Moving to another page closes the panel by itself once that page is ready.
+  const pick = (href: string) => { if (href === path) close(); };
   const toggle = (name: "walk" | "menu") => setPanel(shown === name ? null : { name, path });
   const tone = (active: boolean) => (active ? "border-brand text-brand" : "border-transparent text-muted");
   const tab = "press relative flex min-h-[70px] cursor-pointer flex-col items-center justify-center gap-0.5 border-t-[3px] text-[13px] font-semibold";
   const item = (label: string, href: string, icon: keyof typeof ICONS, active: boolean, badge = 0) => (
-    <Link href={href} onClick={close} aria-current={!shown && active ? "page" : undefined} className={`${tab} ${tone(!shown && active)}`}>
+    <Link href={href} onClick={() => pick(href)} aria-current={!shown && active ? "page" : undefined} className={`${tab} ${tone(!shown && active)}`}>
       <Icon name={icon} />{label}
       {badge > 0 && (
         <span className="absolute left-1/2 top-1 ml-1.5 min-w-5 rounded-full bg-danger px-1 text-center text-xs font-bold leading-5 text-white">{badge}</span>
@@ -128,7 +132,7 @@ export function NavBar() {
               <h2 className="!text-lg">Walk and check</h2>
               {closeButton("Close")}
             </div>
-            <Links links={WALK} onPick={close} />
+            <Links links={WALK} onPick={pick} />
           </div>
         </div>
       )}
@@ -142,7 +146,7 @@ export function NavBar() {
             {MENU.map((group) => (
               <section key={group.title} className="flex flex-col gap-1.5">
                 <h3 className="font-display text-[22px] font-bold">{group.title}</h3>
-                <Links links={group.links} onPick={close} />
+                <Links links={group.links} onPick={pick} />
               </section>
             ))}
             {info.hasPin && <form action={lockNow}><button className="btn-light mt-2 w-full">Lock app</button></form>}

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { Link } from "@/components/Link";
 import { useSyncExternalStore } from "react";
 
 /** Where the walk form was left to look at a bay. */

@@ -2,10 +2,10 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { lockNow, removePin, savePin, signOut } from "@/app/actions";
 import { Back } from "@/components/Back";
 import { Notice } from "@/components/Notice";
-import { requireUser } from "@/lib/supabase/server";
+import { pageUser } from "@/lib/supabase/server";
 
 export default async function Settings({ searchParams }: PageProps<"/settings">) {
-  const supabase = await requireUser();
+  const supabase = await pageUser();
   const { data: hasPin } = await supabase.rpc("has_pin");
   const { error } = await searchParams;
   const pin = (name: string, label: string) => (

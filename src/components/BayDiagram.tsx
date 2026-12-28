@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "@/components/Link";
 import { Fragment } from "react";
 import type { Flag, Stack, Strip, WingType } from "@/lib/fixtures";
 import { levelName, levels, WHOLE, ZONES } from "@/lib/issues";

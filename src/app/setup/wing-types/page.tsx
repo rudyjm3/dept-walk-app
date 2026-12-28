@@ -4,7 +4,7 @@ import { Back } from "@/components/Back";
 import { StripMark } from "@/components/Marks";
 import { Notice } from "@/components/Notice";
 import type { Strip, WingType } from "@/lib/fixtures";
-import { requireUser } from "@/lib/supabase/server";
+import { pageUser } from "@/lib/supabase/server";
 
 const SAMPLE: Strip = { id: "", spot_id: "", post: "left", mapped: false, cs_number: null, sku: "", item: "", other_department: "" };
 
@@ -20,7 +20,7 @@ function TypeForm({ t }: { t?: WingType }) {
 }
 
 export default async function WingTypes({ searchParams }: PageProps<"/setup/wing-types">) {
-  const supabase = await requireUser();
+  const supabase = await pageUser();
   const { data, error: loadError } = await supabase.from("wing_stack_types").select("id, name, color").order("name");
   if (loadError) throw new Error(loadError.message);
   const types = (data ?? []) as WingType[];
