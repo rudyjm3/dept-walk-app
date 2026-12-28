@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { STACK_COLUMNS, STRIP_COLUMNS, type Stack, type Strip, type WingType } from "./fixtures";
 import { shareWalkthroughs, type AisleShape } from "./layout";
 import { loadWalkthroughs } from "./walkthroughs";
-import type { Spot } from "./spots";
+import { sortAisles, sortSpots, spotCode, type Spot } from "./spots";
 
 export type BaySpot = Spot & { aisles: AisleShape & { id: string; department_id: string; label: string; has_clip_strips: boolean } };
 
@@ -13,7 +13,7 @@ export async function loadBay(supabase: SupabaseClient, spotId: string) {
     supabase.from("spots")
       .select("id, kind, num, overhead_shelves, selling_shelves, other_department, aisles(id, department_id, label, bay_count, layout, walkthrough_side, walkthrough_after, has_clip_strips)")
       .eq("id", spotId).eq("active", true).maybeSingle(),
-    supabase.from("clip_strips").select(STRIP_COLUMNS).eq("spot_id", spotId).eq("active", true),
+    supabase.from("clip_strips").select(STRIP_COLUMNS).eq("spot_id", spotId).eq("active", true).order("id"),
     supabase.from("wing_stacks").select(STACK_COLUMNS).eq("spot_id", spotId).eq("active", true).order("id"),
     supabase.from("wing_stack_types").select("id, name, color").order("name"),
   ]);
@@ -34,6 +34,24 @@ export async function loadBay(supabase: SupabaseClient, spotId: string) {
     types: wingTypes,
     /** Every bay and cap of its aisle, for the links to the ones either side. */
     aisleSpots: aisleSpots.data ?? [],
-    mappedColor: wingTypes.find((t) => t.name.startsWith("CMAP"))?.color ?? "#1d4ed8",
+  };
+}
+
+export type Places = { department: string; aisles: { id: string; label: string; spots: { id: string; code: string }[] }[] };
+
+/** Every bay and end cap of the department that a clip strip or wing stack can go on. */
+export async function loadPlaces(supabase: SupabaseClient, departmentId: string): Promise<Places> {
+  const [{ data: department }, { data: aisles, error }] = await Promise.all([
+    supabase.from("departments").select("number").eq("id", departmentId).maybeSingle(),
+    supabase.from("aisles").select("id, label, spots(id, kind, num, active, other_department)").eq("department_id", departmentId).eq("active", true),
+  ]);
+  if (error) throw new Error(error.message);
+  return {
+    department: String(department?.number ?? ""),
+    aisles: sortAisles((aisles ?? []) as { id: string; label: string; spots: (Spot & { active: boolean })[] }[]).map((a) => ({
+      id: a.id, label: a.label,
+      spots: sortSpots(a.spots.filter((s) => s.active && !s.other_department && (s.kind === "bay" || s.kind === "end_cap")))
+        .map((s) => ({ id: s.id, code: spotCode(a.label, s.kind, s.num) })),
+    })).filter((a) => a.spots.length),
   };
 }

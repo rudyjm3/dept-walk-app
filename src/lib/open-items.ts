@@ -1,3 +1,4 @@
+import { stripSkus, type StackSku, type Strip } from "./fixtures";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { allRows } from "./all-rows";
 import { CHECKS } from "./checks";
@@ -61,8 +62,10 @@ const placeName = (place: string) => {
 export type Product = { text: string; skus: string[]; /** Still on a bay or cap of ours, so its completed items can be reopened. */ live?: boolean };
 type Holder = { active: boolean; spots: { active: boolean; other_department: string } };
 const isLive = (h: Holder) => h.active && h.spots.active && !h.spots.other_department;
-const productText = (sku: string, description: string, department: string) =>
-  [sku && `SKU ${formatSku(sku)}`, description, department && `dept ${department}`].filter(Boolean).join(" ");
+const productsText = (list: StackSku[]) => ({
+  text: list.map((k) => [k.sku && `SKU ${formatSku(k.sku)}`, k.description, k.other_department && `dept ${k.other_department}`].filter(Boolean).join(" ")).join("; "),
+  skus: list.map((k) => k.sku).filter(Boolean),
+});
 
 /**
  * The SKU, description and department already saved for a clip strip or wing stack, by place,
@@ -71,16 +74,16 @@ const productText = (sku: string, description: string, department: string) =>
 export async function loadProducts(supabase: SupabaseClient, rows: FlagRow[]) {
   const ids = (kind: string) => rows.flatMap((f) => (f.place.startsWith(`${kind}:`) ? [f.place.slice(kind.length + 1)] : []));
   const [strips, stacks] = await Promise.all([
-    ids("strip").length ? supabase.from("clip_strips").select("id, sku, item, other_department, active, spots(active, other_department)").in("id", ids("strip")) : { data: [], error: null },
+    ids("strip").length ? supabase.from("clip_strips").select("id, sku, item, other_department, more_skus, active, spots(active, other_department)").in("id", ids("strip")) : { data: [], error: null },
     ids("stack").length ? supabase.from("wing_stacks").select("id, active, spots(active, other_department), wing_stack_skus(sku, description, other_department)").in("id", ids("stack")) : { data: [], error: null },
   ]);
   const failed = strips.error ?? stacks.error;
   if (failed) throw new Error(failed.message);
   const products = new Map<string, Product>();
-  for (const c of (strips.data ?? []) as unknown as (Holder & { id: string; sku: string; item: string; other_department: string })[])
-    products.set(`strip:${c.id}`, { text: productText(c.sku, c.item, c.other_department), skus: c.sku ? [c.sku] : [], live: isLive(c) });
-  for (const w of (stacks.data ?? []) as unknown as (Holder & { id: string; wing_stack_skus: { sku: string; description: string; other_department: string }[] })[])
-    products.set(`stack:${w.id}`, { text: w.wing_stack_skus.map((k) => productText(k.sku, k.description, k.other_department)).join("; "), skus: w.wing_stack_skus.map((k) => k.sku), live: isLive(w) });
+  for (const c of (strips.data ?? []) as unknown as (Holder & Pick<Strip, "id" | "sku" | "item" | "other_department" | "more_skus">)[])
+    products.set(`strip:${c.id}`, { ...productsText(stripSkus(c)), live: isLive(c) });
+  for (const w of (stacks.data ?? []) as unknown as (Holder & { id: string; wing_stack_skus: StackSku[] })[])
+    products.set(`stack:${w.id}`, { ...productsText(w.wing_stack_skus), live: isLive(w) });
   return products;
 }
 

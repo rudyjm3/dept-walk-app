@@ -1,4 +1,4 @@
-import { stripLabel, textOn, type Strip, type WingType } from "@/lib/fixtures";
+import { stripLabel, stripSkus, stripType, textOn, type Strip, type WingType } from "@/lib/fixtures";
 
 export function Dept({ number }: { number: string }) {
   return number ? (
@@ -6,13 +6,13 @@ export function Dept({ number }: { number: string }) {
   ) : null;
 }
 
-/** Clip strips are circles. Mapped ones take the quarterly colour. */
-export function StripMark({ strip, color, flagged, size = 28 }: { strip: Strip; color: string; flagged?: boolean; size?: number }) {
-  const bg = strip.mapped ? color : "#ffffff";
+/** Clip strips are circles in their type's colour. */
+export function StripMark({ strip, types, flagged, size = 28 }: { strip: Strip; types: WingType[]; flagged?: boolean; size?: number }) {
+  const bg = stripType(strip, types)?.color ?? "#ffffff";
   return (
-    <span className="relative inline-flex flex-none items-center justify-center rounded-full border-2 text-[9px] font-bold"
-      style={{ width: size, height: size, background: bg, color: textOn(bg), borderColor: strip.mapped ? color : "#48607a", boxShadow: flagged ? "0 0 0 3px #c0271f" : undefined }}>
-      {stripLabel(strip)}<Dept number={strip.other_department} />
+    <span className="relative inline-flex flex-none items-center justify-center rounded-full border-2 font-bold"
+      style={{ width: size, height: size, fontSize: size >= 52 ? 14 : size >= 44 ? 11 : 9, background: bg, color: textOn(bg), borderColor: bg === "#ffffff" ? "#48607a" : bg, boxShadow: flagged ? "0 0 0 3px #c0271f" : undefined }}>
+      {stripLabel(strip)}<Dept number={stripSkus(strip).find((k) => k.other_department)?.other_department ?? ""} />
     </span>
   );
 }
@@ -23,8 +23,8 @@ export function StackMark({ type, code, department, flagged, size = 30 }: {
 }) {
   const bg = type?.color ?? "#ffffff";
   return (
-    <span className="relative inline-flex flex-none items-center justify-center whitespace-nowrap rounded border-2 text-[9px] font-bold"
-      style={{ width: size, height: size, background: bg, color: textOn(bg), borderColor: bg === "#ffffff" ? "#48607a" : bg, boxShadow: flagged ? "0 0 0 3px #c0271f" : undefined }}>
+    <span className="relative inline-flex flex-none items-center justify-center whitespace-nowrap rounded border-2 font-bold"
+      style={{ width: size, height: size, fontSize: size >= 52 ? 14 : size >= 44 ? 11 : 9, background: bg, color: textOn(bg), borderColor: bg === "#ffffff" ? "#48607a" : bg, boxShadow: flagged ? "0 0 0 3px #c0271f" : undefined }}>
       {code ? `WS-${code}` : "WS"}<Dept number={department} />
     </span>
   );

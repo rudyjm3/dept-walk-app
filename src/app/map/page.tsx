@@ -27,7 +27,7 @@ export default async function WideMap() {
     .map((a) => ({ ...a, spots: a.spots.filter((s) => s.active) }));
   const ids = aisles.flatMap((a) => a.spots.map((s) => s.id));
   const [strips, stacks] = await Promise.all([
-    supabase.from("clip_strips").select(STRIP_COLUMNS).in("spot_id", ids).eq("active", true),
+    supabase.from("clip_strips").select(STRIP_COLUMNS).in("spot_id", ids).eq("active", true).order("id"),
     supabase.from("wing_stacks").select(STACK_COLUMNS).in("spot_id", ids).eq("active", true).order("id"),
   ]);
   const failed = strips.error ?? stacks.error ?? types.error;
@@ -49,8 +49,7 @@ export default async function WideMap() {
         ? <p className="muted">No aisles set up yet.</p>
         : <DepartmentMap blocks={departmentMap(aisles.map((a) => shareWalkthroughs(a, aisles)))} strips={(strips.data ?? []) as Strip[]} stacks={(stacks.data ?? []) as Stack[]}
             types={wingTypes} flags={mapFlags(items)}
-            status={Object.fromEntries(aisles.map((a) => [a.id, `${walked.has(a.id) ? "Walked" : "Not walked"}, ${items.filter((i) => i.aisleId === a.id).length} open`]))}
-            mappedColor={wingTypes.find((t) => t.name.startsWith("CMAP"))?.color ?? "#1d4ed8"} />}
+            status={Object.fromEntries(aisles.map((a) => [a.id, `${walked.has(a.id) ? "Walked" : "Not walked"}, ${items.filter((i) => i.aisleId === a.id).length} open`]))} />}
     </main>
   );
 }

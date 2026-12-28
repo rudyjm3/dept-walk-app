@@ -11,13 +11,12 @@ type Props = {
   stacks: Stack[];
   types: WingType[];
   flags: Pick<Flag, "place" | "issues">[];
-  mappedColor: string;
   selected: string;
   /** Which side the front of the aisle is on as you face this bay. */
   front: "left" | "right";
 };
 
-export function BayDiagram({ spot, strips, stacks, types, flags, mappedColor, selected, front }: Props) {
+export function BayDiagram({ spot, strips, stacks, types, flags, selected, front }: Props) {
   const href = (place: string) => `/bays/${spot.id}?place=${encodeURIComponent(place)}`;
   const open = (place: string) => flags.find((f) => f.place === place);
   const ring = (place: string) => (selected === place ? "outline outline-[3px] outline-offset-2 outline-ink" : "");
@@ -34,7 +33,7 @@ export function BayDiagram({ spot, strips, stacks, types, flags, mappedColor, se
       <div className="flex flex-col items-center justify-end gap-1 pb-1">
         {onPost.map((strip) => (
           <Link key={strip.id} scroll={false} href={href(`strip:${strip.id}`)} aria-label={`Clip strip on the ${which} post`} className={`rounded-full ${ring(`strip:${strip.id}`)}`}>
-            <StripMark strip={strip} color={mappedColor} flagged={!!open(`strip:${strip.id}`)} size={40} />
+            <StripMark strip={strip} types={types} flagged={!!open(`strip:${strip.id}`)} size={40} />
           </Link>
         ))}
         {standing.map((stack) => (

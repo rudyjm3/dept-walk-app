@@ -51,7 +51,7 @@ export default async function MapPage({ params, searchParams }: PageProps<"/aisl
   // The next rack's end caps are drawn here too, so their clip strips and wing stacks are needed.
   const ids = [...spots, ...nextCaps].map((s) => s.id);
   const [strips, stacks, flags] = await Promise.all([
-    supabase.from("clip_strips").select(STRIP_COLUMNS).in("spot_id", ids).eq("active", true),
+    supabase.from("clip_strips").select(STRIP_COLUMNS).in("spot_id", ids).eq("active", true).order("id"),
     supabase.from("wing_stacks").select(STACK_COLUMNS).in("spot_id", ids).eq("active", true).order("id"),
     supabase.from("flags").select("spot_id, place, issues").in("spot_id", ids).neq("place", AUDIT_PLACE).is("fixed_at", null),
   ]);
@@ -80,8 +80,7 @@ export default async function MapPage({ params, searchParams }: PageProps<"/aisl
       <AisleMap aisle={shareWalkthroughs(aisle, all)} spots={spots} strips={(strips.data ?? []) as Strip[]} stacks={(stacks.data ?? []) as Stack[]}
         feet={aisleFeet(all)} behind={{ odd: backs(-1), even: backs(1) }}
         nextRack={next ? { label: next.label as string, caps: nextCaps } : null}
-        types={wingTypes} flags={(flags.data ?? []) as MapFlag[]}
-        mappedColor={wingTypes.find((t) => t.name.startsWith("CMAP"))?.color ?? "#1d4ed8"} />
+        types={wingTypes} flags={(flags.data ?? []) as MapFlag[]} />
       <Notice error={problem} />
       <section className="flex flex-col gap-2.5 pt-2">
         <h2>Open items: {items.length}</h2>
