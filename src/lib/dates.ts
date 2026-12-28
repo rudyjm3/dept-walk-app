@@ -50,3 +50,6 @@ export function stamp(at: string | Date, timeZone = TIME_ZONE): string {
     hour: "numeric", minute: "2-digit", hour12: true,
   }).format(new Date(at));
 }
+
+/** When a page was drawn. The server's clock, so it compares with times the server answers with. */
+export const serverNow = () => Date.now();

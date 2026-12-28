@@ -16,3 +16,14 @@ export async function apiAccess() {
   if (locked) return { status: 423 as const };
   return { status: 200 as const, supabase };
 }
+
+/** Whether a JSON post came from this site's own pages. */
+export function ownPost(request: Request) {
+  const origin = request.headers.get("origin");
+  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  try {
+    return !!request.headers.get("content-type")?.startsWith("application/json") && (!origin || new URL(origin).host === host);
+  } catch {
+    return false;
+  }
+}

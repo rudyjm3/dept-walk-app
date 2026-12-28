@@ -83,11 +83,11 @@ export default async function MapPage({ params, searchParams }: PageProps<"/aisl
         types={wingTypes} flags={(flags.data ?? []) as MapFlag[]}
         mappedColor={wingTypes.find((t) => t.name.startsWith("CMAP"))?.color ?? "#1d4ed8"} />
       <Notice error={problem} />
-      <section className="card">
+      <section className="flex flex-col gap-2.5 pt-2">
         <h2>Open items: {items.length}</h2>
         <CarriedCount items={items} />
         {items.length > 1 && <Switch name="map-bays" on={byBay} label="Group by bay, lowest first" />}
-        {items.length ? <OpenList items={items} back={`/aisles/${aisle.id}`} byBay={byBay} /> : <p className="muted">Nothing open in this aisle.</p>}
+        {items.length ? <OpenList items={items} byBay={byBay} aisleShown /> : <p className="muted">Nothing open in this aisle.</p>}
       </section>
       <DoneList done={done} back={`/aisles/${aisle.id}`} />
       <Link href={`/walk/${aisle.id}`} className="btn">Walk this aisle</Link>

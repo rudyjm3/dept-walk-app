@@ -1,5 +1,6 @@
 import { SubmitButton } from "@/components/SubmitButton";
-import { RemoveItem } from "@/components/RemoveItem";
+import { ItemCard } from "@/components/ItemCard";
+import { serverNow } from "@/lib/dates";
 import { Link } from "@/components/Link";
 import { Back } from "@/components/Back";
 import { BackToWalk } from "@/components/BackToWalk";
@@ -7,10 +8,8 @@ import { BayLinks } from "@/components/BayLinks";
 import { bayNeighbors } from "@/lib/bay-neighbors";
 import { DoneList } from "@/components/DoneList";
 import { BayDiagram } from "@/components/BayDiagram";
-import { EditIcon } from "@/components/EditIcon";
 import { Tags } from "@/components/Tags";
 import { Notice } from "@/components/Notice";
-import { finishItem } from "@/app/open/actions";
 import { loadBay } from "@/lib/bay-data";
 import { FLAG_COLUMNS, fixtureConflicts, stripLabel, type Flag } from "@/lib/fixtures";
 import { issueName } from "@/lib/tags";
@@ -33,6 +32,7 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
   ]);
   if (loadError) throw new Error(loadError.message);
   const flags = (data ?? []) as Flag[];
+  const loaded = serverNow();
   const { place: raw, error } = await searchParams;
   const place = typeof raw === "string" ? raw : "";
 
@@ -106,28 +106,14 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
         <section className="card">
           <h2>Still open here</h2>
           {flags.map((f) => (
-            <div key={f.id} className="flex flex-col gap-1 border-t border-line pt-2">
-              <div className="flex items-start gap-2">
-                <div className="min-w-0 flex-1">
-                  <strong>{describe(f.place)?.where ?? "Removed item"}</strong>
-                  <span className="mt-1 flex flex-wrap items-center gap-1.5">
-                    <Tags tags={[carriedAt(f.open_since ?? f.created_at), ...new Set(f.issues.map(issueName))].filter((t) => t !== undefined)} />
-                    {[...flagSkus(f).map(skuText), f.note].some(Boolean) && <span className="muted">{[...flagSkus(f).map(skuText), f.note].filter(Boolean).join(" · ")}</span>}
-                  </span>
-                </div>
-                {!f.place.startsWith("walk:") && describe(f.place) && (
-                  <EditIcon href={`/bays/${spot.id}?place=${encodeURIComponent(f.place)}#edit`}
-                    label={`Edit ${describe(f.place)!.where}`} />
-                )}
-              </div>
-              <form action={finishItem} className="grid grid-cols-2 gap-1">
-                <input type="hidden" name="id" value={f.id} />
-                <input type="hidden" name="back" value={`/bays/${spot.id}`} />
-                <SubmitButton name="by" value="associate" className="chip">Associate did it</SubmitButton>
-                <SubmitButton name="by" value="me" className="chip">I did it</SubmitButton>
-                <RemoveItem />
-              </form>
-            </div>
+            <ItemCard key={f.id} id={f.id} loaded={loaded} label={describe(f.place)?.where ?? "Removed item"}
+              edit={!f.place.startsWith("walk:") && describe(f.place) ? `/bays/${spot.id}?place=${encodeURIComponent(f.place)}#edit` : undefined}>
+              <strong>{describe(f.place)?.where ?? "Removed item"}</strong>
+              <span className="mt-1 flex flex-wrap items-center gap-1.5">
+                <Tags tags={[carriedAt(f.open_since ?? f.created_at), ...new Set(f.issues.map(issueName))].filter((t) => t !== undefined)} />
+              </span>
+              {[...flagSkus(f).map(skuText), f.note].some(Boolean) && <p className="mt-1.5 break-words leading-snug">{[...flagSkus(f).map(skuText), f.note].filter(Boolean).join(" · ")}</p>}
+            </ItemCard>
           ))}
         </section>
       )}

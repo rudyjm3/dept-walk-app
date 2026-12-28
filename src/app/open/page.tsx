@@ -1,6 +1,4 @@
 import { redirect } from "next/navigation";
-import { Back } from "@/components/Back";
-import { CarriedCount } from "@/components/CarriedCount";
 import { DoneList } from "@/components/DoneList";
 import { DepartmentSwitcher } from "@/components/DepartmentSwitcher";
 import { Notice } from "@/components/Notice";
@@ -15,17 +13,19 @@ export default async function OpenItems({ searchParams }: PageProps<"/open">) {
   if (!current) redirect("/setup");
   const where = { department: current.id };
   const [items, done] = await Promise.all([loadOpenItems(supabase, where), loadDoneItems(supabase, where)]);
+  const carried = items.filter((i) => i.carried).length;
   const { error } = await searchParams;
   return (
     <main className="page">
       <header className="band">
-        <Back label="Dashboard" />
-        <h1>Open items</h1>
+        <div>
+          <h1>Open items</h1>
+          <p className="muted">{items.length} open{carried ? `, ${carried} from earlier weeks` : ""}</p>
+        </div>
         <DepartmentSwitcher list={list} currentId={current.id} back="/open" />
       </header>
       <Notice error={error} />
-      <CarriedCount items={items} />
-      {items.length ? <OpenByAisle items={items} back="/open" /> : <section className="card"><p className="muted">Nothing open.</p></section>}
+      {items.length ? <OpenByAisle items={items} /> : <section className="card"><p className="muted">Nothing open.</p></section>}
       <DoneList done={done} back="/open" />
     </main>
   );

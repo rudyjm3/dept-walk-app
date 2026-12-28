@@ -40,16 +40,16 @@ export function BulkSetup({ aisle, bays, clipStrips, caps = [] }: { aisle: strin
       </label>
       {bad && <p className="text-sm font-semibold text-danger">Use bay numbers of this aisle, like 1, 3-6, 9.</p>}
       <div className="grid grid-cols-4 gap-1">
-        <button type="button" className="btn-light !min-h-9 text-sm" onClick={() => choose(bays.map((b) => b.id))}>All</button>
-        <button type="button" className="btn-light !min-h-9 text-sm" onClick={() => choose(bays.filter((b) => b.num % 2).map((b) => b.id))}>Odd</button>
-        <button type="button" className="btn-light !min-h-9 text-sm" onClick={() => choose(bays.filter((b) => !(b.num % 2)).map((b) => b.id))}>Even</button>
-        <button type="button" className="btn-light !min-h-9 text-sm" onClick={() => { choose([]); setTyped(""); }}>Clear</button>
+        <button type="button" className="btn-light !min-h-11 !px-1" onClick={() => choose(bays.map((b) => b.id))}>All</button>
+        <button type="button" className="btn-light !min-h-11 !px-1" onClick={() => choose(bays.filter((b) => b.num % 2).map((b) => b.id))}>Odd</button>
+        <button type="button" className="btn-light !min-h-11 !px-1" onClick={() => choose(bays.filter((b) => !(b.num % 2)).map((b) => b.id))}>Even</button>
+        <button type="button" className="btn-light !min-h-11 !px-1" onClick={() => { choose([]); setTyped(""); }}>Clear</button>
       </div>
       <div className="grid grid-cols-4 gap-1">
         {bays.map((b) => (
           <button key={b.id} type="button" onClick={() => toggle(b.id)} aria-pressed={picked.has(b.id)}
-            className={`flex min-h-16 flex-col items-center justify-center rounded-lg border text-sm font-bold ${picked.has(b.id) ? "border-brand bg-brand text-white" : "border-line bg-white"}`}>
-            {String(b.num).padStart(3, "0")}
+            className={`flex min-h-16 flex-col items-center justify-center rounded-lg border text-sm font-bold ${picked.has(b.id) ? "border-brand bg-brand text-white" : "border-edge bg-white"}`}>
+            <span className="font-display text-[19px] leading-none">{String(b.num).padStart(3, "0")}</span>
             {b.other ? <span className="text-[10px] font-bold">{b.other}</span> : <span className="text-xs font-semibold">{b.overhead}/{b.selling}</span>}
             <span className="text-[10px] font-bold">
               {b.strip && `CS${b.stripDone ? "" : "?"} `}{b.stack && `WS${b.stackDone ? "" : "?"}`}
@@ -63,11 +63,11 @@ export function BulkSetup({ aisle, bays, clipStrips, caps = [] }: { aisle: strin
         <h3 className="font-bold">Shelves for the picked bays</h3>
         <input type="hidden" name="aisle" value={aisle} />
         {hidden}
-        <div className="grid grid-cols-2 gap-2">
-          <label className="field">Overhead<input className="input" type="number" name="overhead" min={0} max={6} placeholder="Leave as is" /></label>
-          <label className="field">Selling<input className="input" type="number" name="selling" min={0} max={12} placeholder="Leave as is" /></label>
+        <div className="flex flex-col gap-2">
+          <Stepper name="overhead" label="Overhead shelves" max={6} />
+          <Stepper name="selling" label="Selling shelves" max={12} />
         </div>
-        <SubmitButton className="btn" disabled={none}>Apply shelves</SubmitButton>
+        <SubmitButton className="btn" disabled={none}>{none ? "Pick bays first" : `Set ${picked.size} ${picked.size === 1 ? "bay" : "bays"}`}</SubmitButton>
       </form>
 
       <form action={tagBays} className="flex flex-col gap-2 border-t border-line pt-2">
@@ -112,5 +112,20 @@ export function BulkSetup({ aisle, bays, clipStrips, caps = [] }: { aisle: strin
         </div>
       </form>
     </section>
+  );
+}
+
+/** A count with minus and plus. Empty leaves each bay's own count as it is. */
+function Stepper({ name, label, max }: { name: string; label: string; max: number }) {
+  const [value, setValue] = useState("");
+  const step = (by: number) => setValue(String(Math.min(max, Math.max(0, (value === "" ? (by > 0 ? 0 : 1) : Number(value)) + by))));
+  const button = "press size-[46px] flex-none cursor-pointer rounded-lg border-[1.5px] border-edge bg-white text-xl font-bold";
+  return (
+    <div className="flex items-center gap-2">
+      <label htmlFor={`bulk-${name}`} className="flex-1 font-semibold">{label}</label>
+      <button type="button" aria-label={`Fewer ${label.toLowerCase()}`} className={button} onClick={() => step(-1)}>−</button>
+      <input id={`bulk-${name}`} className="input !w-24 !px-1 text-center" type="number" name={name} min={0} max={max} placeholder="As is" value={value} onChange={(e) => setValue(e.target.value)} />
+      <button type="button" aria-label={`More ${label.toLowerCase()}`} className={button} onClick={() => step(1)}>+</button>
+    </div>
   );
 }

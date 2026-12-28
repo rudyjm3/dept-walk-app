@@ -56,6 +56,16 @@ export async function absorbWalkItems(supabase: SupabaseClient, flag: string, sp
   if (given.length) await giveBack(supabase, spot, given);
 }
 
+/** Takes back off the walk's items what a mark already has on record, when a deleted mark is restored. */
+export async function coverWalkItems(supabase: SupabaseClient, spot: string, place: string, issues: string[]) {
+  const { data } = await supabase.from("flags").select("id, place, issues").eq("spot_id", spot).like("place", "walk:%").is("fixed_at", null);
+  await Promise.all(((data ?? []) as Pick<Found, "id" | "place" | "issues">[]).map((f) => {
+    const left = leftOver(f, place, issues);
+    if (left.length === f.issues.length) return null;
+    return left.length ? supabase.from("flags").update({ issues: left }).eq("id", f.id) : supabase.from("flags").delete().eq("id", f.id);
+  }));
+}
+
 /** Returns what a mark had taken over to the walk it came from, or to another exact mark that has the same problem. */
 export async function giveBack(supabase: SupabaseClient, spot: string, absorbed: Absorbed[]) {
   await supabase.rpc("give_back", { p_spot: spot, p_absorbed: absorbed });

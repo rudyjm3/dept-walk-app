@@ -1,10 +1,9 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { MINE, STORE } from "@/lib/assist-colors";
 import { shortDate, weekEnds } from "@/lib/dates";
 
-const MINE = "#ea580c";
-const STORE = "#2563eb";
 
 type Week = { week: string; mine: number; store: number };
 type Kind = "bar" | "pie";
@@ -84,50 +83,43 @@ function Pie({ weeks }: { weeks: Week[] }) {
   );
 }
 
+/** Each week as one bar: your associates at the bottom, the rest of the store on top of them. */
 function Bars({ weeks }: { weeks: Week[] }) {
-  const top = Math.max(5, ...weeks.flatMap((w) => [w.mine, w.store]));
+  const most = Math.max(5, ...weeks.map((w) => w.mine + w.store));
   // A week never gets narrower than its label: a long period makes the graph wider, to scroll.
-  const slot = Math.max(318 / weeks.length, 40);
-  const full = Math.max(342, 24 + slot * weeks.length);
-  const x = (i: number) => 21 + slot * (i + 0.5);
-  const width = Math.min(34, (slot - 8) / 2);
-  const y = (v: number) => 100 - (v / top) * 85;
+  const slot = Math.max(342 / weeks.length, 40);
+  const full = Math.max(342, slot * weeks.length);
+  const width = Math.min(48, slot - 6);
+  const high = (v: number) => (v / most) * 100;
   return (
     <>
-      <div className="flex flex-wrap gap-3 text-xs">
-        <span className="flex items-center gap-1"><span className="h-3 w-3" style={{ background: MINE }} />Your associates</span>
-        <span className="flex items-center gap-1"><span className="h-3 w-3" style={{ background: STORE }} />Rest of store</span>
-      </div>
       {/* Reversed so that a wide graph opens at the newest week. */}
       <div className="flex flex-row-reverse overflow-x-auto">
-      <svg viewBox={`0 0 ${full} 130`} className="h-auto shrink-0" style={{ width: `${(full / 342) * 100}%` }} role="img"
-        aria-label={weeks.map((w) => `Week of ${shortDate(w.week)}: yours ${w.mine}, rest of store ${w.store}`).join(". ")}>
-        {[0, top].map((v) => (
-          <g key={v}>
-            <line x1="18" x2={full} y1={y(v)} y2={y(v)} stroke="#c3ceda" />
-            <text x="0" y={y(v) + 4} fontSize="10" fill="#48607a">{v}</text>
-          </g>
-        ))}
-        {weeks.map((w, i) => (
-          <g key={w.week}>
-            {([[w.mine, MINE, x(i) - width - 1], [w.store, STORE, x(i) + 1]] as const).map(([v, color, left]) => (
-              <g key={color}>
-                <rect x={left} y={y(v)} width={width} height={100 - y(v)} rx="2" fill={color} />
-                <text x={left + width / 2} y={y(v) - 3} fontSize="9" textAnchor="middle" fill="#48607a">{v}</text>
+        <svg viewBox={`0 0 ${full} 146`} className="h-auto shrink-0" style={{ width: `${(full / 342) * 100}%` }} role="img"
+          aria-label={weeks.map((w) => `Week of ${shortDate(w.week)}: yours ${w.mine}, rest of store ${w.store}`).join(". ")}>
+          {weeks.map((w, i) => {
+            const middle = slot * (i + 0.5);
+            const [from, to] = weekEnds(w.week);
+            const [mine, store] = [high(w.mine), high(w.store)];
+            return (
+              <g key={w.week}>
+                <rect x={middle - width / 2} y={118 - mine} width={width} height={mine} fill={MINE} />
+                {/* A thin gap keeps the two apart without relying on color. */}
+                {store > 0 && <rect x={middle - width / 2} y={118 - mine - store} width={width} height={Math.max(0.5, store - (mine > 0 ? 2 : 0))} fill={STORE} />}
+                {mine >= 14 && <text x={middle} y={118 - mine / 2 + 4} fontSize="11" fontWeight="600" textAnchor="middle" fill="#fff">{w.mine}</text>}
+                <text x={middle} y={118 - mine - store - 5} fontSize="12" fontWeight="600" textAnchor="middle" fill="#12283d">{w.mine + w.store}</text>
+                <text x={middle} y="131" fontSize="10.5" textAnchor="middle" fill="#48607a">
+                  {/* Several weeks sit too close for one line each. */}
+                  {weeks.length === 1 ? `${from} to ${to}` : <><tspan x={middle}>{from}</tspan><tspan x={middle} dy="12">to {to}</tspan></>}
+                </text>
               </g>
-            ))}
-          </g>
-        ))}
-        {weeks.map((w, i) => {
-          const [from, to] = weekEnds(w.week);
-          return (
-            <text key={w.week} x={x(i)} y="115" fontSize="10" textAnchor="middle" fill="#48607a">
-              {/* Several weeks sit too close for one line each. */}
-              {weeks.length === 1 ? `${from} – ${to}` : <><tspan x={x(i)}>{from}–</tspan><tspan x={x(i)} dy="11">{to}</tspan></>}
-            </text>
-          );
-        })}
-      </svg>
+            );
+          })}
+        </svg>
+      </div>
+      <div className="flex flex-wrap gap-x-4 text-sm text-muted">
+        <span className="flex items-center gap-1.5"><span className="size-3" style={{ background: MINE }} />Your associates</span>
+        <span className="flex items-center gap-1.5"><span className="size-3" style={{ background: STORE }} />Rest of the store</span>
       </div>
       {full > 342 && <p className="muted">Swipe to see earlier weeks.</p>}
     </>

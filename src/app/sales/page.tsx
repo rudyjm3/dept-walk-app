@@ -1,5 +1,6 @@
 import { Link } from "@/components/Link";
 import { Back } from "@/components/Back";
+import { Icon } from "@/components/Icon";
 import { DepartmentSwitcher } from "@/components/DepartmentSwitcher";
 import { lastMonth, monthName, today } from "@/lib/dates";
 import { getDepartments } from "@/lib/department";
@@ -33,20 +34,19 @@ export default async function Sales() {
         </div>
         {current && <DepartmentSwitcher list={list} currentId={current.id} back="/sales" />}
       </header>
-      <section className="card">
-        {aisles.length === 0 && <p className="muted">Add aisles first.</p>}
-        {aisles.map((a) => {
+      {aisles.length === 0 && <p className="card muted">Add aisles first.</p>}
+      <div className="flex flex-col gap-2.5">
+        {[...aisles].reverse().map((a) => {
           const done = a.sales_reviews.length > 0;
           return (
-            <Link key={a.id} href={`/sales/${a.id}`} className="flex min-h-11 items-center justify-between gap-2 border-t border-line pt-2">
-              <strong>Aisle {a.label}</strong>
-              <span className={done ? "text-ink" : late ? "font-semibold text-danger" : "text-warn"}>
-                {done ? "Done" : late ? "Overdue" : "Due"}
-              </span>
+            <Link key={a.id} href={`/sales/${a.id}`} className={`press flex min-h-16 items-center gap-3 rounded-xl px-3.5 ${done ? "bg-ink text-white" : "bg-white"}`}>
+              <span className="min-w-9 font-display text-[34px] font-bold leading-none"><span className="sr-only">Aisle </span>{a.label}</span>
+              <span className={`flex-1 font-semibold ${done ? "" : late ? "text-danger" : "text-warn"}`}>{done ? "Done" : late ? "Overdue" : "Due"}</span>
+              <Icon name={done ? "check" : "right"} size={done ? 26 : 20} width={done ? 3 : 2} />
             </Link>
           );
         })}
-      </section>
+      </div>
     </main>
   );
 }

@@ -5,7 +5,7 @@ export function Tags({ tags, plain }: { tags: string[]; plain?: boolean }) {
   return tags.map((t) => {
     const c = tagColor(t);
     return (
-      <span key={t} className="inline-block rounded-full border px-2.5 py-0.5 text-sm font-semibold"
+      <span key={t} className="inline-block rounded-md border px-2 py-0.5 text-sm font-semibold"
         style={plain ? { borderColor: "#333", color: "#12283d" } : { background: c.fill, color: c.ink, borderColor: c.edge }}>
         {t}
       </span>

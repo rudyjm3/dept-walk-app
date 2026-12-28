@@ -21,9 +21,11 @@ export async function saveFlag(form: FormData) {
   const place = text(form, "place");
   const path0 = `/bays/${spot}`;
   const path = backTo(form, path0);
-  const id = text(form, "id");
+  const opened = text(form, "id");
   // An older item may have a problem that is no longer offered for a new one.
-  const { data: was } = id ? await supabase.from("flags").select("issues").eq("id", id).maybeSingle() : { data: null };
+  const { data: was } = opened ? await supabase.from("flags").select("issues, fixed_at").eq("id", opened).maybeSingle() : { data: null };
+  // Marked done or deleted since the form opened: what is saved now is a new problem.
+  const id = was && !was.fixed_at ? opened : "";
   const allowed = [...issuesFor(place), ...((was?.issues ?? []) as string[]).map(issueName)];
   const issues = form.getAll("issue").map(String).filter((i) => allowed.includes(i));
   const products = form.getAll("sku").map((value, i) => ({
