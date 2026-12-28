@@ -1,5 +1,6 @@
 "use server";
 
+import { aisleName } from "@/lib/desk";
 import { TIME_ZONE } from "@/lib/dates";
 import { redirect } from "next/navigation";
 import { fail, text } from "@/lib/form";
@@ -31,6 +32,6 @@ export async function deleteWalk(form: FormData) {
   const walk = text(form, "walk");
   const { error } = await supabase.rpc("delete_bay_walk", { p_walk: walk, p_zone: TIME_ZONE });
   if (error) fail(`/walks/${walk}`, "Could not delete the walk. Try again.");
-  await flash(`Aisle ${text(form, "label")} walk deleted.`);
+  await flash(`${aisleName(text(form, "label"))} walk deleted.`);
   redirect("/");
 }

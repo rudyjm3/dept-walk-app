@@ -1,3 +1,4 @@
+import { inAisle } from "@/lib/desk";
 import { Link } from "@/components/Link";
 import { notFound } from "next/navigation";
 import { Back } from "@/components/Back";
@@ -69,7 +70,7 @@ export default async function Review({ params, searchParams }: PageProps<"/sales
       <header className="band">
         <Back href="/sales" label="Sales review" />
         <div>
-          <h1>Sales review, aisle {aisle.label}</h1>
+          <h1>Sales review, {inAisle(aisle.label)}</h1>
           <p className="muted">Main: {main?.associates.name ?? "none"}</p>
         </div>
       </header>

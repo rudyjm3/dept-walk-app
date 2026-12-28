@@ -1,3 +1,4 @@
+import { aisleName } from "./desk";
 import { byPlace } from "./bay-order";
 import { addDays, shortDate } from "./dates";
 import type { OpenItem } from "./open-items";
@@ -114,7 +115,7 @@ function mainBlocks(a: ReportAisle, byBay: boolean): Block[] {
       ],
     });
   }
-  blocks[0].group = `Aisle ${a.label}: your main aisle`;
+  blocks[0].group = `${aisleName(a.label)}: your main aisle`;
   return blocks;
 }
 
@@ -127,7 +128,7 @@ function helpBlock(a: ReportAisle, limit: number, byBay: boolean): Block {
   const first = helpFirst(a.items, limit);
   const left = a.items.length - first.length;
   return {
-    heading: `Aisle ${a.label}`,
+    heading: aisleName(a.label),
     boxed: true,
     entries: [
       ...plain(a.main ? `Main: ${a.main.replace(/\.$/, "")}. Partner up with them.` : "No main owner yet."),

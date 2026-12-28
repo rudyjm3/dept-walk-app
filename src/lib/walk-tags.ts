@@ -29,12 +29,12 @@ export const WALK_TAGS: WalkTag[] = [
 export const walkTag = (key: string) => WALK_TAGS.find((t) => t.key === key);
 
 /** Side caps are peg hooks or shallow shelves: nothing overhead, no clip strips and no wing stacks. */
-export function tagsFor(spot: Pick<Spot, "kind" | "overhead_shelves">, hasClipStrips: boolean): { name: string; tags: WalkTag[] }[] {
+export function tagsFor(spot: Pick<Spot, "kind" | "overhead_shelves">, hasClipStrips: boolean, wingStacks = true): { name: string; tags: WalkTag[] }[] {
   const side = spot.kind === "side_cap";
   const fits = (t: WalkTag) =>
     t.group === "Overhead" ? !side && spot.overhead_shelves > 0
     : t.key === "clip_strips" ? !side && hasClipStrips
-    : t.key === "wing_stacks" ? !side : true;
+    : t.key === "wing_stacks" ? !side && wingStacks : true;
   return [...new Set(WALK_TAGS.map((t) => t.group))]
     .map((group) => ({ name: side && group.startsWith("Posts") ? "Floor and safety" : group, tags: WALK_TAGS.filter((t) => t.group === group && fits(t)) }))
     .filter((g) => g.tags.length);

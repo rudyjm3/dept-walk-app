@@ -37,6 +37,15 @@ export async function addAisles(form: FormData) {
   redirect("/setup/aisles");
 }
 
+/** The paint desk is its own stop on the walk, with its own setup page. */
+export async function addPaintDesk(form: FormData) {
+  const supabase = await requireUser();
+  const { data, error } = await supabase.rpc("add_paint_desk", { p_department: text(form, "department") });
+  if (error) fail("/setup/aisles", error.code === "23505" ? "This department already has a paint desk." : "Could not add the paint desk.");
+  await flash("Paint desk added.");
+  redirect(`/setup/aisles/${data}`);
+}
+
 export async function saveAisle(form: FormData) {
   const supabase = await requireUser();
   const id = text(form, "id");
@@ -45,11 +54,22 @@ export async function saveAisle(form: FormData) {
   if (!AISLE.test(label)) fail(path, "The aisle number should look like 13 or 28/27.");
   const caps = (key: string) => form.getAll(key).map(Number).filter((n) => n >= 1 && n <= 4);
   const side = text(form, "walk_side") || null;
-  const { error } = await supabase.rpc("save_aisle", {
+  const layout = text(form, "layout");
+  const both = layout === "odd_even";
+  const [odd, even] = [Number(text(form, "last_odd")), Number(text(form, "last_even"))];
+  const count = both ? Math.max(odd, even) : Number(text(form, "bay_count"));
+  if (!count) fail(path, "Choose the last bay for at least one side.");
+  // Kept only where a side stops short of what the bay count says.
+  const short = (last: number, full: number) => (both && last !== full ? last : null);
+  const start = (key: string) => (both ? Number(text(form, key)) || 0 : 0);
+  const space = (key: string) => (start(`${key}_start`) ? text(form, `${key}_space`).slice(0, 24) : "");
+  const { error } = await supabase.rpc("save_aisle_layout", {
     p_id: id, p_department: text(form, "department"), p_label: label, p_note: text(form, "note"),
-    p_bay_count: Number(text(form, "bay_count")), p_layout: text(form, "layout"),
+    p_bay_count: count, p_layout: layout,
     p_walk_side: side, p_walk_after: side ? Number(text(form, "walk_after")) || null : null,
     p_clip: form.has("clip"), p_end_caps: caps("end_cap"), p_side_caps: caps("side_cap"),
+    p_last_odd: short(odd, count % 2 ? count : count - 1), p_last_even: short(even, count % 2 ? count - 1 : count),
+    p_odd_start: start("odd_start"), p_even_start: start("even_start"), p_odd_space: space("odd"), p_even_space: space("even"),
   });
   if (error) fail(path, error.code === "23505" ? "That aisle number is already used." : "Could not save the aisle.");
   await flash("Aisle saved.");
@@ -132,7 +152,7 @@ export async function deleteAisle(form: FormData) {
   const id = text(form, "id");
   const { error } = await supabase.from("aisles").delete().eq("id", id);
   if (error) fail(`/setup/aisles/${id}`, "This aisle has walks, assignments or sales reviews, so it can only be deactivated.");
-  await flash("Aisle deleted.");
+  await flash("Deleted.");
   redirect("/setup/aisles");
 }
 

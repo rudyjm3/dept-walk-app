@@ -1,5 +1,6 @@
 "use client";
 
+import { aisleName } from "@/lib/desk";
 import { SubmitButton } from "@/components/SubmitButton";
 import { useState } from "react";
 import { assignAisle } from "@/app/setup/actions";
@@ -14,14 +15,14 @@ export function AssignForm({ associateId, aisles }: {
   return (
     <form action={assignAisle} className="card"
       onSubmit={(e) => {
-        if (role === "main" && current?.main && !window.confirm(`Replace ${current.main} as main for Aisle ${current.label}?`)) e.preventDefault();
+        if (role === "main" && current?.main && !window.confirm(`Replace ${current.main} as main for ${aisleName(current.label)}?`)) e.preventDefault();
       }}>
       <h2>Assign an aisle</h2>
       <input type="hidden" name="id" value={associateId} />
       <div className="grid grid-cols-2 gap-2">
         <label className="field">Aisle
           <select className="input" name="aisle" value={aisleId} onChange={(e) => setAisleId(e.target.value)}>
-            {aisles.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+            {aisles.map((a) => <option key={a.id} value={a.id}>{aisleName(a.label).replace("Aisle ", "")}</option>)}
           </select>
         </label>
         <label className="field">As

@@ -1,5 +1,6 @@
 "use client";
 
+import { aisleName } from "@/lib/desk";
 import { useEffect, useState } from "react";
 import { FLASH_COOKIE } from "@/lib/flash-cookie";
 import { dequeue, flush, OUTBOX_EVENT, readOutbox, readPack, sendWalk, writeOutbox, writePack, type QueuedWalk } from "@/lib/offline";
@@ -15,7 +16,7 @@ async function sendWaiting() {
     await flush(readOutbox(), sendWalk, (walk, result) => {
       if (result.status === "saved") {
         dequeue(walk.id);
-        toast(`Aisle ${walk.label} walk sent.`);
+        toast(`${aisleName(walk.label)} walk sent.`);
       }
       if (result.status === "rejected")
         writeOutbox(readOutbox().map((w) => (w.id === walk.id ? { ...w, problem: "The app could not save this walk." } : w)));
@@ -59,7 +60,7 @@ export function OfflineSync() {
 
   if (!waiting.length) return null;
   const discard = (walk: QueuedWalk) => {
-    if (window.confirm(`Discard the Aisle ${walk.label} walk from ${walk.on}? It has not been saved anywhere else.`)) dequeue(walk.id);
+    if (window.confirm(`Discard the ${aisleName(walk.label)} walk from ${walk.on}? It has not been saved anywhere else.`)) dequeue(walk.id);
   };
   return (
     <div className="mx-auto w-full max-w-xl px-4 pt-3">
@@ -67,7 +68,7 @@ export function OfflineSync() {
         <strong>{waiting.length} {waiting.length === 1 ? "walk" : "walks"} waiting to send</strong>
         {waiting.map((w) => (
           <div key={w.id} className="flex items-center justify-between gap-2 text-sm">
-            <span>Aisle {w.label}, {w.on}{w.problem ? `. ${w.problem}` : ""}</span>
+            <span>{aisleName(w.label)}, {w.on}{w.problem ? `. ${w.problem}` : ""}</span>
             {w.problem && <button type="button" className="chip" onClick={() => discard(w)}>Discard</button>}
           </div>
         ))}

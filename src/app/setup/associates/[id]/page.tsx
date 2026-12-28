@@ -1,3 +1,4 @@
+import { aisleName } from "@/lib/desk";
 import { SubmitButton } from "@/components/SubmitButton";
 import { notFound } from "next/navigation";
 import { AssignForm } from "@/components/AssignForm";
@@ -58,7 +59,7 @@ export default async function Associate({ params, searchParams }: PageProps<"/se
           <form key={m.assignment} action={endAssignment} className="flex items-center justify-between gap-2">
             <input type="hidden" name="id" value={id} />
             <input type="hidden" name="assignment" value={m.assignment} />
-            <span>Aisle {m.aisle.label} · {m.role === "main" ? "Main" : "Support"} <span className="muted">(dept {dept(m.aisle.department_id)})</span></span>
+            <span>{aisleName(m.aisle.label)} · {m.role === "main" ? "Main" : "Support"} <span className="muted">(dept {dept(m.aisle.department_id)})</span></span>
             <SubmitButton busy="Removing…" className="btn-light">Remove</SubmitButton>
           </form>
         ))}
@@ -77,7 +78,7 @@ export default async function Associate({ params, searchParams }: PageProps<"/se
           <h2>Make inactive</h2>
           <input type="hidden" name="id" value={id} />
           {mains.map((m) => (
-            <label key={m.aisle.id} className="field">Who takes over Aisle {m.aisle.label}?
+            <label key={m.aisle.id} className="field">Who takes over {aisleName(m.aisle.label)}?
               <select className="input" name={`takeover_${m.aisle.id}`}>
                 <option value="">No one yet</option>
                 {(others ?? []).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}

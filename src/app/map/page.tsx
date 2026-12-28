@@ -4,10 +4,11 @@ import { redirect } from "next/navigation";
 import { DepartmentMap } from "@/components/DepartmentMap";
 import { DepartmentSwitcher } from "@/components/DepartmentSwitcher";
 import { getDepartments } from "@/lib/department";
+import { isDesk } from "@/lib/desk";
 import { departmentMap, type MapAisle } from "@/lib/dept-map";
 import { STACK_COLUMNS, STRIP_COLUMNS, type Stack, type Strip, type WingType } from "@/lib/fixtures";
 import type { Spot } from "@/lib/spots";
-import { shareWalkthroughs } from "@/lib/layout";
+import { SHAPE_COLUMNS, shareWalkthroughs } from "@/lib/layout";
 import { pageUser } from "@/lib/supabase/server";
 
 export default async function WideMap() {
@@ -16,7 +17,7 @@ export default async function WideMap() {
   if (!current) redirect("/setup");
   const [{ data, error }, types, items, walked] = await Promise.all([
     supabase.from("aisles")
-      .select("id, label, bay_count, layout, walkthrough_side, walkthrough_after, spots(id, kind, num, overhead_shelves, selling_shelves, active, other_department)")
+      .select(`id, label, ${SHAPE_COLUMNS}, spots(id, kind, num, overhead_shelves, selling_shelves, active, other_department)`)
       .eq("department_id", current.id).eq("active", true),
     supabase.from("wing_stack_types").select("id, name, color"),
     loadOpenItems(supabase, { department: current.id }),
@@ -47,7 +48,7 @@ export default async function WideMap() {
       </header>
       {aisles.length === 0
         ? <p className="muted">No aisles set up yet.</p>
-        : <DepartmentMap blocks={departmentMap(aisles.map((a) => shareWalkthroughs(a, aisles)))} strips={(strips.data ?? []) as Strip[]} stacks={(stacks.data ?? []) as Stack[]}
+        : <DepartmentMap blocks={departmentMap(aisles.map((a) => shareWalkthroughs(a, aisles)))} desk={aisles.find(isDesk)} strips={(strips.data ?? []) as Strip[]} stacks={(stacks.data ?? []) as Stack[]}
             types={wingTypes} flags={mapFlags(items)}
             status={Object.fromEntries(aisles.map((a) => [a.id, `${walked.has(a.id) ? "Walked" : "Not walked"}, ${items.filter((i) => i.aisleId === a.id).length} open`]))} />}
     </main>

@@ -1,3 +1,4 @@
+import { aisleName } from "@/lib/desk";
 import { OpenList } from "@/components/OpenList";
 import { inAisleBayOrder, type OpenItem } from "@/lib/open-items";
 
@@ -37,7 +38,7 @@ export function OpenByAisle({ items }: { items: OpenItem[] }) {
       )}
       {aisles.map(([aisle, list]) => (
         <section key={aisle} id={`aisle-${aisle}`} className="flex scroll-mt-16 flex-col gap-2.5 pt-2">
-          <h2>Aisle {aisle}</h2>
+          <h2>{aisleName(aisle)}</h2>
           <OpenList items={list} byBay aisleShown />
         </section>
       ))}

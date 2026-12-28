@@ -1,3 +1,4 @@
+import { aisleName } from "@/lib/desk";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Link } from "@/components/Link";
 import { notFound } from "next/navigation";
@@ -81,7 +82,7 @@ export default async function WalkSummary({ params, searchParams }: PageProps<"/
         <Back />
         {saved && <ClearDraft aisleId={String(saved)} />}
         <div>
-          <h1>Aisle {walk.aisles.label}</h1>
+          <h1>{aisleName(walk.aisles.label)}</h1>
           <p className="muted">Walked {shortDate(walk.walked_on)}</p>
         </div>
       </header>
@@ -90,7 +91,7 @@ export default async function WalkSummary({ params, searchParams }: PageProps<"/
         <form action={deleteWalk} className="flex">
           <input type="hidden" name="walk" value={id} />
           <input type="hidden" name="label" value={walk.aisles.label} />
-          <SubmitButton busy="Deleting…" confirm={`Delete the Aisle ${walk.aisles.label} walk from ${shortDate(walk.walked_on)}? What you marked in bay view in this aisle that day is removed too. This cannot be undone.`}
+          <SubmitButton busy="Deleting…" confirm={`Delete the ${aisleName(walk.aisles.label)} walk from ${shortDate(walk.walked_on)}? What you marked in bay view in this aisle that day is removed too. This cannot be undone.`}
             className="w-24 cursor-pointer rounded-lg border border-danger bg-white font-semibold text-danger">
             Delete
           </SubmitButton>

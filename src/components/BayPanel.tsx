@@ -7,14 +7,14 @@ import { Icon } from "./Icon";
 import { Link } from "./Link";
 
 type Props = {
-  stop: WalkStop; code: string; hasClipStrips: boolean; walk: BayWalk; open: WalkOpen[];
+  stop: WalkStop; code: string; hasClipStrips: boolean; wingStacks?: boolean; walk: BayWalk; open: WalkOpen[];
   change: (patch: Partial<BayWalk>) => void;
   /** Called on the way to bay view. Left out with no signal. */
   onBayView?: () => void;
 };
 
 /** One bay or cap: what is already open there, every tag from top to bottom, and its own note. */
-export function BayPanel({ stop, code, hasClipStrips, walk, open, change, onBayView }: Props) {
+export function BayPanel({ stop, code, hasClipStrips, wingStacks = true, walk, open, change, onBayView }: Props) {
   const mine = walk.tags[stop.id] ?? {};
   const here = open.filter((o) => o.spot === stop.id);
   const put = (tags: Record<string, string[]>) => {
@@ -46,7 +46,7 @@ export function BayPanel({ stop, code, hasClipStrips, walk, open, change, onBayV
     </button>
   );
   const tagChip = (t: WalkTag) => chip(t.label, t.key in mine, !t.issues && !!alreadyOpen(open, walk, stop.id, t.key), t.key === "safety", () => flip(t.key));
-  const groups = tagsFor(stop, hasClipStrips);
+  const groups = tagsFor(stop, hasClipStrips, wingStacks);
   // Tags this bay no longer offers, such as an answer from the old form, can still be taken off.
   const offered = new Set(groups.flatMap((g) => g.tags.map((t) => t.key)));
   const older = tagged(walk, stop.id).filter((k) => !offered.has(k));

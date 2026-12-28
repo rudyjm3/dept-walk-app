@@ -5,9 +5,12 @@ import { fixtureConflicts, stripSkus, stripType, textOn, type Stack, type Strip,
 import { byPost } from "@/lib/posts";
 import { spotCode, type Spot } from "@/lib/spots";
 import { spotTone, type MapFlag } from "@/lib/spot-tone";
+import { PaintDesk } from "./PaintDesk";
 
 type Props = {
   blocks: Block[];
+  /** The paint desk, if the department has one. It stands in front of the racks that start back. */
+  desk?: { id: string; spots: Spot[] };
   strips: Strip[];
   stacks: Stack[];
   types: WingType[];
@@ -16,11 +19,14 @@ type Props = {
   status: Record<string, string>;
 };
 
+/** Feet in front of the desk for what stands there, and behind it for the way through to the racks. */
+const DESK_FEET = { stacks: 2.8, walkway: 5.5 };
+
 /** The least a foot of store is drawn at. A wider screen stretches the whole map to fill it. */
 const PX = 7.9;
 
 /** The whole department at once. It fits a tablet held upright, and scrolls sideways on a phone. */
-export function DepartmentMap({ blocks, strips, stacks, types, flags, status }: Props) {
+export function DepartmentMap({ blocks, desk, strips, stacks, types, flags, status }: Props) {
   const ring = (place: string) => (flags.some((f) => f.place === place) ? "0 0 0 2px #c0271f" : undefined);
   const stripDot = (s: Strip) => {
     const bg = stripType(s, types)?.color ?? "#ffffff";
@@ -125,11 +131,13 @@ export function DepartmentMap({ blocks, strips, stacks, types, flags, status }: 
 
   // An end of a rack: the end cap across both rows, and a slim side cap round each corner, out in its walkway.
   const length = rackFeet(blocks);
-  const wide = (feet: number) => ({ width: `${(feet / length) * 100}%` });
+  const wide = (feet: number, of = length) => ({ width: `${(feet / of) * 100}%` });
+  /** Inside a rack that starts back, a width is a share of what is left of the length. */
+  const own = (b: Extract<Block, { type: "rack" }>) => length - b.indent * FEET.bay;
   const end = (cap: Spot | undefined, b: Extract<Block, { type: "rack" }>, at: "front" | "back") => {
     const face = at === "front" ? "left" : "right";
     return (
-      <div className="relative flex flex-none" style={wide(FEET.cap)}>
+      <div className="relative flex flex-none" style={wide(FEET.cap, own(b))}>
         {cap ? capTile(cap, b.caps!, face, "w-full", "w-full", `EC${cap.num}`, "flex-1")
           : <span className="w-full border border-dashed border-edge bg-shade" />}
         {b.rows.map((r) => {
@@ -154,21 +162,24 @@ export function DepartmentMap({ blocks, strips, stacks, types, flags, status }: 
       </div>
     );
     return (
-      <div key={i} className="flex items-stretch" aria-label={`Rack ${b.label}`} role="group">
+      <div key={i} className="flex items-stretch" style={b.indent ? { marginLeft: wide(b.indent * FEET.bay).width } : undefined} aria-label={`Rack ${b.label}`} role="group">
         {end(ends.front, b, "front")}
         {Array.from({ length: sections }, (_, n) => (
           <Fragment key={n}>
             {n > 0 && (
-              <div className="flex flex-none items-stretch" style={wide(CUT_FEET)}>
+              <div className="flex flex-none items-stretch" style={wide(CUT_FEET, own(b))}>
                 {cutCap(ends.beforeCut, "right")}
                 <div className="flex-1 border-x-2 border-dashed border-[#9db4c9]"><span className="sr-only">Walk-through</span></div>
                 {cutCap(ends.afterCut, "left")}
               </div>
             )}
             <div className={`flex min-w-0 flex-col gap-0.5 px-0.5 ${n === sections - 1 ? "flex-1" : "flex-none"}`}
-              style={n === sections - 1 ? undefined : wide(sectionFeet(b, n))}>
+              style={n === sections - 1 ? undefined : wide(sectionFeet(b, n), own(b))}>
               {b.rows.map((r) => (
                 <div key={`${r.aisle.id}:${r.side}`} className="flex flex-1 items-stretch gap-0.5">
+                  {n === 0 && r.gap > 0 && (
+                    <span style={{ flexGrow: r.gap }} className={`flex min-h-11 basis-0 items-center justify-center font-display text-[16px] font-semibold leading-none text-ink ${r.space ? "border border-edge bg-shade" : ""}`}>{r.space}</span>
+                  )}
                   {bayRun(r.sections[n] ?? [], r)}
                 </div>
               ))}
@@ -180,21 +191,51 @@ export function DepartmentMap({ blocks, strips, stacks, types, flags, status }: 
     );
   };
 
-  const key = [["bg-amber", "Open item"], ["bg-danger", "Safety"], ["rounded-full border-2 border-muted", "Clip strip"], ["border-2 border-muted", "Wing stack"], ["bg-ink", "End cap"], ["border-[1.5px] border-ink bg-white", "Side cap"]];
+  // The racks that start back leave the floor in front of them for the desk.
+  const set = blocks.map((b) => b.type === "rack" && b.indent > 0);
+  const first = Math.max(0, set.indexOf(true));
+  const [before, around, after] = [blocks.slice(0, first), blocks.slice(first, set.lastIndexOf(true) + 1), blocks.slice(set.includes(true) ? set.lastIndexOf(true) + 1 : 0)];
+  const back = Math.min(...around.flatMap((b) => (b.type === "rack" ? [b.indent] : [])));
+  // It needs two racks behind it and three clear bays in front of all of them; until then it is drawn below the aisles.
+  const fits = back >= 3 && around.filter((b) => b.type === "rack").length > 1;
+  const block = (b: Block, i: number) => {
+    if (b.type === "rack") return rack(b, i);
+    // The aisle's name goes past whatever stands in front of the racks either side.
+    const beside = Math.max(0, ...[blocks[i - 1], blocks[i + 1]].map((n) => (n?.type === "rack" ? n.indent : 0)));
+    return (
+      <div key={i} className="flex h-[54px] items-center gap-3 text-[15px]" style={{ paddingRight: `calc(${wide(FEET.cap).width} + 12px)`, paddingLeft: `calc(${wide(FEET.cap + beside * FEET.bay).width} + 12px)` }}>
+        <Link href={`/aisles/${b.aisle.id}`} className="press flex min-h-11 items-center font-display text-[22px] font-bold">Aisle {b.aisle.label}</Link>
+        <span className="flex-1 border-t-2 border-dashed border-[#9db4c9]" />
+        <span className="font-semibold">{status[b.aisle.id]}</span>
+      </div>
+    );
+  };
+
+  const key = [["bg-amber", "Open item"], ["bg-danger", "Safety"], ["rounded-full border-2 border-muted", "Clip strip"], ["border-2 border-muted", "Wing stack"], ["bg-ink", "End cap"], ["border-[1.5px] border-ink bg-white", "Side cap"],
+    ...(desk ? [["!h-[18px] border-2 border-muted", "Stack-out"]] : [])];
   return (
     <>
       <p className="flex flex-wrap gap-x-5 gap-y-1 pt-1 text-[15px]">
+        {desk && <Link href={`/aisles/${desk.id}`} className="font-semibold text-brand">Paint desk: {status[desk.id]}</Link>}
         {key.map(([look, name]) => <span key={name} className="flex items-center gap-1.5"><span className={`size-3 ${look}`} />{name}</span>)}
       </p>
       <div className="relative -mx-3 overflow-x-auto px-3 pb-3 pt-1">
         <div className="flex flex-col gap-1" style={{ minWidth: length * PX }}>
-          {blocks.map((b, i) => b.type === "walkway" ? (
-            <div key={i} className="flex h-[54px] items-center gap-3 text-[15px]" style={{ paddingInline: `calc(${(FEET.cap / length) * 100}% + 12px)` }}>
-              <Link href={`/aisles/${b.aisle.id}`} className="press flex min-h-11 items-center font-display text-[22px] font-bold">Aisle {b.aisle.label}</Link>
-              <span className="flex-1 border-t-2 border-dashed border-[#9db4c9]" />
-              <span className="font-semibold">{status[b.aisle.id]}</span>
+          {before.map(block)}
+          {around.length > 0 && (
+            <div className="relative flex flex-col gap-1">
+              {around.map((b, i) => block(b, i + first))}
+              {desk && fits && (
+                <div role="group" aria-label="Paint desk" className="absolute inset-y-0" style={{ left: wide(DESK_FEET.stacks).width, ...wide(back * FEET.bay - DESK_FEET.stacks - DESK_FEET.walkway) }}>
+                  <PaintDesk spots={desk.spots} stacks={stacks} types={types} flags={flags} />
+                </div>
+              )}
             </div>
-          ) : rack(b, i))}
+          )}
+          {after.map((b, i) => block(b, i + first + around.length))}
+          {desk && !fits && (
+            <div className="relative ml-7 mb-6 mt-4 h-[242px] w-[130px]"><PaintDesk spots={desk.spots} stacks={stacks} types={types} flags={flags} /></div>
+          )}
         </div>
       </div>
     </>

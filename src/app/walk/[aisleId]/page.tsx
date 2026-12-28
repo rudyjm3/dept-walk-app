@@ -4,6 +4,7 @@ import { Link } from "@/components/Link";
 import { Notice } from "@/components/Notice";
 import { walkOpen } from "@/lib/bay-walk";
 import { shortDate, today } from "@/lib/dates";
+import { isDesk } from "@/lib/desk";
 import { findDayWalk } from "@/lib/day-walk";
 import { loadOpenItems } from "@/lib/open-items";
 import type { Spot } from "@/lib/spots";
@@ -39,7 +40,7 @@ export default async function Walk({ params, searchParams }: PageProps<"/walk/[a
       <div className="flex flex-col gap-1">
         <p className="text-[15px]">Main: <strong>{names("main")}</strong>, support: <strong>{names("support")}</strong></p>
         <div className="flex gap-5 font-semibold text-brand">
-          <Link href={`/aisles/${aisle.id}`} className="flex min-h-11 items-center">Aisle map</Link>
+          <Link href={`/aisles/${aisle.id}`} className="flex min-h-11 items-center">{isDesk(aisle) ? "Paint desk map" : "Aisle map"}</Link>
           {last && <Link href={`/walks/${last.id}`} className="flex min-h-11 items-center">Last walk, {shortDate(last.walked_on)}</Link>}
         </div>
       </div>

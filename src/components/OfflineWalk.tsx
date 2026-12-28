@@ -1,5 +1,6 @@
 "use client";
 
+import { aisleName } from "@/lib/desk";
 import { useEffect, useState } from "react";
 import { readPack, type Pack } from "@/lib/offline";
 import { BayWalk } from "./BayWalk";
@@ -64,7 +65,7 @@ export function OfflineWalk() {
             {pack.aisles.filter((a) => a.departmentId === departmentId).reverse().map((a) => (
               <button key={a.id} type="button" onClick={() => setAisleId(a.id)}
                 className="press flex min-h-24 cursor-pointer flex-col justify-between rounded-xl border-[1.5px] border-edge bg-white p-3.5 text-left leading-snug">
-                <span className="font-display text-[44px] font-bold leading-none"><span className="sr-only">Aisle </span>{a.label}</span><span>{a.open.length} open</span>
+                <span className="font-display text-[44px] font-bold leading-none"><span className="sr-only">{aisleName(a.label)}</span><span aria-hidden>{a.label}</span></span><span>{a.open.length} open</span>
               </button>
             ))}
           </div>

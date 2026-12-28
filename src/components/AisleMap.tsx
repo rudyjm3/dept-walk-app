@@ -1,7 +1,7 @@
 import { Link } from "@/components/Link";
 import { Fragment, type ReactNode } from "react";
 import { fixtureConflicts, stripLabel, type Stack, type Strip, type WingType } from "@/lib/fixtures";
-import { columns, type AisleShape } from "@/lib/layout";
+import { columns, indentOf, spaceOf, startOf, type AisleShape } from "@/lib/layout";
 import { CUT_FEET, FEET } from "@/lib/dept-map";
 import { byPost } from "@/lib/posts";
 import { spotCode, type Spot } from "@/lib/spots";
@@ -18,6 +18,8 @@ type Props = {
   nextRack: { label: string; caps: Spot[] } | null;
   /** How long every aisle of the department is, in feet, so each one's map is the same length. */
   feet: number;
+  /** What stands on the open floor in front of a side that starts back, such as the paint desk. */
+  floor?: string;
   /** The aisles backing onto each side. */
   behind: Partial<Record<"odd" | "even", string>>;
 };
@@ -30,7 +32,7 @@ const px = (feet: number) => feet * PX;
  * Drawn to scale, as you walk it: bay 1 is at the bottom, odd bays on the right. A bay is 8 ft
  * along the aisle and 4 ft deep; an end cap is 4 ft deep and spans its whole 8 ft rack.
  */
-export function AisleMap({ aisle, spots, strips, stacks, types, flags, nextRack, feet, behind }: Props) {
+export function AisleMap({ aisle, spots, strips, stacks, types, flags, nextRack, feet, behind, floor = "" }: Props) {
   const find = (kind: Spot["kind"], num: number) => spots.find((s) => s.kind === kind && s.num === num);
   const flagged = (place: string) => flags.some((f) => f.place === place);
 
@@ -142,6 +144,8 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, nextRack,
   // this aisle's side cap on the edge that faces you. Right is this aisle's rack.
   const cols = columns(aisle);
   const isLeft = (side: string) => side === "even";
+  /** Bays of space between the front end cap and the first bay. */
+  const gap = (side: (typeof cols)[number]["side"]) => startOf(aisle, side) - indentOf(aisle, side);
   const rackCap = (side: string, position: "front" | "back" | "beforeCut" | "afterCut") => {
     const label = isLeft(side) ? nextRack?.label : aisle.label;
     const caps = (isLeft(side) ? nextRack?.caps ?? [] : spots.filter((s) => s.kind === "end_cap"));
@@ -192,7 +196,15 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, nextRack,
         style={{ height: `calc(${px(feet)}px + 2rem)` }}>
         {cols.map((c) => (
           <div key={c.side} className="flex min-h-0 flex-col-reverse">
+            {indentOf(aisle, c.side) > 0 && (
+              <div className="flex flex-none items-center justify-center pt-1 text-sm font-semibold text-muted" style={{ height: px(FEET.bay * indentOf(aisle, c.side)) }}>{floor}</div>
+            )}
             <div className="flex-none" style={{ height: px(FEET.cap) }}>{capRow(c.side, "front")}</div>
+            {gap(c.side) > 0 && (
+              <div className={`flex-none py-0.5 ${isLeft(c.side) ? "self-end" : ""}`} style={{ height: px(FEET.bay * gap(c.side)), width: px(FEET.depth) }}>
+                {spaceOf(aisle, c.side) && <span className="flex size-full items-center justify-center rounded-lg border border-edge bg-shade font-display text-[18px] font-bold [writing-mode:vertical-rl]">{spaceOf(aisle, c.side)}</span>}
+              </div>
+            )}
             {c.sections.map((bays, i) => (
               <Fragment key={i}>
                 {i > 0 && (

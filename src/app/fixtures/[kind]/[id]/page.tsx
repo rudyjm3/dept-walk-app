@@ -6,6 +6,7 @@ import { ItemCard } from "@/components/ItemCard";
 import { Tags } from "@/components/Tags";
 import { serverNow } from "@/lib/dates";
 import { issueName } from "@/lib/tags";
+import { aisleName, DESK_SIDES, isDesk } from "@/lib/desk";
 import { FixtureForm } from "@/components/FixtureForm";
 import { StackMark, StripMark } from "@/components/Marks";
 import { Notice } from "@/components/Notice";
@@ -40,22 +41,23 @@ export default async function FixturePage({ params, searchParams }: PageProps<"/
   const { error } = await searchParams;
   const here = `/fixtures/${kind}/${id}`;
   const code = spotCode(spot.aisles.label, spot.kind, spot.num);
-  const title = strip ? `Clip strip ${stripLabel(strip)}` : `Wing stack${stack?.map_code ? ` WS-${stack.map_code}` : ""}`;
+  const desk = isDesk(spot.aisles);
+  const title = strip ? `Clip strip ${stripLabel(strip)}` : `${stack?.stand === "stack_out" ? "Stack-out" : "Wing stack"}${stack?.map_code ? ` WS-${stack.map_code}` : ""}`;
 
   return (
     <main className="page">
       <header className="band">
         <div className="flex flex-wrap justify-between gap-3">
-          <Back href={`/bays/${spot.id}`} label={`Bay ${code}`} />
-          <Back href={`/aisles/${spot.aisles.id}`} label={`Aisle ${spot.aisles.label} map`} />
+          <Back href={`/bays/${spot.id}`} label={desk ? code : `Bay ${code}`} />
+          <Back href={`/aisles/${spot.aisles.id}`} label={`${aisleName(spot.aisles.label)} map`} />
           <Back href="/map" label="Department map" />
         </div>
         <div className="flex items-center gap-3">
           {strip ? <StripMark strip={strip} types={types} size={48} flagged={!!current} />
-            : <StackMark type={types.find((t) => t.id === stack?.type_id)} code={stack?.map_code ?? null} department="" size={48} flagged={!!current} />}
+            : <StackMark type={types.find((t) => t.id === stack?.type_id)} code={stack?.map_code ?? null} department="" out={stack?.stand === "stack_out"} size={48} flagged={!!current} />}
           <div>
             <h1>{title}</h1>
-            <p className="muted">{code}{strip ? `, ${strip.post} post` : stack ? `, ${stack.side} side` : ""}</p>
+            <p className="muted">{code}{strip ? `, ${strip.post} post` : stack ? `, ${desk ? DESK_SIDES[stack.side].toLowerCase() : `${stack.side} side`}` : ""}</p>
           </div>
         </div>
       </header>
@@ -92,7 +94,7 @@ export default async function FixturePage({ params, searchParams }: PageProps<"/
 
       {strip ? <FixtureForm key={JSON.stringify(strip)} kind="strip" it={strip} types={types} places={places} spot={spot.id} side={strip.post} back={`/bays/${spot.id}`} />
         : stack && <FixtureForm key={JSON.stringify(stack)} kind="stack" it={stack} types={types} places={places} spot={spot.id} side={stack.side} back={`/bays/${spot.id}`} />}
-      <Link href={`/bays/${spot.id}/setup`} className="btn-light">Set up the whole bay</Link>
+      <Link href={`/bays/${spot.id}/setup`} className="btn-light">{desk ? "Everything along the desk" : "Set up the whole bay"}</Link>
     </main>
   );
 }

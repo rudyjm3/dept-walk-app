@@ -6,6 +6,7 @@ import { saveWalk } from "@/app/walk/actions";
 import {
   counts, EMPTY_WALK, isAisleNote, looked, stillOpen, stopName, tagged, taggedStops, tagWords, tidy, toSend, type BayWalk as Walk, type WalkOpen,
 } from "@/lib/bay-walk";
+import { aisleName, DESK_SPOTS, DESK_STACKS, inAisle } from "@/lib/desk";
 import { shortDate, today } from "@/lib/dates";
 import { dequeue, enqueue, sendWalk, type QueuedWalk, type WalkAisle } from "@/lib/offline";
 import { inBayOrder } from "@/lib/open-items";
@@ -161,10 +162,10 @@ export function BayWalk({ aisle, open, saved, bayView = false, error, children }
     setSending(false);
   };
 
-  if (!stop) return <main className="page"><header className="band"><h1>Aisle {aisle.label}</h1></header><p className="card">This aisle has no bays to walk yet.</p></main>;
+  if (!stop) return <main className="page"><header className="band"><h1>{aisleName(aisle.label)}</h1></header><p className="card">This has no bays to walk yet.</p></main>;
   if (held) return (
     <main className="page">
-      <header className="band"><h1>Aisle {aisle.label}</h1></header>
+      <header className="band"><h1>{aisleName(aisle.label)}</h1></header>
       <div role="status" className="card !border-2 !border-amber">
         <h2>Saved on this tablet</h2>
         <p>{held === "locked" ? "It sends after you unlock the app." : "No signal. It sends on its own when the signal is back."}</p>
@@ -176,7 +177,7 @@ export function BayWalk({ aisle, open, saved, bayView = false, error, children }
 
   const tags = tagged(walk, stop.id).length;
   const good = tags ? `Save ${tags} ${tags === 1 ? "tag" : "tags"}` : stillOpen(open, walk, stop.id).length ? "Still open" : "Good";
-  const where = stop.kind === "end_cap" ? "End cap" : stop.kind === "side_cap" ? "Side cap" : aisle.oneRun ? "Bay" : i < aisle.turn ? "Walking up" : "Walking back";
+  const where = stop.kind === "end_cap" ? "End cap" : stop.kind === "side_cap" ? "Side cap" : aisle.desk ? DESK_SPOTS[stop.num]?.name : aisle.oneRun ? "Bay" : i < aisle.turn ? "Walking up" : "Walking back";
   const progress = `${stops.length - unseen.length} of ${stops.length} looked at`;
   const headButton = "press min-h-11 cursor-pointer rounded-lg border-[1.5px] border-[#6f8ba6] px-3.5 font-semibold text-white";
   const foot = "sticky bottom-0 z-10 mt-auto flex flex-none gap-2 border-t border-line bg-white px-4 pb-[calc(14px+env(safe-area-inset-bottom))] pt-3.5";
@@ -191,12 +192,12 @@ export function BayWalk({ aisle, open, saved, bayView = false, error, children }
         <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-2.5">
           <div className="min-w-0">
             <h1 className="!text-[32px] !leading-none">
-              {view === "end" ? "Check and save" : view === "bay" ? <><span className="md:hidden">{code()}</span><span className="hidden md:inline">Aisle {aisle.label}, {code()}</span></> : `Aisle ${aisle.label}`}
+              {view === "end" ? "Check and save" : view === "bay" ? <><span className="md:hidden">{code()}</span><span className="hidden md:inline">{aisle.desk ? code() : `Aisle ${aisle.label}, ${code()}`}</span></> : aisleName(aisle.label)}
             </h1>
             <p className="mt-1 text-[15px] text-[#c6d5e4]">{view === "bay" ? `${where}, ${i + 1} of ${stops.length}` : saved ? `Walked ${shortDate(saved.on)}. ${progress}` : progress}</p>
           </div>
           <div className="flex flex-none gap-2">
-            {view === "bay" && <button type="button" className={`${headButton} md:hidden`} onClick={() => go("aisle")}>Aisle</button>}
+            {view === "bay" && <button type="button" className={`${headButton} md:hidden`} onClick={() => go("aisle")}>{aisle.desk ? "Desk" : "Aisle"}</button>}
             {view === "aisle" && (saved
               ? <Link href={`/walks/${saved.id}`} className={`${headButton} flex items-center`}>Close</Link>
               // A full load with no signal, since the other pages are not on the tablet.
@@ -233,7 +234,7 @@ export function BayWalk({ aisle, open, saved, bayView = false, error, children }
           </div>
           <div className={foot}>
             <button type="button" className={`${second} !w-[132px]`} disabled={!rest.length} onClick={restGood}>
-              {rest.length ? (aisle.oneRun ? "Rest of aisle good" : `Rest of ${onRight ? "right" : "left"} side good`) : "All bays done"}
+              {rest.length ? (aisle.desk ? "Rest of desk good" : aisle.oneRun ? "Rest of aisle good" : `Rest of ${onRight ? "right" : "left"} side good`) : (aisle.desk ? "All done" : "All bays done")}
             </button>
             <button type="button" className={main} onClick={() => (first ? go("bay", first.id) : go("end"))}>
               {first ? `${first === stops[0] ? "Start" : "Continue"} at ${stopName(first)}` : "Check and save"}
@@ -244,9 +245,9 @@ export function BayWalk({ aisle, open, saved, bayView = false, error, children }
         {/* Beside the aisle on a tablet, even before the first bay is picked. */}
         <div className={`${view === "bay" ? "flex" : view === "aisle" ? "hidden md:flex" : "hidden"} min-w-0 flex-1 flex-col`}>
           <div className={view === "aisle" ? "hidden px-4 pt-3.5 md:block" : "hidden"}><h2 className="!text-[28px]">{code()}</h2></div>
-          <BayPanel key={stop.id} stop={stop} code={code()} hasClipStrips={aisle.hasClipStrips} walk={walk} open={open} change={change} onBayView={bayView ? leave : undefined} />
+          <BayPanel key={stop.id} stop={stop} code={code()} hasClipStrips={aisle.hasClipStrips} wingStacks={!aisle.desk || stop.num === DESK_STACKS} walk={walk} open={open} change={change} onBayView={bayView ? leave : undefined} />
           <div className={foot}>
-            <button type="button" className={second} onClick={() => (i ? go("bay", stops[i - 1].id) : go("aisle"))}>{i ? stopName(stops[i - 1]) : "Aisle"}</button>
+            <button type="button" className={second} onClick={() => (i ? go("bay", stops[i - 1].id) : go("aisle"))}>{i ? stopName(stops[i - 1]) : aisle.desk ? "Desk" : "Aisle"}</button>
             <button type="button" className={main} onClick={next}>{good}{following ? `, next ${stopName(following)}` : ", finish"}</button>
           </div>
         </div>
@@ -289,7 +290,7 @@ export function BayWalk({ aisle, open, saved, bayView = false, error, children }
                   </div>
                 );
               })}
-              <label className="field">Note for the whole aisle
+              <label className="field">Note for {aisle.desk ? inAisle(aisle.label) : "the whole aisle"}
                 <textarea className="input py-2.5" rows={2} maxLength={1000} value={walk.note} onChange={(e) => change({ note: e.target.value })} />
               </label>
               {problem && <p role="alert" className="error">{problem}</p>}

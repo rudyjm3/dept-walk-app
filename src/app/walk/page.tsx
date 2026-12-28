@@ -1,3 +1,4 @@
+import { aisleName } from "@/lib/desk";
 import { redirect } from "next/navigation";
 import { DepartmentSwitcher } from "@/components/DepartmentSwitcher";
 import { Icon } from "@/components/Icon";
@@ -35,7 +36,7 @@ export default async function PickAisle() {
             <Link key={a.id} href={`/walk/${a.id}`}
               className={`press flex min-h-[134px] flex-col justify-between rounded-xl border-[1.5px] p-3.5 leading-snug ${done ? "border-ink bg-ink text-white" : "border-edge bg-white"}`}>
               <span className="flex items-center justify-between font-display text-[52px] font-bold leading-none">
-                <span className="sr-only">Aisle </span>{a.label}{done && <Icon name="check" size={30} width={3} />}
+                <span className="sr-only">{aisleName(a.label)}</span><span aria-hidden>{a.label}</span>{done && <Icon name="check" size={30} width={3} />}
               </span>
               <span><strong>{done ? "Walked" : "To walk"}</strong><br />{items.filter((i) => i.aisleId === a.id).length} open</span>
             </Link>
