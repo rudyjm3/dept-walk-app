@@ -1,4 +1,4 @@
-import { AISLE_NOTE, CHECKS } from "./checks";
+import { CHECKS } from "./checks";
 import { inBayOrder, type OpenItem } from "./open-items";
 import { spotCode, type SpotKind } from "./spots";
 import { WALK_TAGS, walkTag } from "./walk-tags";
@@ -110,9 +110,6 @@ export const stopName = (s: { kind: SpotKind; num: number }) => spotCode("", s.k
 export function toSend(walk: BayWalk, stops: WalkStop[], open: WalkOpen[]): SentWalk {
   const notes = open.filter(isAisleNote);
   const key = (o: WalkOpen) => o.id.slice(NOTE.length);
-  // An aisle has one note, so one left from before and not fixed is kept ahead of a new one.
-  const before = notes.find((o) => key(o) === AISLE_NOTE && !walk.fixed.includes(o.id))?.detail ?? "";
-  const note = walk.note.trim();
   return {
     bays: stops.filter((s) => looked(walk, s.id) || open.some((o) => o.spot === s.id && walk.fixed.includes(o.id))).map((s) => {
       const mine = walk.tags[s.id] ?? {};
@@ -125,6 +122,6 @@ export function toSend(walk: BayWalk, stops: WalkStop[], open: WalkOpen[]): Sent
     fixed: walk.fixed.filter((id) => !id.startsWith(NOTE)),
     fixedNotes: notes.filter((o) => walk.fixed.includes(o.id)).map(key),
     openNotes: notes.filter((o) => !walk.fixed.includes(o.id)).map(key),
-    note: note && [before, note].filter(Boolean).join(". "),
+    note: walk.note.trim(),
   };
 }

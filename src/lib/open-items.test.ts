@@ -14,6 +14,12 @@ describe("walk notes with no bay", () => {
     const later = { ...check("needs_work", ["x"]), note_open: true };
     expect(aisleNotes({ id: "a", label: "13", walks: [{ walk_checks: [later] }, { walk_checks: [check("needs_work")] }] })).toHaveLength(1);
   });
+  it("add up until a walk marks them fixed", () => {
+    const note = (text: string, note_open = false) => ({ walk_checks: [{ check_key: "aisle", status: "needs_work", note: text, note_open, walk_check_spots: [] }] });
+    const shown = (...walks: ReturnType<typeof note>[]) => aisleNotes({ id: "a", label: "13", walks }).map((i) => i.note);
+    expect(shown(note("Wet floor", true), note("Lights out"))).toEqual(["Lights out. Wet floor"]);
+    expect(shown(note("Wet floor"), note("Lights out"))).toEqual(["Wet floor"]);
+  });
   it("are left to the flags when bays were picked", () => {
     expect(aisleNotes({ id: "a", label: "13", walks: [{ walk_checks: [check("needs_work", ["x"])] }] })).toHaveLength(0);
   });

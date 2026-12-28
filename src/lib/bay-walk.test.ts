@@ -92,11 +92,12 @@ describe("what a walk saves", () => {
     const both = bayWalkRows(toSend(walk({ tags: { [C]: { clean: [] } } }), stops, open))!;
     expect(both.p_checks.find((c) => c.key === "clean")).toMatchObject({ status: "needs_work", note_open: true });
   });
-  it("keeps an aisle note that is still open ahead of a new one", () => {
-    const before: WalkOpen[] = [{ id: "note:aisle", spot: "", keys: [], subs: [], tags: ["Aisle note"], detail: "Lights out", since: "" }];
-    expect(toSend(walk({ note: "Wet floor" }), stops, before).note).toBe("Lights out. Wet floor");
-    expect(toSend(walk({ note: "Wet floor", fixed: ["note:aisle"] }), stops, before).note).toBe("Wet floor");
-    expect(toSend(walk({ seen: [A] }), stops, before).note).toBe("");
+  it("says when an earlier aisle note is still open beside a new one, even with no signal", () => {
+    // The tablet's copy has no text for it.
+    const before: WalkOpen[] = [{ id: "note:aisle", spot: "", keys: [], subs: [], tags: ["Aisle note"], detail: "", since: "" }];
+    const aisle = (w: Partial<BayWalk>) => bayWalkRows(toSend(walk({ note: "Wet floor", ...w }), stops, before))!.p_checks.find((c) => c.key === "aisle");
+    expect(aisle({})).toMatchObject({ note: "Wet floor", note_open: true });
+    expect(aisle({ fixed: ["note:aisle"] })).toEqual({ key: "aisle", label: "Aisle note", status: "needs_work", note: "Wet floor" });
   });
   it("ignores what it does not know, other departments' bays, and an empty walk", () => {
     const bays = [{ spot: A, note: "", tags: [{ key: "made_up" }, { key: "clip_strips", issues: ["Wrong item", "nonsense"] }] }, { spot: B, tags: [] }, { spot: "x" }];

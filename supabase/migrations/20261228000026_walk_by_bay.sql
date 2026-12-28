@@ -27,7 +27,7 @@ alter table public.walk_check_spots
   -- Open from before and still open on this walk, rather than tagged on it.
   add column carried boolean not null default false;
 
--- A tag at a bay does not answer a note left for the whole aisle on the same check: that one is still open.
+-- A note for the whole aisle left by an earlier walk on the same check is still open, beside what this walk says.
 alter table public.walk_checks add column note_open boolean not null default false;
 
 -- When a mark in bay view takes over an item a walk found earlier, how long that has been open.
@@ -37,6 +37,25 @@ alter table public.flags add column open_since timestamptz;
 -- Every SKU on a flag as [{"sku", "description"}]. `sku` stays the first one, for the deployed app.
 alter table public.flags add column skus jsonb not null default '[]'
   check (jsonb_typeof(skus) = 'array' and jsonb_array_length(skus) <= 20);
+
+-- Everything wrong with a bay's clip strip or wing stack, from every walk that tagged it since it was last
+-- done. What is open on the exact strip or stack in bay view is left out, as that item has it. Null for any
+-- other tag, which is its own name.
+create function public.walk_item_issues(p_spot uuid, p_key text) returns text[]
+language sql stable set search_path = '' as $$
+  select case when p_key in ('clip_strips', 'wing_stacks') then coalesce(array_agg(distinct i order by i),
+    array[case p_key when 'clip_strips' then 'Clip strip' else 'Wing stack' end]) end
+  from public.walk_check_spots w
+  join public.walk_checks k on k.id = w.walk_check_id join public.walks x on x.id = k.walk_id
+  cross join lateral unnest(w.issues) i
+  where w.spot_id = p_spot and k.check_key = p_key and not w.carried
+    and not exists (select 1 from public.flags d
+      where d.spot_id = p_spot and d.place = 'walk:' || p_key and d.fixed_at > x.created_at)
+    and not exists (select 1 from public.flags b
+      where b.spot_id = p_spot and b.fixed_at is null and i = any (b.issues)
+        and b.place like case p_key when 'clip_strips' then 'strip:%' else 'stack:%' end) $$;
+revoke execute on function public.walk_item_issues from public, anon;
+grant execute on function public.walk_item_issues to authenticated;
 
 /*
  * Saves a walk done bay by bay: a new one, or with p_walk a correction of one.
@@ -51,7 +70,7 @@ create function public.save_bay_walk(
 language plpgsql set search_path = '' as $$
 declare
   v_walk uuid := p_walk; v_aisle uuid := p_aisle; v_at timestamptz := least(coalesce(p_at, now()), now());
-  v_old_form boolean := false; v_check uuid; v_was text[]; v_spots uuid[]; v_issues text[]; v_later text[]; v_label text; c jsonb; r record;
+  v_old_form boolean := false; v_check uuid; v_was text[]; v_spots uuid[]; v_issues text[]; v_label text; c jsonb; r record;
 begin
   if p_walk is null then
     perform pg_advisory_xact_lock(hashtextextended(p_client::text, 0));
@@ -112,7 +131,9 @@ begin
     continue when v_old_form and c->>'status' <> 'needs_work';
     insert into public.walk_checks (walk_id, check_key, status, note, note_open)
     values (v_walk, c->>'key', c->>'status', coalesce(c->>'note', ''), coalesce((c->>'note_open')::boolean, false))
-    on conflict (walk_id, check_key) do update set status = excluded.status, note_open = excluded.note_open,
+    on conflict (walk_id, check_key) do update set status = excluded.status,
+      -- A corrected aisle note still has the earlier one behind it.
+      note_open = excluded.note_open or (excluded.check_key = 'aisle' and p_walk is not null and public.walk_checks.note_open),
       note = case when v_old_form and excluded.note = '' then public.walk_checks.note else excluded.note end;
   end loop;
 
@@ -146,15 +167,14 @@ begin
       v_issues := array[coalesce(v_label, r.key)];
     end if;
     if (r.spot || ':' || r.key) = any (v_was) then
-      -- Only the item itself changes: one already finished stays finished. What a later walk found
-      -- wrong with the same thing stays on it, and so does the note as that walk left it.
-      select array_agg(distinct i) into v_later from public.walk_check_spots lw
-      join public.walk_checks lk on lk.id = lw.walk_check_id join public.walks l on l.id = lk.walk_id
-      left join lateral unnest(lw.issues) i on true
-      where lw.spot_id = r.spot and lk.check_key = r.key and not lw.carried and l.created_at > v_at;
+      -- Only the item itself changes: one already finished stays finished. Other walks may have found more
+      -- wrong with the same thing, which stays on it, and the last of them has the say on the note.
       update public.flags f set
-        issues = (select array_agg(distinct x) from unnest(v_issues || array_remove(coalesce(v_later, '{}'), null)) x),
-        note = case when v_later is not null or (v_old_form and r.note = '') then f.note else r.note end
+        issues = coalesce(public.walk_item_issues(r.spot, r.key), v_issues),
+        note = case when (v_old_form and r.note = '') or exists (
+          select 1 from public.walk_check_spots lw join public.walk_checks lk on lk.id = lw.walk_check_id
+          join public.walks l on l.id = lk.walk_id
+          where lw.spot_id = r.spot and lk.check_key = r.key and not lw.carried and l.created_at > v_at) then f.note else r.note end
       where f.spot_id = r.spot and f.place = 'walk:' || r.key and f.fixed_at is null;
       continue;
     end if;
@@ -179,7 +199,7 @@ grant execute on function public.save_bay_walk to authenticated;
 -- it looked at, so unlike delete_walk this never takes a later OK as an answer for the whole aisle.
 create function public.delete_bay_walk(p_walk uuid, p_zone text) returns void
 language plpgsql set search_path = '' as $$
-declare v_aisle uuid; v_on date; v_at timestamptz; v_spots uuid[];
+declare v_aisle uuid; v_on date; v_at timestamptz; v_spots uuid[]; v_marks text[];
 begin
   select aisle_id, walked_on into v_aisle, v_on from public.walks where id = p_walk;
   if not found then raise exception 'Walk not found'; end if;
@@ -220,7 +240,12 @@ begin
       join public.walk_checks k on k.id = w.walk_check_id join public.walks x on x.id = k.walk_id
       where w.spot_id = f.spot_id and f.place = 'walk:' || k.check_key and x.id <> p_walk and x.created_at < v_at));
 
+  select coalesce(array_agg(w.spot_id || ':' || k.check_key), '{}') into v_marks
+  from public.walk_check_spots w join public.walk_checks k on k.id = w.walk_check_id where k.walk_id = p_walk and not w.carried;
   delete from public.walks where id = p_walk;
+  -- An item other walks marked too keeps only what they found.
+  update public.flags f set issues = public.walk_item_issues(f.spot_id, substr(f.place, 6))
+  where f.fixed_at is null and f.place in ('walk:clip_strips', 'walk:wing_stacks') and (f.spot_id || ':' || substr(f.place, 6)) = any (v_marks);
 
   -- Another walk of this aisle on the same day still owns that day's marks.
   if exists (select 1 from public.walks where aisle_id = v_aisle and walked_on = v_on) then return; end if;

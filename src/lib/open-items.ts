@@ -124,7 +124,7 @@ export function fromFlag(f: FlagRow, product: Product = { text: "", skus: [] }):
 export function aisleNotes(aisle: AisleWalks): OpenItem[] {
   return CHECKS.flatMap((c) => {
     const answers = aisle.walks.flatMap((w) => {
-      const check = w.walk_checks.find((x) => x.check_key === c.key && x.status !== "not_checked" && !x.note_open);
+      const check = w.walk_checks.find((x) => x.check_key === c.key && x.status !== "not_checked" && !(x.note_open && x.walk_check_spots.length));
       return check ? [{ ...check, on: w.walked_on }] : [];
     });
     const latest = answers[0];
@@ -133,10 +133,13 @@ export function aisleNotes(aisle: AisleWalks): OpenItem[] {
     const fixed = answers.findIndex((x) => x.status !== "needs_work");
     const first = answers[(fixed < 0 ? answers.length : fixed) - 1].on;
     const carried = first && carriedTag(first);
+    // A note left while an earlier one was still open adds to it.
+    const notes = [latest.note];
+    for (let i = 0; answers[i].note_open && answers[i + 1]?.status === "needs_work" && !answers[i + 1].walk_check_spots.length; i++) notes.unshift(answers[i + 1].note);
     return [{
       ...(carried && { carried }),
       key: `${aisle.id}:${c.key}`, flagId: null, aisleId: aisle.id, aisle: aisle.label, spotId: null,
-      where: `Aisle ${aisle.label}`, what: c.label, tags: [c.label], place: "", note: latest.note, safety: c.key === "safety",
+      where: `Aisle ${aisle.label}`, what: c.label, tags: [c.label], place: "", note: notes.filter(Boolean).join(". "), safety: c.key === "safety",
     }];
   });
 }
