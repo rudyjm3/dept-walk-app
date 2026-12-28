@@ -81,7 +81,8 @@ language sql stable set search_path = '' as $$
 revoke execute on function public.walk_item_stands from public, anon;
 grant execute on function public.walk_item_stands to authenticated;
 
--- The same for one problem: for a clip strip or wing stack, a walk must have found that problem itself.
+-- The same for one problem that bay view does not have at another exact place, open or fixed since. For a
+-- clip strip or wing stack, a walk must have found that problem itself.
 create function public.walk_issue_stands(p_spot uuid, p_key text, p_issue text, p_walk uuid default null) returns boolean
 language sql stable set search_path = '' as $$
   select exists (
@@ -90,7 +91,10 @@ language sql stable set search_path = '' as $$
     where w.spot_id = p_spot and k.check_key = p_key and x.id is distinct from p_walk
       and (p_key not in ('clip_strips', 'wing_stacks') or p_issue in ('Clip strip', 'Wing stack') or p_issue = any (w.issues))
       and not exists (select 1 from public.flags d
-        where d.spot_id = p_spot and d.place = 'walk:' || p_key and d.fixed_at > x.created_at)) $$;
+        where d.spot_id = p_spot and d.place = 'walk:' || p_key and d.fixed_at > x.created_at)
+      and not exists (select 1 from public.flags b
+        where b.spot_id = p_spot and (b.fixed_at is null or b.fixed_at > x.created_at) and p_issue = any (b.issues)
+          and b.place like case p_key when 'clip_strips' then 'strip:%' when 'wing_stacks' then 'stack:%' else 'shelf:%' end)) $$;
 revoke execute on function public.walk_issue_stands from public, anon;
 grant execute on function public.walk_issue_stands to authenticated;
 
@@ -297,7 +301,7 @@ grant execute on function public.save_bay_walk to authenticated;
 -- it looked at, so unlike delete_walk this never takes a later OK as an answer for the whole aisle.
 create function public.delete_bay_walk(p_walk uuid, p_zone text) returns void
 language plpgsql set search_path = '' as $$
-declare v_aisle uuid; v_on date; v_at timestamptz; v_spots uuid[]; v_marks text[];
+declare v_aisle uuid; v_on date; v_at timestamptz; v_spots uuid[]; v_marks text[]; v_gone jsonb;
 begin
   select aisle_id, walked_on into v_aisle, v_on from public.walks where id = p_walk;
   if not found then raise exception 'Walk not found'; end if;
@@ -346,12 +350,13 @@ begin
     where f.spot_id = any (v_spots) and f.place ~ '^(shelf|strip|stack):' and (f.created_at at time zone p_zone)::date = v_on
     returning f.spot_id, f.absorbed, f.fixed_at
   )
+  select coalesce(jsonb_agg(jsonb_build_object('spot', spot_id, 'absorbed', absorbed)) filter (where fixed_at is null), '[]') into v_gone from gone;
   -- What such a mark had taken over from a walk that is still there is open again as that walk's item.
   insert into public.flags (spot_id, place, issues, note, created_at)
-  select g.spot_id, a->>'place', array_agg(distinct i), max(coalesce(a->>'note', '')), min((a->>'created_at')::timestamptz)
-  from gone g, jsonb_array_elements(g.absorbed) a, jsonb_array_elements_text(a->'issues') i
-  where g.fixed_at is null and public.walk_issue_stands(g.spot_id, substr(a->>'place', 6), i, p_walk)
-  group by g.spot_id, a->>'place'
+  select (g->>'spot')::uuid, a->>'place', array_agg(distinct i), max(coalesce(a->>'note', '')), min((a->>'created_at')::timestamptz)
+  from jsonb_array_elements(v_gone) g, jsonb_array_elements(g->'absorbed') a, jsonb_array_elements_text(a->'issues') i
+  where public.walk_issue_stands((g->>'spot')::uuid, substr(a->>'place', 6), i, p_walk)
+  group by g->>'spot', a->>'place'
   on conflict (spot_id, place) where fixed_at is null do update set
     issues = (select array_agg(distinct x) from unnest(public.flags.issues || excluded.issues) x);
 end $$;
