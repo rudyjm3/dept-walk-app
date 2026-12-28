@@ -40,7 +40,7 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, mappedCol
     if (spot.other_department) {
       return (
         <div key={spot.id} role="img" aria-label={`${spotCode(label, spot.kind, spot.num)}, belongs to ${spot.other_department}`}
-          className="flex h-full min-w-0 flex-col items-center justify-center overflow-hidden rounded-lg border border-dashed border-[#9aa3ab] bg-[#e6e8e3] text-center text-[13px] font-bold leading-tight text-[#4f5b66]">
+          className="flex h-full min-w-0 flex-col items-center justify-center overflow-hidden rounded-lg border border-dashed border-edge bg-shade text-center text-[13px] font-bold leading-tight text-muted">
           {text ?? spotCode(label, spot.kind, spot.num)}
           <span className="text-[10px] font-semibold">{spot.other_department}</span>
         </div>
@@ -50,10 +50,10 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, mappedCol
     const warn = fixtureConflicts(strips.filter((s) => s.spot_id === spot.id), stacks.filter((s) => s.spot_id === spot.id));
     return (
       <Link key={spot.id} href={`/bays/${spot.id}`} aria-label={spotCode(label, spot.kind, spot.num)}
-        className={`flex h-full min-w-0 items-center justify-center gap-1 rounded-lg border text-[13px] font-bold ${n ? "!border-2 !border-[#9a3412]" : "border-[#d9ddd6]"} ${className}`}>
+        className={`flex h-full min-w-0 items-center justify-center gap-1 rounded-lg border text-[13px] font-bold ${n ? "!border-2 !border-warn" : "border-line"} ${className}`}>
         {text ?? spotCode(label, spot.kind, spot.num)}
-        {n > 0 && <span className="rounded bg-[#9a3412] px-1 text-[10px] text-white">{n}</span>}
-        {warn.length > 0 && <span role="img" aria-label={warn.join(". ")} className="rounded bg-[#b91c1c] px-1 text-[10px] text-white">!</span>}
+        {n > 0 && <span className="rounded bg-warn px-1 text-[10px] text-white">{n}</span>}
+        {warn.length > 0 && <span role="img" aria-label={warn.join(". ")} className="rounded bg-danger px-1 text-[10px] text-white">!</span>}
       </Link>
     );
   };
@@ -154,7 +154,7 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, mappedCol
     const sideCap = sideNum ? find("side_cap", sideNum) : undefined;
     if (!found && !sideCap) return null;
     const fromBelow = position === "front" || position === "afterCut";
-    const cap = found ? capTile(found.cap, fromBelow, "flex-1", "bg-[#17212b] text-white !border-[#17212b]", found.label) : <span className="flex-1" />;
+    const cap = found ? capTile(found.cap, fromBelow, "flex-1", "bg-ink text-white !border-ink", found.label) : <span className="flex-1" />;
     const edge = sideCap ? capTile(sideCap, fromBelow, "w-9 flex-none", "bg-white !text-xs", aisle.label, `SC${sideCap.num}`) : null;
     return <div className="flex h-full gap-1">{isLeft(side) ? <>{cap}{edge}</> : <>{edge}{cap}</>}</div>;
   };
@@ -167,14 +167,14 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, mappedCol
         style={last ? undefined : { height: px(FEET.bay * bays.length) }}>
         <div className="flex flex-none flex-col-reverse gap-1" style={{ width: px(FEET.depth) }}>{run(bays)}</div>
         {back && (
-          <div className="flex flex-1 items-center justify-center rounded-md bg-[#eceee9]">
-            <span className="whitespace-nowrap text-[11px] font-semibold text-[#4f5b66] [writing-mode:vertical-rl]">Aisle {back} side</span>
+          <div className="flex flex-1 items-center justify-center rounded-md bg-shade">
+            <span className="whitespace-nowrap text-[11px] font-semibold text-muted [writing-mode:vertical-rl]">Aisle {back} side</span>
           </div>
         )}
       </div>
     );
   };
-  const walkThrough = <p className="flex flex-1 items-center justify-center border-y-2 border-dashed border-[#4f5b66] bg-[#e6e8e3] text-xs font-bold text-[#4f5b66]">Walk-through</p>;
+  const walkThrough = <p className="flex flex-1 items-center justify-center border-y-2 border-dashed border-muted bg-shade text-xs font-bold text-muted">Walk-through</p>;
 
   return (
     <div className="card !gap-3">

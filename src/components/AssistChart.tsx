@@ -38,12 +38,12 @@ export function AssistChart({ weeks, period }: { weeks: Week[]; period: Week[] }
   const kind = useSyncExternalStore(subscribe, saved, (): Kind => "bar");
   return (
     <>
-      <div className="flex items-center justify-between gap-2 border-t border-[#d9ddd6] pt-2">
-        <span className="text-sm font-semibold text-[#4f5b66]">Completed assists</span>
+      <div className="flex items-center justify-between gap-2 border-t border-line pt-2">
+        <span className="text-sm font-semibold text-muted">Completed assists</span>
         <div className="flex gap-1" role="group" aria-label="Graph type">
           {(["bar", "pie"] as const).map((k) => (
             <button key={k} type="button" aria-label={LABELS[k]} title={LABELS[k]} aria-pressed={k === kind} onClick={() => pick(k)}
-              className={`flex size-11 cursor-pointer items-center justify-center rounded-lg border ${k === kind ? "border-[#0f5f52] bg-[#0f5f52] text-white" : "border-[#d9ddd6] bg-white text-[#0f5f52]"}`}>
+              className={`flex size-11 cursor-pointer items-center justify-center rounded-lg border ${k === kind ? "border-brand bg-brand text-white" : "border-line bg-white text-brand"}`}>
               <svg aria-hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d={ICONS[k]} />
               </svg>
@@ -104,8 +104,8 @@ function Bars({ weeks }: { weeks: Week[] }) {
         aria-label={weeks.map((w) => `Week of ${shortDate(w.week)}: yours ${w.mine}, rest of store ${w.store}`).join(". ")}>
         {[0, top].map((v) => (
           <g key={v}>
-            <line x1="18" x2={full} y1={y(v)} y2={y(v)} stroke="#d9ddd6" />
-            <text x="0" y={y(v) + 4} fontSize="10" fill="#4f5b66">{v}</text>
+            <line x1="18" x2={full} y1={y(v)} y2={y(v)} stroke="#c3ceda" />
+            <text x="0" y={y(v) + 4} fontSize="10" fill="#48607a">{v}</text>
           </g>
         ))}
         {weeks.map((w, i) => (
@@ -113,7 +113,7 @@ function Bars({ weeks }: { weeks: Week[] }) {
             {([[w.mine, MINE, x(i) - width - 1], [w.store, STORE, x(i) + 1]] as const).map(([v, color, left]) => (
               <g key={color}>
                 <rect x={left} y={y(v)} width={width} height={100 - y(v)} rx="2" fill={color} />
-                <text x={left + width / 2} y={y(v) - 3} fontSize="9" textAnchor="middle" fill="#4f5b66">{v}</text>
+                <text x={left + width / 2} y={y(v) - 3} fontSize="9" textAnchor="middle" fill="#48607a">{v}</text>
               </g>
             ))}
           </g>
@@ -121,7 +121,7 @@ function Bars({ weeks }: { weeks: Week[] }) {
         {weeks.map((w, i) => {
           const [from, to] = weekEnds(w.week);
           return (
-            <text key={w.week} x={x(i)} y="115" fontSize="10" textAnchor="middle" fill="#4f5b66">
+            <text key={w.week} x={x(i)} y="115" fontSize="10" textAnchor="middle" fill="#48607a">
               {/* Several weeks sit too close for one line each. */}
               {weeks.length === 1 ? `${from} – ${to}` : <><tspan x={x(i)}>{from}–</tspan><tspan x={x(i)} dy="11">{to}</tspan></>}
             </text>

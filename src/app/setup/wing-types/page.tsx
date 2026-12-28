@@ -12,7 +12,7 @@ function TypeForm({ t }: { t?: WingType }) {
   return (
     <form action={saveType} className="card !flex-row items-end">
       <input type="hidden" name="id" value={t?.id ?? ""} />
-      <label className="field">Color<input type="color" name="color" defaultValue={t?.color ?? "#0f766e"} className="h-11 w-12 rounded-lg border border-[#d9ddd6] bg-white" /></label>
+      <label className="field">Color<input type="color" name="color" defaultValue={t?.color ?? "#0f766e"} className="h-11 w-12 rounded-lg border border-line bg-white" /></label>
       <label className="field flex-1">{t ? "Type" : "New type"}<input className="input" name="name" defaultValue={t?.name} maxLength={40} required /></label>
       <SubmitButton className="btn-light">{t ? "Save" : "Add"}</SubmitButton>
     </form>
@@ -28,8 +28,10 @@ export default async function WingTypes({ searchParams }: PageProps<"/setup/wing
   const mappedColor = types.find((t) => t.name.startsWith("CMAP"))?.color ?? "#1d4ed8";
   return (
     <main className="page">
-      <Back />
-      <h1>Wing stack and clip strip types</h1>
+      <header className="band">
+        <Back />
+        <h1>Wing stack and clip strip types</h1>
+      </header>
       <Notice error={error} />
       <h2>Wing stacks</h2>
       <p className="muted">The color of the type starting with “CMAP” is also used for mapped clip strips.</p>

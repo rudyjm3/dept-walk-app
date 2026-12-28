@@ -32,11 +32,13 @@ export default async function EditWalk({ params, searchParams }: PageProps<"/wal
 
   return (
     <main className="page">
-      <Back href={`/walks/${id}`} label="Back to walk" />
-      <div>
-        <h1>Edit Aisle {aisle.label} walk</h1>
-        <p className="muted">Walked {shortDate(walk.walked_on)}</p>
-      </div>
+      <header className="band">
+        <Back href={`/walks/${id}`} label="Back to walk" />
+        <div>
+          <h1>Edit Aisle {aisle.label} walk</h1>
+          <p className="muted">Walked {shortDate(walk.walked_on)}</p>
+        </div>
+      </header>
       <Notice error={error} />
       <WalkForm
         aisle={{ id: aisle.id, label: aisle.label, oneRun: aisle.layout === "one_run" }}

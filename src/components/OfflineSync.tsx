@@ -63,7 +63,7 @@ export function OfflineSync() {
   };
   return (
     <div className="mx-auto w-full max-w-xl px-4 pt-3">
-      <div role="status" className="card !border-2 !border-[#9a3412]">
+      <div role="status" className="card !border-2 !border-warn">
         <strong>{waiting.length} {waiting.length === 1 ? "walk" : "walks"} waiting to send</strong>
         {waiting.map((w) => (
           <div key={w.id} className="flex items-center justify-between gap-2 text-sm">

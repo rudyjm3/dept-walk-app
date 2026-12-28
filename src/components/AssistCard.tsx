@@ -25,7 +25,7 @@ export function AssistCard({ range, depts, rows, names }: {
     return (
       <div className="flex justify-between gap-2">
         <span>{label} (goal {GOAL}%)</span>
-        <strong className={p !== null && p >= GOAL ? "text-[#166534]" : "text-[#9a3412]"}>{part ?? "–"}{p !== null && ` · ${p}%`}</strong>
+        <strong className={p !== null && p >= GOAL ? "text-ink" : "text-warn"}>{part ?? "–"}{p !== null && ` · ${p}%`}</strong>
       </div>
     );
   };
@@ -51,14 +51,14 @@ export function AssistCard({ range, depts, rows, names }: {
         </>
       )}
       {split.length > 0 && (
-        <div className="border-t border-[#d9ddd6] pt-2">
+        <div className="border-t border-line pt-2">
           {line("Completed by your associates", split.reduce((n, w) => n + w.mine, 0), "#ea580c")}
           {line("Completed by the rest of the store", split.reduce((n, w) => n + w.store, 0), "#2563eb")}
         </div>
       )}
       {mine.length > 0 && (
-        <table className="w-full border-t border-[#d9ddd6] text-sm">
-          <thead><tr className="text-[#4f5b66]"><th className="py-1 text-left font-normal">Associate</th><th className="text-right font-normal">Assists</th><th className="text-right font-normal">Packdowns</th></tr></thead>
+        <table className="w-full border-t border-line text-sm">
+          <thead><tr className="text-muted"><th className="py-1 text-left font-normal">Associate</th><th className="text-right font-normal">Assists</th><th className="text-right font-normal">Packdowns</th></tr></thead>
           <tbody>
             {mine.map((r) => (
               <tr key={r.associate_id}><td>{names.get(r.associate_id)}</td><td className="text-right">{r.assists ?? "–"}</td><td className="text-right">{r.packdowns ?? "–"}</td></tr>

@@ -76,7 +76,7 @@ export function SalesForm({ aisle, kind, start, bays, known, initial, saved }: {
         <section key={rank} className="card">
           <h2>{title(rank)} bays (1 to 3)</h2>
           {draft.bays[rank].map((line, i) => (
-            <div key={i} className="flex flex-col gap-2 border-t border-[#d9ddd6] pt-2">
+            <div key={i} className="flex flex-col gap-2 border-t border-line pt-2">
               <label className="field">Bay
                 <select className="input" value={line.spot} onChange={(e) => setBay(rank, i, { spot: e.target.value })}>
                   <option value="">Pick a bay</option>
@@ -103,7 +103,7 @@ export function SalesForm({ aisle, kind, start, bays, known, initial, saved }: {
         <section key={rank} className="card">
           <h2>{title(rank)} SKUs (up to 3)</h2>
           {draft.skus[rank].map((line, i) => (
-            <div key={i} className="flex flex-col gap-2 border-t border-[#d9ddd6] pt-2">
+            <div key={i} className="flex flex-col gap-2 border-t border-line pt-2">
               <div className="grid grid-cols-2 gap-2">
                 <label className="field">SKU
                   <input className="input" inputMode="numeric" value={line.sku}
@@ -135,7 +135,7 @@ export function SalesForm({ aisle, kind, start, bays, known, initial, saved }: {
         </section>
       ))}
 
-      {state.error && <p role="alert" className="card !border-2 !border-[#b91c1c]">{state.error}</p>}
+      {state.error && <p role="alert" className="card !border-2 !border-danger">{state.error}</p>}
       <button className="btn" disabled={pending}>{pending ? "Saving…" : "Save review"}</button>
     </form>
   );

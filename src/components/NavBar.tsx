@@ -52,11 +52,11 @@ function Icon({ name, size = 24 }: { name: keyof typeof ICONS; size?: number }) 
 
 function Links({ links, onPick }: { links: string[][]; onPick: () => void }) {
   return (
-    <ul className="flex-none overflow-hidden rounded-xl border border-[#d9ddd6] bg-white">
+    <ul className="flex-none overflow-hidden rounded-xl bg-white">
       {links.map(([label, href]) => (
-        <li key={href} className="border-b border-[#d9ddd6] last:border-b-0">
-          <Link href={href} onClick={onPick} className="flex min-h-12 items-center justify-between gap-2 px-3.5 font-semibold">
-            {label}<span aria-hidden className="text-[#4f5b66]">›</span>
+        <li key={href} className="border-b border-line last:border-b-0">
+          <Link href={href} onClick={onPick} className="flex min-h-[54px] items-center justify-between gap-2 px-3.5 text-[17px] font-semibold">
+            {label}<span aria-hidden className="text-muted">›</span>
           </Link>
         </li>
       ))}
@@ -100,13 +100,13 @@ export function NavBar() {
 
   const close = () => setPanel(null);
   const toggle = (name: "walk" | "menu") => setPanel(shown === name ? null : { name, path });
-  const tone = (active: boolean) => (active ? "text-[#0f5f52]" : "text-[#4f5b66]");
-  const tab = "relative flex min-h-16 cursor-pointer flex-col items-center justify-center gap-0.5 text-xs font-semibold";
+  const tone = (active: boolean) => (active ? "border-brand text-brand" : "border-transparent text-muted");
+  const tab = "press relative flex min-h-[70px] cursor-pointer flex-col items-center justify-center gap-0.5 border-t-[3px] text-[13px] font-semibold";
   const item = (label: string, href: string, icon: keyof typeof ICONS, active: boolean, badge = 0) => (
     <Link href={href} onClick={close} aria-current={!shown && active ? "page" : undefined} className={`${tab} ${tone(!shown && active)}`}>
       <Icon name={icon} />{label}
       {badge > 0 && (
-        <span className="absolute left-1/2 top-1.5 ml-1.5 min-w-[18px] rounded-full bg-[#b91c1c] px-1 text-center text-[11px] font-bold leading-[18px] text-white">{badge}</span>
+        <span className="absolute left-1/2 top-1 ml-1.5 min-w-5 rounded-full bg-danger px-1 text-center text-xs font-bold leading-5 text-white">{badge}</span>
       )}
     </Link>
   );
@@ -119,11 +119,11 @@ export function NavBar() {
   return (
     <>
       {/* Keeps the end of each page clear of the bar. */}
-      <div aria-hidden className="h-24" />
+      <div aria-hidden className="h-28" />
       {shown === "walk" && (
-        <div className="fixed inset-0 z-30 flex flex-col justify-end bg-[#17212b]/50" onClick={close}>
+        <div className="fixed inset-0 z-30 flex flex-col justify-end bg-ink/50" onClick={close}>
           <div role="dialog" aria-label="Walk and check" onClick={(e) => e.stopPropagation()}
-            className="mx-auto flex max-h-full w-full max-w-xl flex-col gap-2 overflow-y-auto rounded-t-2xl bg-[#f3f4f1] px-4 pb-28 pt-3">
+            className="mx-auto flex max-h-full w-full max-w-xl flex-col gap-2 overflow-y-auto rounded-t-2xl bg-ground px-4 pb-28 pt-3">
             <div className="flex items-center justify-between">
               <h2 className="!text-lg">Walk and check</h2>
               {closeButton("Close")}
@@ -133,15 +133,15 @@ export function NavBar() {
         </div>
       )}
       {shown === "menu" && (
-        <div role="dialog" aria-label="Menu" className="fixed inset-0 z-40 overflow-y-auto bg-[#f3f4f1]">
+        <div role="dialog" aria-label="Menu" className="fixed inset-0 z-40 overflow-y-auto bg-ground">
           <div className="mx-auto flex w-full max-w-xl flex-col gap-2 px-4 py-3">
             <div className="flex items-center justify-between">
-              <h2 className="!text-2xl">Menu</h2>
+              <h2 className="!text-[32px]">Menu</h2>
               {closeButton("Close menu")}
             </div>
             {MENU.map((group) => (
               <section key={group.title} className="flex flex-col gap-1.5">
-                <h3 className="text-sm font-bold text-[#4f5b66]">{group.title}</h3>
+                <h3 className="font-display text-[22px] font-bold">{group.title}</h3>
                 <Links links={group.links} onPick={close} />
               </section>
             ))}
@@ -149,12 +149,12 @@ export function NavBar() {
           </div>
         </div>
       )}
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 border-t border-[#d9ddd6] bg-white pb-[env(safe-area-inset-bottom)]">
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white pb-[env(safe-area-inset-bottom)]">
         <div className="mx-auto grid max-w-xl grid-cols-5">
           {item("Home", "/", "home", path === "/")}
           {item("Map", "/map", "map", within(path, ["/map", "/aisles", "/bays", "/fixtures"]))}
-          <button type="button" aria-expanded={shown === "walk"} onClick={() => toggle("walk")} className={`${tab} !justify-end pb-2 !font-bold text-[#0f5f52]`}>
-            <span className="absolute -top-6 flex size-16 items-center justify-center rounded-full border-4 border-white bg-[#0f5f52] text-white">
+          <button type="button" aria-expanded={shown === "walk"} onClick={() => toggle("walk")} className={`${tab} turn !justify-end border-transparent pb-2.5 !font-bold text-brand`}>
+            <span className="absolute -top-7 flex size-[66px] items-center justify-center rounded-full border-4 border-white bg-brand text-white">
               <Icon name="plus" size={30} />
             </span>
             Walk

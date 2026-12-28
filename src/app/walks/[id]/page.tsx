@@ -57,19 +57,21 @@ export default async function WalkSummary({ params, searchParams }: PageProps<"/
 
   return (
     <main className="page">
-      <Back />
-      {saved && <ClearDraft aisleId={String(saved)} />}
-      <div>
-        <h1>Aisle {walk.aisles.label}</h1>
-        <p className="muted">Walked {shortDate(walk.walked_on)}</p>
-      </div>
+      <header className="band">
+        <Back />
+        {saved && <ClearDraft aisleId={String(saved)} />}
+        <div>
+          <h1>Aisle {walk.aisles.label}</h1>
+          <p className="muted">Walked {shortDate(walk.walked_on)}</p>
+        </div>
+      </header>
       <div className="flex gap-2">
         <Link href={`/walks/${id}/edit`} className="btn-light flex-1">Edit this walk</Link>
         <form action={deleteWalk} className="flex">
           <input type="hidden" name="walk" value={id} />
           <input type="hidden" name="label" value={walk.aisles.label} />
           <SubmitButton busy="Deleting…" confirm={`Delete the Aisle ${walk.aisles.label} walk from ${shortDate(walk.walked_on)}? What you marked in bay view in this aisle that day is removed too. This cannot be undone.`}
-            className="w-24 cursor-pointer rounded-lg border border-[#b91c1c] bg-white font-semibold text-[#b91c1c]">
+            className="w-24 cursor-pointer rounded-lg border border-danger bg-white font-semibold text-danger">
             Delete
           </SubmitButton>
         </form>
@@ -87,14 +89,14 @@ export default async function WalkSummary({ params, searchParams }: PageProps<"/
         <section key={r.check_key} className="card">
           <div className="flex justify-between gap-2">
             <h2>{r.label}</h2>
-            <strong className={r.status === "needs_work" ? "text-[#9a3412]" : "muted"}>{STATUS_LABEL[r.status]}</strong>
+            <strong className={r.status === "needs_work" ? "text-warn" : "muted"}>{STATUS_LABEL[r.status]}</strong>
           </div>
           {r.walk_check_spots.length > 0 && (
             <p>{sortSpots(r.walk_check_spots.map((s) => s.spots)).map((s) => spotCode(walk.aisles.label, s.kind, s.num)).join(", ")}</p>
           )}
           {r.note && <p className="muted">{r.note}</p>}
           {stillOpen(r.check_key, r.walk_check_spots).map((g) => (
-            <div key={g.walkedOn} className="flex flex-col gap-2 rounded-lg bg-[#f3f3f1] p-3">
+            <div key={g.walkedOn} className="flex flex-col gap-2 rounded-lg bg-ground p-3">
               <span className="muted">
                 {r.status === "needs_work" ? "Also still open" : "Still open"} from {g.walkedOn ? `the walk on ${shortDate(g.walkedOn)}` : "an earlier walk"}
               </span>
@@ -111,7 +113,7 @@ export default async function WalkSummary({ params, searchParams }: PageProps<"/
         <section className="card">
           <h2>Marked in bay view that day</h2>
           {marked.map((i) => (
-            <Link key={i.key} href={`/bays/${i.spotId}`} className="border-t border-[#d9ddd6] pt-2">
+            <Link key={i.key} href={`/bays/${i.spotId}`} className="border-t border-line pt-2">
               <strong>{i.where}</strong>{i.done && <span className="muted"> · done</span>}
               <span className="mt-1 flex flex-wrap items-center gap-1.5">
                 <Tags tags={i.tags} />

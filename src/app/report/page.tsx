@@ -28,9 +28,11 @@ export default async function Report({ searchParams }: PageProps<"/report">) {
 
   return (
     <main className="page">
-      <Back />
-      <h1>Associate report</h1>
-      {current && <DepartmentSwitcher list={list} currentId={current.id} back="/report" />}
+      <header className="band">
+        <Back />
+        <h1>Associate report</h1>
+        {current && <DepartmentSwitcher list={list} currentId={current.id} back="/report" />}
+      </header>
       <form className="card">
         <label className="field">Associate
           <select className="input" name="who" defaultValue={chosen || "all"} key={`who:${chosen}`}>

@@ -12,7 +12,7 @@ export function OpenList({ items, back, byBay }: { items: OpenItem[]; back: stri
   return (
     <>
       {groupByBay(items).map((g) => (
-        <section key={g.where} className="flex flex-col gap-2 border-t-2 border-[#17212b] pt-2">
+        <section key={g.where} className="flex flex-col gap-2 border-t-2 border-ink pt-2">
           <h3 className="font-bold">{g.where}{g.items.length > 1 && <span className="muted"> · {g.items.length} items</span>}</h3>
           {g.items.map((i) => <Item key={i.key} item={i} back={back} inBay />)}
         </section>
@@ -24,10 +24,10 @@ export function OpenList({ items, back, byBay }: { items: OpenItem[]; back: stri
 /** `inBay` leaves out the bay number, which the group's heading already shows. */
 export function Item({ item: i, back, inBay }: { item: OpenItem; back: string; inBay?: boolean }) {
   return (
-    <div className="flex flex-col gap-1 border-t border-[#d9ddd6] pt-2">
+    <div className="flex flex-col gap-1 border-t border-line pt-2">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          {!inBay && <strong className={`block ${i.safety ? "text-[#b91c1c]" : ""}`}>{i.safety ? "Safety · " : ""}{i.where}</strong>}
+          {!inBay && <strong className={`block ${i.safety ? "text-danger" : ""}`}>{i.safety ? "Safety · " : ""}{i.where}</strong>}
           <span className="flex flex-wrap items-center gap-1.5">
             <Tags tags={i.carried ? [i.carried, ...i.tags] : i.tags} />
             {(i.place || i.note) && <span className="muted">{[i.place, i.note].filter(Boolean).join(" · ")}</span>}

@@ -25,8 +25,10 @@ export default async function BaySetup({ params, searchParams }: PageProps<"/bay
 
   return (
     <main className="page">
-      <Back href={`/bays/${spot.id}`} label={code} />
-      <h1>Set up {code}</h1>
+      <header className="band">
+        <Back href={`/bays/${spot.id}`} label={code} />
+        <h1>Set up {code}</h1>
+      </header>
       <Notice error={error} />
 
       <form key={`${spot.overhead_shelves}:${spot.selling_shelves}`} action={saveBayShelves} className="card">
@@ -45,7 +47,7 @@ export default async function BaySetup({ params, searchParams }: PageProps<"/bay
         <section className="card">
           <h2>Clip strips</h2>
           {strips.map((s) => (
-            <div key={s.id} className="flex flex-col gap-2 border-t border-[#d9ddd6] pt-2">
+            <div key={s.id} className="flex flex-col gap-2 border-t border-line pt-2">
               <div className="flex items-center gap-3">
                 <StripMark strip={s} color={mappedColor} size={36} />
                 <span className="flex-1 font-semibold">{s.post === "left" ? "Left" : "Right"} post{!s.sku && <span className="muted"> · details needed</span>}</span>
@@ -60,7 +62,7 @@ export default async function BaySetup({ params, searchParams }: PageProps<"/bay
             </div>
           ))}
           {posts.length > 0 ? (
-            <form key={strips.length} action={addStrip} className="flex flex-col gap-2 border-t border-[#d9ddd6] pt-2">
+            <form key={strips.length} action={addStrip} className="flex flex-col gap-2 border-t border-line pt-2">
               <input type="hidden" name="spot" value={spot.id} />
               <div className="grid grid-cols-2 gap-2">
                 <label className="field">Post<select className="input" name="post">{posts.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</select></label>
@@ -85,9 +87,9 @@ export default async function BaySetup({ params, searchParams }: PageProps<"/bay
       ) : (
         <section className="card">
           <h2>Wing stack</h2>
-          {fixtureConflicts(strips, stacks).map((w) => <p key={w} role="alert" className="font-semibold text-[#b91c1c]">⚠ {w}.</p>)}
+          {fixtureConflicts(strips, stacks).map((w) => <p key={w} role="alert" className="font-semibold text-danger">⚠ {w}.</p>)}
           {(stacks.length ? stacks : [undefined]).map((stack, i) => (
-            <div key={stack?.id ?? "new"} className={`flex flex-col gap-2 ${i ? "border-t border-[#d9ddd6] pt-2" : ""}`}>
+            <div key={stack?.id ?? "new"} className={`flex flex-col gap-2 ${i ? "border-t border-line pt-2" : ""}`}>
               <StackForm stack={stack} types={types} spot={spot.id} />
               {stack && (
                 <form action={removeFixture}>

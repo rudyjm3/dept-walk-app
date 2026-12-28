@@ -58,28 +58,30 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
 
   return (
     <main className="page">
-      <div className="flex justify-between gap-3">
-        <Back href={`/aisles/${spot.aisles.id}`} label={`Aisle ${spot.aisles.label} map`} />
-        <Back href="/map" label="Department map" />
-      </div>
-      <div>
-        <div className="flex flex-wrap items-center gap-x-4">
-          <h1>{code}</h1>
-          <BayLinks prev={prev} next={next} />
+      <header className="band">
+        <div className="flex justify-between gap-3">
+          <Back href={`/aisles/${spot.aisles.id}`} label={`Aisle ${spot.aisles.label} map`} />
+          <Back href="/map" label="Department map" />
         </div>
-        <p className="muted">Tap a shelf spot, clip strip or wing stack.</p>
-      </div>
-      <BackToWalk aisleId={spot.aisles.id} />
+        <div>
+          <div className="flex flex-wrap items-center gap-x-4">
+            <h1>{code}</h1>
+            <BayLinks prev={prev} next={next} />
+          </div>
+          <p className="muted">Tap a shelf spot, clip strip or wing stack.</p>
+        </div>
+        <BackToWalk aisleId={spot.aisles.id} />
+      </header>
       <Notice error={error} />
       {fixtureConflicts(strips, stacks).map((w) => (
-        <p key={w} role="alert" className="rounded-lg border-2 border-[#b91c1c] bg-[#fbe8e8] px-3 py-2 font-semibold text-[#b91c1c]">
+        <p key={w} role="alert" className="rounded-lg border-2 border-danger bg-danger-soft px-3 py-2 font-semibold text-danger">
           ⚠ {w}. Open one to move or remove it.
         </p>
       ))}
       <BayDiagram spot={spot} strips={strips} stacks={stacks} types={types} flags={flags} mappedColor={mappedColor} selected={place} front={front} />
 
       {selected && (
-        <form id="edit" key={`${place}:${current?.id}`} action={saveFlag} className="card scroll-mt-2 !border-2 !border-[#17212b]">
+        <form id="edit" key={`${place}:${current?.id}`} action={saveFlag} className="card scroll-mt-2 !border-2 !border-ink">
           <h2>{selected.where}</h2>
           {selected.info && <p className="muted">{selected.info}</p>}
           {/^(strip|stack):/.test(place) && <Link href={`/fixtures/${place.replace(":", "/")}`} className="btn-light">Edit details or remove</Link>}
@@ -104,7 +106,7 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
         <section className="card">
           <h2>Still open here</h2>
           {flags.map((f) => (
-            <div key={f.id} className="flex flex-col gap-1 border-t border-[#d9ddd6] pt-2">
+            <div key={f.id} className="flex flex-col gap-1 border-t border-line pt-2">
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
                   <strong>{describe(f.place)?.where ?? "Removed item"}</strong>

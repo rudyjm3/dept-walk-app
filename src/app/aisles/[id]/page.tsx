@@ -61,14 +61,16 @@ export default async function MapPage({ params, searchParams }: PageProps<"/aisl
 
   return (
     <main className="page">
-      <Back />
-      <div>
-        <div className="flex flex-wrap items-center gap-x-4">
-          <h1>Aisle {aisle.label} map</h1>
-          <BayLinks {...aisleNeighbors(all, aisle.id)} base="/aisles" label="Neighbouring aisles" />
+      <header className="band">
+        <Back />
+        <div>
+          <div className="flex flex-wrap items-center gap-x-4">
+            <h1>Aisle {aisle.label} map</h1>
+            <BayLinks {...aisleNeighbors(all, aisle.id)} base="/aisles" label="Neighbouring aisles" />
+          </div>
+          <p className="muted">Tap a bay or cap. Circles are clip strips, squares are wing stacks.</p>
         </div>
-        <p className="muted">Tap a bay or cap. Circles are clip strips, squares are wing stacks.</p>
-      </div>
+      </header>
       <Link href="/map" className="btn-light">Department map</Link>
       <AisleMap aisle={shareWalkthroughs(aisle, all)} spots={spots} strips={(strips.data ?? []) as Strip[]} stacks={(stacks.data ?? []) as Stack[]}
         feet={aisleFeet(all)} behind={{ odd: backs(-1), even: backs(1) }}

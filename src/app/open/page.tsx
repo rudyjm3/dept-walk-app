@@ -18,9 +18,11 @@ export default async function OpenItems({ searchParams }: PageProps<"/open">) {
   const { error } = await searchParams;
   return (
     <main className="page">
-      <Back label="Dashboard" />
-      <h1>Open items</h1>
-      <DepartmentSwitcher list={list} currentId={current.id} back="/open" />
+      <header className="band">
+        <Back label="Dashboard" />
+        <h1>Open items</h1>
+        <DepartmentSwitcher list={list} currentId={current.id} back="/open" />
+      </header>
       <Notice error={error} />
       <CarriedCount items={items} />
       {items.length ? <OpenByAisle items={items} back="/open" /> : <section className="card"><p className="muted">Nothing open.</p></section>}

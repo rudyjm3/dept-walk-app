@@ -58,11 +58,13 @@ export default async function Done({ searchParams }: PageProps<"/done">) {
   if (open) {
     return (
       <main className="page">
-        <Back href={link()} label="All weeks" />
-        <div>
-          <h1>{name(open.start) || title}</h1>
-          <p className="muted">{title} · {dates(open.start)} · {items.length} {items.length === 1 ? "item" : "items"}</p>
-        </div>
+        <header className="band">
+          <Back href={link()} label="All weeks" />
+          <div>
+            <h1>{name(open.start) || title}</h1>
+            <p className="muted">{title} · {dates(open.start)} · {items.length} {items.length === 1 ? "item" : "items"}</p>
+          </div>
+        </header>
         <Notice error={query.error} />
         {aisles.map((label) => {
           const list = items.filter((i) => i.aisle === label);
@@ -78,19 +80,21 @@ export default async function Done({ searchParams }: PageProps<"/done">) {
   }
   return (
     <main className="page">
-      <Back {...from} />
-      <h1>{title}</h1>
+      <header className="band">
+        <Back {...from} />
+        <h1>{title}</h1>
+      </header>
       <Notice error={query.error} />
       <section className="card !gap-0">
         <h2 className="pb-2">Tap a week to see its items</h2>
         {shown.length === 0 && <p className="muted">Nothing completed in the last {WEEKS_KEPT} weeks.</p>}
         {shown.map((w) => (
-          <Link key={w.start} href={link(w.start)} className="flex min-h-14 items-center justify-between gap-3 border-t border-[#d9ddd6] py-2">
+          <Link key={w.start} href={link(w.start)} className="flex min-h-14 items-center justify-between gap-3 border-t border-line py-2">
             <span>
               {name(w.start) && <strong className="block">{name(w.start)}</strong>}
               <span className={name(w.start) ? "muted" : "font-semibold"}>{dates(w.start)}</span>
             </span>
-            <span className="whitespace-nowrap font-semibold text-[#0f5f52]">{w.count} completed ›</span>
+            <span className="whitespace-nowrap font-semibold text-brand">{w.count} completed ›</span>
           </Link>
         ))}
       </section>
@@ -98,7 +102,7 @@ export default async function Done({ searchParams }: PageProps<"/done">) {
         <section className="card !gap-0">
           <h2 className="pb-2">Older weeks, count only</h2>
           {older.map((w) => (
-            <div key={w.start} className="flex min-h-11 items-center justify-between gap-3 border-t border-[#d9ddd6] py-2 text-[#4f5b66]">
+            <div key={w.start} className="flex min-h-11 items-center justify-between gap-3 border-t border-line py-2 text-muted">
               <span>{dates(w.start)}</span><span className="whitespace-nowrap">{w.count} completed</span>
             </div>
           ))}

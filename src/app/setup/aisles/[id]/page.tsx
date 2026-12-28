@@ -41,8 +41,10 @@ export default async function EditAisle({ params, searchParams }: PageProps<"/se
 
   return (
     <main className="page">
-      <Back href="/setup/aisles" label="Aisles" />
-      <h1>Aisle {aisle.label}</h1>
+      <header className="band">
+        <Back href="/setup/aisles" label="Aisles" />
+        <h1>Aisle {aisle.label}</h1>
+      </header>
       <Notice error={error} />
 
       {/* The key resets the fields to the saved values after each save. */}

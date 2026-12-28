@@ -48,15 +48,17 @@ export default async function Results({ searchParams }: PageProps<"/results">) {
 
   return (
     <main className="page">
-      <h1>Department results</h1>
-      {current && <DepartmentSwitcher list={list} currentId={current.id} back="/results" />}
+      <header className="band">
+        <h1>Department results</h1>
+        {current && <DepartmentSwitcher list={list} currentId={current.id} back="/results" />}
+      </header>
       <section className="card">
         <h2>Results: {range.label.toLowerCase()}</h2>
         <p className="muted">{shortDate(range.from)} to {shortDate(range.to)}</p>
         <div className="grid grid-cols-2 gap-1">
           {PERIODS.map((p) => (
             <Link key={p.key} href={`/results?period=${p.key}`} scroll={false} aria-current={p.key === range.key ? "true" : undefined}
-              className={`chip ${p.key === range.key ? "!border-[#0f5f52] !bg-[#0f5f52] text-white" : ""}`}>
+              className={`chip ${p.key === range.key ? "!border-brand !bg-brand text-white" : ""}`}>
               {p.label}
             </Link>
           ))}
@@ -75,8 +77,8 @@ export default async function Results({ searchParams }: PageProps<"/results">) {
                 {i.needs} of {i.walks} {i.walks === 1 ? "walk" : "walks"}{i.change ? ` · ${i.change > 0 ? "up" : "down"}` : ""}
               </strong>
             </div>
-            <div className="h-2 rounded bg-[#d9ddd6]">
-              <div className="h-2 rounded" style={{ width: `${i.rate}%`, background: i.change !== null && i.change < 0 ? "#166534" : "#9a3412" }} />
+            <div className="h-2 rounded bg-line">
+              <div className="h-2 rounded" style={{ width: `${i.rate}%`, background: i.change !== null && i.change < 0 ? "#12283d" : "#a34708" }} />
             </div>
           </div>
         ))}

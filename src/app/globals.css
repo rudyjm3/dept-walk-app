@@ -1,29 +1,82 @@
 @import "tailwindcss";
 
+/* What each color means: brand = tap here, amber = needs work or open, danger = safety,
+   ink with a check = done. Buttons and cards share one small corner radius. */
+@theme {
+  --color-brand: #1a56c4;
+  --color-ink: #12283d;
+  --color-amber: #f5b301;
+  --color-amber-soft: #fdf0c8;
+  --color-danger: #c0271f;
+  --color-danger-soft: #fbe9e8;
+  --color-warn: #a34708;
+  --color-muted: #48607a;
+  --color-line: #c3ceda;
+  --color-edge: #8598ab;
+  --color-shade: #dbe3ea;
+  --color-ground: #e9eef3;
+  --radius-md: 3px;
+  --radius-lg: 4px;
+  --radius-xl: 4px;
+  --radius-2xl: 8px;
+}
+@theme inline {
+  --font-sans: var(--font-barlow), system-ui, sans-serif;
+  --font-display: var(--font-barlow-condensed), var(--font-barlow), system-ui, sans-serif;
+}
+
 :root { color-scheme: light; }
-body { background: #f3f4f1; color: #17212b; font-family: system-ui, sans-serif; }
-h1 { font-size: 1.5rem; font-weight: 700; }
-h2 { font-size: 1rem; font-weight: 700; }
+body { background: var(--color-ground); color: var(--color-ink); font-family: var(--font-barlow), system-ui, sans-serif; overflow-x: clip; }
+h1, h2 { font-family: var(--font-display); font-weight: 700; line-height: 1.1; }
+h1 { font-size: 2rem; }
+h2 { font-size: 1.375rem; }
 
 @layer components {
-  .page { @apply mx-auto flex w-full max-w-xl flex-col gap-3 px-4 py-5; }
-  .card { @apply flex flex-col gap-2 rounded-xl border border-[#d9ddd6] bg-white p-3.5; }
-  .muted { @apply text-sm text-[#4f5b66]; }
-  .btn { @apply flex min-h-12 cursor-pointer items-center justify-center rounded-lg border border-[#0f5f52] bg-[#0f5f52] px-4 font-semibold text-white; }
-  .btn-light { @apply flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-[#0f5f52] bg-white px-3 font-semibold text-[#0f5f52]; }
-  .chip { @apply flex min-h-10 cursor-pointer items-center justify-center rounded-lg border border-[#d9ddd6] bg-white px-2 text-sm font-semibold; }
-  .field { @apply flex flex-col gap-1 text-sm text-[#4f5b66]; }
-  .input { @apply min-h-11 w-full rounded-lg border border-[#d9ddd6] bg-white px-3 text-base text-[#17212b]; }
-  .error { @apply rounded-lg border border-[#9a3412] bg-white p-3 text-sm text-[#9a3412]; }
+  .page { @apply mx-auto flex w-full max-w-xl flex-col gap-3 px-4 pb-5; }
+  /* The navy strip at the top of a page. It runs the full width of the screen while its
+     contents stay in line with the page below. */
+  .band { @apply flex flex-col gap-2.5 bg-ink py-4 text-white; margin-inline: calc(50% - 50vw); padding-inline: calc(50vw - 50%); }
+  .card { @apply flex flex-col gap-2 rounded-xl bg-white p-3.5; }
+  .muted { @apply text-[15px] text-muted; }
+  .btn { @apply flex min-h-[52px] cursor-pointer items-center justify-center rounded-lg border border-brand bg-brand px-4 text-[17px] font-bold text-white; }
+  .btn-light { @apply flex min-h-12 cursor-pointer items-center justify-center rounded-lg border-[1.5px] border-edge bg-white px-3 font-semibold text-ink; }
+  .chip { @apply flex min-h-11 cursor-pointer items-center justify-center rounded-lg border-[1.5px] border-edge bg-white px-2 text-[15px] font-semibold; }
+  .field { @apply flex flex-col gap-1.5 text-[15px] font-semibold text-ink; }
+  .input { @apply min-h-12 w-full rounded-lg border-[1.5px] border-edge bg-white px-3 text-base font-medium text-ink; }
+  .error { @apply rounded-lg border-[1.5px] border-danger bg-white p-3 text-[15px] font-semibold text-danger; }
 }
+
+/* Outside the layers so they win over a color set on the element itself. */
+.band .muted { color: #c6d5e4; }
+.band a:not(.btn, .btn-light) { color: #fff; }
+
+:focus-visible { outline: 3px solid var(--color-amber); outline-offset: 2px; }
 
 /* Checkbox and radio styled as a chip. */
+.pick { position: relative; }
 .pick input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.pick:has(input:checked) { background: #0f5f52; border-color: #0f5f52; color: #fff; }
-.pick:has(input:focus-visible) { outline: 2px solid #17212b; outline-offset: 1px; }
+.pick:has(input:checked) { background: var(--color-brand); border-color: var(--color-brand); color: #fff; }
+.pick:has(input:focus-visible) { outline: 3px solid var(--color-amber); outline-offset: 2px; }
 
-/* The saved message eases in from the top. */
 @media (prefers-reduced-motion: no-preference) {
+  /* A tap presses the button in; letting go springs it back. */
+  button, summary, .btn, .btn-light, .chip, .press { transition: scale 280ms cubic-bezier(0.2, 1.9, 0.4, 1), filter 150ms; }
+  :is(button, .btn, .btn-light, .chip, .press):active:not(:disabled) { scale: 0.95; filter: brightness(0.9); transition-duration: 60ms; }
+  .turn svg { transition: rotate 350ms cubic-bezier(0.2, 1.6, 0.4, 1); }
+  .turn:active svg, .turn[aria-expanded="true"] svg { rotate: 45deg; }
+
+  /* The saved message eases in from the top. */
   .toast-in { animation: toast-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1); }
-  @keyframes toast-in { from { opacity: 0; transform: translateY(-12px) scale(0.98); } }
+
+  /* The sign-in picture: a figure walks the aisles once, drawing its path, and each bay
+     that needs work lights up as it goes by. Everything is drawn finished without this. */
+  .walk-trail { animation: walk-trail var(--walk-time) linear backwards; }
+  .walk-figure { animation: walk-along var(--walk-time) linear backwards; }
+  .walk-step { animation: walk-step 360ms ease-in-out 12; }
+  .walk-bay { animation: walk-bay 700ms ease-out backwards; }
 }
+@keyframes toast-in { from { opacity: 0; transform: translateY(-12px) scale(0.98); } }
+@keyframes walk-trail { from { stroke-dashoffset: 1000; } }
+@keyframes walk-along { from { offset-distance: 0%; } }
+@keyframes walk-step { 50% { transform: translateY(-2.5px); } }
+@keyframes walk-bay { 0%, 55% { fill: transparent; } 80% { fill: #fff2c4; } }

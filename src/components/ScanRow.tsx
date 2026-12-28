@@ -10,9 +10,9 @@ import { formatSku, parseSku } from "@/lib/sku";
 type Status = { tone: "found" | "new" | "error"; text: string };
 
 const TONE: Record<Status["tone"], string> = {
-  found: "border-[#9cc5ad] bg-[#e1efe6] text-[#1b4a32]",
+  found: "border-[#8fb0f0] bg-[#e6eefb] text-[#12283d]",
   new: "border-[#e0b866] bg-[#fdf0d8] text-[#5e4108]",
-  error: "border-[#9a3412] bg-white text-[#9a3412]",
+  error: "border-warn bg-white text-warn",
 };
 
 /**

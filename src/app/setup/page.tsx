@@ -25,8 +25,10 @@ export default async function Departments({ searchParams }: PageProps<"/setup">)
   const { error } = await searchParams;
   return (
     <main className="page">
-      <Back />
-      <h1>Departments</h1>
+      <header className="band">
+        <Back />
+        <h1>Departments</h1>
+      </header>
       <Notice error={error} />
       {list.map((d) => <DepartmentForm key={d.id} d={d} />)}
       <DepartmentForm key={`new-${list.length}`} />

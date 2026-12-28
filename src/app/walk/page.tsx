@@ -20,19 +20,21 @@ export default async function PickAisle() {
   const walked = new Set((walks.data ?? []).map((w) => w.aisle_id as string));
   return (
     <main className="page">
-      <Back />
-      <h1>Which aisle?</h1>
-      <DepartmentSwitcher list={list} currentId={current.id} back="/walk" />
+      <header className="band">
+        <Back />
+        <h1>Which aisle?</h1>
+        <DepartmentSwitcher list={list} currentId={current.id} back="/walk" />
+      </header>
       <div className="grid grid-cols-4 gap-2">
         {sortAisles(data ?? []).map((a) => (
           <Link key={a.id} href={`/walk/${a.id}`} aria-label={`Aisle ${a.label}, ${walked.has(a.id) ? "walked this week" : "not walked this week"}`}
-            className={`${walked.has(a.id) ? "btn" : "btn-light !border-2 !border-[#9aa3ab] !text-[#17212b]"} !min-h-16 gap-1 text-xl`}>
+            className={`${walked.has(a.id) ? "btn !border-ink !bg-ink" : "btn-light !border-2 !border-edge !text-ink"} !min-h-16 gap-1 text-xl`}>
             {a.label}
             {walked.has(a.id) && <span aria-hidden>✓</span>}
           </Link>
         ))}
       </div>
-      <p className="muted">Green with ✓ means walked since Monday.</p>
+      <p className="muted">Navy with ✓ means walked since Monday.</p>
       <Link href="/map" className="btn-light">Department map</Link>
     </main>
   );

@@ -15,8 +15,10 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
   );
   return (
     <main className="page">
-      <Back />
-      <h1>Sign-in and PIN</h1>
+      <header className="band">
+        <Back />
+        <h1>Sign-in and PIN</h1>
+      </header>
       <Notice error={error} />
       <form action={savePin} className="card">
         <h2>{hasPin ? "Change your PIN" : "Set a 4-digit PIN"}</h2>

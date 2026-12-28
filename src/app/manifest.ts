@@ -6,8 +6,8 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "Dept Walk",
     start_url: "/",
     display: "standalone",
-    background_color: "#f3f4f1",
-    theme_color: "#0f5f52",
+    background_color: "#12283d",
+    theme_color: "#12283d",
     icons: [{ src: "/icon.png", sizes: "512x512", type: "image/png" }],
   };
 }

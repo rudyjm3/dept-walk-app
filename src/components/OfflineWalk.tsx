@@ -29,10 +29,12 @@ export function OfflineWalk() {
 
   return (
     <main className="page">
-      <div>
-        <h1>{aisle ? `Aisle ${aisle.label} walk` : "No signal"}</h1>
-        <p className="muted">You can walk aisles here. The map, bay view and other screens need signal.</p>
-      </div>
+      <header className="band">
+        <div>
+          <h1>{aisle ? `Aisle ${aisle.label} walk` : "No signal"}</h1>
+          <p className="muted">You can walk aisles here. The map, bay view and other screens need signal.</p>
+        </div>
+      </header>
       {/* A full load, so the app is fetched fresh once there is signal. */}
       {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
       <a href="/" className="btn-light">Try the app again</a>
@@ -43,7 +45,7 @@ export function OfflineWalk() {
             <div className="grid grid-cols-2 gap-1">
               {pack.departments.map((d) => (
                 <button key={d.id} type="button" aria-pressed={d.id === departmentId} onClick={() => setDepartmentId(d.id)}
-                  className={`chip ${d.id === departmentId ? "!border-[#0f5f52] !bg-[#0f5f52] text-white" : ""}`}>
+                  className={`chip ${d.id === departmentId ? "!border-brand !bg-brand text-white" : ""}`}>
                   {d.number} {d.name}
                 </button>
               ))}

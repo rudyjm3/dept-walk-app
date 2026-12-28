@@ -35,11 +35,13 @@ export default async function Walk({ params, searchParams }: PageProps<"/walk/[a
 
   return (
     <main className="page">
-      <Back href="/walk" label="Aisles" />
-      <div>
-        <h1>Aisle {aisle.label} walk</h1>
-        <p className="muted">Main: {names("main")} · Support: {names("support")}</p>
-      </div>
+      <header className="band">
+        <Back href="/walk" label="Aisles" />
+        <div>
+          <h1>Aisle {aisle.label} walk</h1>
+          <p className="muted">Main: {names("main")} · Support: {names("support")}</p>
+        </div>
+      </header>
       <Notice error={error} />
       <Link href={`/aisles/${aisle.id}`} className="btn-light">Aisle map and bay view{openCount ? ` · ${openCount} open` : ""}</Link>
       {last && <Link href={`/walks/${last.id}/edit`} className="btn-light">Edit last walk ({shortDate(last.walked_on)})</Link>}

@@ -19,13 +19,13 @@ export function DoneList({ done, back }: { done: DoneItems; back: string }) {
         <details>
           <summary className="min-h-11 cursor-pointer content-center font-semibold">Completed this week ({done.total})</summary>
           {done.total > done.items.length && (
-            <p className="muted">The latest {DONE_LIMIT} are shown. <Link href={done.history} className="font-semibold text-[#0f5f52] underline">See all {done.total}</Link></p>
+            <p className="muted">The latest {DONE_LIMIT} are shown. <Link href={done.history} className="font-semibold text-brand underline">See all {done.total}</Link></p>
           )}
           {done.items.map((i) => <DoneRow key={i.key} item={i} back={back} />)}
         </details>
       ) : <p className="font-semibold">Nothing completed yet this week</p>}
       {done.earlier > 0 && (
-        <Link href={done.history} className="flex min-h-11 items-center self-start font-semibold text-[#0f5f52] underline underline-offset-4">
+        <Link href={done.history} className="flex min-h-11 items-center self-start font-semibold text-brand underline underline-offset-4">
           {done.lastWeek ? `${done.lastWeek} completed last week` : "Completed in earlier weeks"} ›
         </Link>
       )}
@@ -44,7 +44,7 @@ export function DoneRow({ item: i, back }: { item: DoneItem; back: string }) {
     </>
   );
   return (
-    <div className="mt-2 flex flex-col gap-1 border-t border-[#d9ddd6] pt-2">
+    <div className="mt-2 flex flex-col gap-1 border-t border-line pt-2">
       {i.retired ? <div>{body}</div> : <Link href={i.href ?? `/bays/${i.spotId}`}>{body}</Link>}
       {i.canUndo && (
         <form action={reopenItem}>

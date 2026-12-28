@@ -38,7 +38,7 @@ export function BulkSetup({ aisle, bays, clipStrips, caps = [] }: { aisle: strin
       <label className="field">Type bay numbers, like 1, 3-6, 9
         <input className="input" value={typed} onChange={(e) => type(e.target.value)} inputMode="text" aria-invalid={bad} placeholder="1, 3-6, 9" />
       </label>
-      {bad && <p className="text-sm font-semibold text-[#b91c1c]">Use bay numbers of this aisle, like 1, 3-6, 9.</p>}
+      {bad && <p className="text-sm font-semibold text-danger">Use bay numbers of this aisle, like 1, 3-6, 9.</p>}
       <div className="grid grid-cols-4 gap-1">
         <button type="button" className="btn-light !min-h-9 text-sm" onClick={() => choose(bays.map((b) => b.id))}>All</button>
         <button type="button" className="btn-light !min-h-9 text-sm" onClick={() => choose(bays.filter((b) => b.num % 2).map((b) => b.id))}>Odd</button>
@@ -48,7 +48,7 @@ export function BulkSetup({ aisle, bays, clipStrips, caps = [] }: { aisle: strin
       <div className="grid grid-cols-4 gap-1">
         {bays.map((b) => (
           <button key={b.id} type="button" onClick={() => toggle(b.id)} aria-pressed={picked.has(b.id)}
-            className={`flex min-h-16 flex-col items-center justify-center rounded-lg border text-sm font-bold ${picked.has(b.id) ? "border-[#0f5f52] bg-[#0f5f52] text-white" : "border-[#d9ddd6] bg-white"}`}>
+            className={`flex min-h-16 flex-col items-center justify-center rounded-lg border text-sm font-bold ${picked.has(b.id) ? "border-brand bg-brand text-white" : "border-line bg-white"}`}>
             {String(b.num).padStart(3, "0")}
             {b.other ? <span className="text-[10px] font-bold">{b.other}</span> : <span className="text-xs font-semibold">{b.overhead}/{b.selling}</span>}
             <span className="text-[10px] font-bold">
@@ -59,7 +59,7 @@ export function BulkSetup({ aisle, bays, clipStrips, caps = [] }: { aisle: strin
       </div>
       <p className="muted">{picked.size} picked. Each bay shows overhead/selling shelves. CS and WS mean a clip strip or wing stack, with ? while its details are missing.</p>
 
-      <form action={applyShelves} className="flex flex-col gap-2 border-t border-[#d9ddd6] pt-2">
+      <form action={applyShelves} className="flex flex-col gap-2 border-t border-line pt-2">
         <h3 className="font-bold">Shelves for the picked bays</h3>
         <input type="hidden" name="aisle" value={aisle} />
         {hidden}
@@ -70,7 +70,7 @@ export function BulkSetup({ aisle, bays, clipStrips, caps = [] }: { aisle: strin
         <SubmitButton className="btn" disabled={none}>Apply shelves</SubmitButton>
       </form>
 
-      <form action={tagBays} className="flex flex-col gap-2 border-t border-[#d9ddd6] pt-2">
+      <form action={tagBays} className="flex flex-col gap-2 border-t border-line pt-2">
         <h3 className="font-bold">Clip strips and wing stacks</h3>
         <input type="hidden" name="aisle" value={aisle} />
         {hidden}
@@ -88,7 +88,7 @@ export function BulkSetup({ aisle, bays, clipStrips, caps = [] }: { aisle: strin
         <SubmitButton className="btn-light" disabled={none}>Apply</SubmitButton>
       </form>
 
-      <form action={setOtherDepartment} className="flex flex-col gap-2 border-t border-[#d9ddd6] pt-2">
+      <form action={setOtherDepartment} className="flex flex-col gap-2 border-t border-line pt-2">
         <h3 className="font-bold">Another department&apos;s bays</h3>
         <input type="hidden" name="aisle" value={aisle} />
         {hidden}
