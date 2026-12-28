@@ -21,6 +21,9 @@ create policy not_while_locked on public.walk_spots as restrictive for all to au
 revoke all on public.walk_spots from anon;
 grant select, insert, update, delete on public.walk_spots to authenticated;
 
+-- Which form a walk was filled in on.
+alter table public.walks add column by_bay boolean not null default false;
+
 alter table public.walk_check_spots
   -- What exactly is wrong, for a clip strip or wing stack tag.
   add column issues text[] not null default '{}',
@@ -72,6 +75,19 @@ language sql stable set search_path = '' as $$
 revoke execute on function public.walk_item_stands from public, anon;
 grant execute on function public.walk_item_stands to authenticated;
 
+-- The same for one problem: for a clip strip or wing stack, a walk must have found that problem itself.
+create function public.walk_issue_stands(p_spot uuid, p_key text, p_issue text, p_walk uuid default null) returns boolean
+language sql stable set search_path = '' as $$
+  select exists (
+    select 1 from public.walk_check_spots w
+    join public.walk_checks k on k.id = w.walk_check_id join public.walks x on x.id = k.walk_id
+    where w.spot_id = p_spot and k.check_key = p_key and x.id is distinct from p_walk
+      and (p_key not in ('clip_strips', 'wing_stacks') or p_issue in ('Clip strip', 'Wing stack') or p_issue = any (w.issues))
+      and not exists (select 1 from public.flags d
+        where d.spot_id = p_spot and d.place = 'walk:' || p_key and d.fixed_at > x.created_at)) $$;
+revoke execute on function public.walk_issue_stands from public, anon;
+grant execute on function public.walk_issue_stands to authenticated;
+
 -- When the walk that found something no longer has it, the next walk that saw it still open is the one that
 -- found it, so the item goes with that walk in turn. `p_marks` are "spot:check".
 create function public.pass_on_marks(p_marks text[], p_walk uuid) returns void
@@ -117,15 +133,14 @@ begin
       and not exists (select 1 from public.walk_checks k where k.walk_id = w.id and k.status <> 'not_checked')
     order by w.created_at desc limit 1;
     if found then
-      update public.walks set client_id = p_client, created_at = v_at where id = v_walk;
+      update public.walks set client_id = p_client, created_at = v_at, by_bay = true where id = v_walk;
     else
-      insert into public.walks (aisle_id, walked_on, created_at, client_id)
-      values (p_aisle, p_on, v_at, p_client) returning id into v_walk;
+      insert into public.walks (aisle_id, walked_on, created_at, client_id, by_bay)
+      values (p_aisle, p_on, v_at, p_client, true) returning id into v_walk;
     end if;
   else
-    select aisle_id, created_at into v_aisle, v_at from public.walks where id = p_walk for update;
+    select aisle_id, created_at, not by_bay into v_aisle, v_at, v_old_form from public.walks where id = p_walk for update;
     if not found then raise exception 'Walk not found'; end if;
-    v_old_form := not exists (select 1 from public.walk_spots where walk_id = p_walk);
   end if;
 
   select coalesce(array_agg(id), '{}') into v_spots from public.spots where aisle_id = v_aisle;
@@ -267,7 +282,7 @@ begin
     select g.id, min(x.created_at) as at from public.flags g join public.walks x on x.aisle_id = v_aisle and x.created_at > v_at
     where g.fixed_by = 'walk' and g.fixed_at = v_at and g.spot_id = any (v_spots) and (
       exists (select 1 from public.walk_spots s where s.walk_id = x.id and s.spot_id = g.spot_id)
-      or (not exists (select 1 from public.walk_spots s where s.walk_id = x.id)
+      or (not x.by_bay
         and exists (select 1 from public.walk_checks k where k.walk_id = x.id
           and g.place = 'walk:' || k.check_key and k.status in ('ok', 'na'))))
     group by g.id
@@ -300,11 +315,7 @@ begin
   insert into public.flags (spot_id, place, issues, note, created_at)
   select g.spot_id, a->>'place', array_agg(distinct i), max(coalesce(a->>'note', '')), min((a->>'created_at')::timestamptz)
   from gone g, jsonb_array_elements(g.absorbed) a, jsonb_array_elements_text(a->'issues') i
-  where g.fixed_at is null and public.walk_item_stands(g.spot_id, substr(a->>'place', 6), p_walk)
-    -- For a clip strip or wing stack, only the problems a walk still there found.
-    and (a->>'place' not in ('walk:clip_strips', 'walk:wing_stacks') or i in ('Clip strip', 'Wing stack') or exists (
-      select 1 from public.walk_check_spots w join public.walk_checks k on k.id = w.walk_check_id
-      where w.spot_id = g.spot_id and k.check_key = substr(a->>'place', 6) and i = any (w.issues)))
+  where g.fixed_at is null and public.walk_issue_stands(g.spot_id, substr(a->>'place', 6), i, p_walk)
   group by g.spot_id, a->>'place'
   on conflict (spot_id, place) where fixed_at is null do update set
     issues = (select array_agg(distinct x) from unnest(public.flags.issues || excluded.issues) x);

@@ -54,11 +54,13 @@ export async function absorbWalkItems(supabase: SupabaseClient, flag: string, sp
   for (const a of given) await giveBack(supabase, spot, a);
 }
 
-/** Puts back a walk's own item, if a walk that found it is still there. */
+/** Puts back on a walk's own item each problem that a walk still there found. */
 async function giveBack(supabase: SupabaseClient, spot: string, a: Absorbed) {
-  const { data: stands } = await supabase.rpc("walk_item_stands", { p_spot: spot, p_key: a.place.slice(5), p_walk: "00000000-0000-0000-0000-000000000000" });
-  if (!stands) return;
+  const found = await Promise.all(a.issues.map(async (issue) =>
+    (await supabase.rpc("walk_issue_stands", { p_spot: spot, p_key: a.place.slice(5), p_issue: issue })).data === true));
+  const issues = a.issues.filter((_, i) => found[i]);
+  if (!issues.length) return;
   const { data: open } = await supabase.from("flags").select("id, issues").eq("spot_id", spot).eq("place", a.place).is("fixed_at", null).maybeSingle();
-  if (open) await supabase.from("flags").update({ issues: [...new Set([...open.issues, ...a.issues])] }).eq("id", open.id);
-  else await supabase.from("flags").insert({ spot_id: spot, ...a });
+  if (open) await supabase.from("flags").update({ issues: [...new Set([...open.issues, ...issues])] }).eq("id", open.id);
+  else await supabase.from("flags").insert({ spot_id: spot, ...a, issues });
 }
