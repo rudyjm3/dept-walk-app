@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "@/components/Link";
 import { Tags } from "@/components/Tags";
 import { reopenItem } from "@/app/open/actions";
 import { SubmitButton } from "@/components/SubmitButton";

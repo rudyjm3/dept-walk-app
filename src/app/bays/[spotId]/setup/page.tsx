@@ -1,5 +1,5 @@
 import { SubmitButton } from "@/components/SubmitButton";
-import Link from "next/link";
+import { Link } from "@/components/Link";
 import { Back } from "@/components/Back";
 import { StripMark } from "@/components/Marks";
 import { fixtureConflicts } from "@/lib/fixtures";
@@ -8,12 +8,12 @@ import { Notice } from "@/components/Notice";
 import { ScanRow } from "@/components/ScanRow";
 import { loadBay } from "@/lib/bay-data";
 import { spotCode } from "@/lib/spots";
-import { requireUser } from "@/lib/supabase/server";
+import { pageUser } from "@/lib/supabase/server";
 import { addStrip, removeFixture, saveBayShelves } from "../../actions";
 
 export default async function BaySetup({ params, searchParams }: PageProps<"/bays/[spotId]/setup">) {
   const { spotId } = await params;
-  const supabase = await requireUser();
+  const supabase = await pageUser();
   const { spot, strips, stacks, types, mappedColor } = await loadBay(supabase, spotId);
   const { error } = await searchParams;
   const code = spotCode(spot.aisles.label, spot.kind, spot.num);

@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import Link from "next/link";
+import { Link } from "@/components/Link";
 import { notFound } from "next/navigation";
 import { AisleMap } from "@/components/AisleMap";
 import { BayLinks } from "@/components/BayLinks";
@@ -17,42 +17,46 @@ import { OpenList } from "@/components/OpenList";
 import { STACK_COLUMNS, STRIP_COLUMNS, type Flag, type Stack, type Strip, type WingType } from "@/lib/fixtures";
 import { AUDIT_PLACE, loadDoneItems, loadOpenItems } from "@/lib/open-items";
 import { sortSpots, type Spot } from "@/lib/spots";
-import { requireUser } from "@/lib/supabase/server";
+import { pageUser } from "@/lib/supabase/server";
 
 export default async function MapPage({ params, searchParams }: PageProps<"/aisles/[id]">) {
   const { id } = await params;
-  const supabase = await requireUser();
-  const { data: aisle } = await supabase.from("aisles")
-    .select("id, department_id, label, bay_count, layout, walkthrough_side, walkthrough_after").eq("id", id).eq("active", true).maybeSingle();
+  const supabase = await pageUser();
+  const [{ data: aisle }, { data: spotRows, error }, types, items, done] = await Promise.all([
+    supabase.from("aisles")
+      .select("id, department_id, label, bay_count, layout, walkthrough_side, walkthrough_after").eq("id", id).eq("active", true).maybeSingle(),
+    supabase.from("spots")
+      .select("id, kind, num, overhead_shelves, selling_shelves, other_department").eq("aisle_id", id).eq("active", true),
+    supabase.from("wing_stack_types").select("id, name, color"),
+    loadOpenItems(supabase, { aisle: id }),
+    loadDoneItems(supabase, { aisle: id }),
+  ]);
   if (!aisle) notFound();
-  const { data: spotRows, error } = await supabase.from("spots")
-    .select("id, kind, num, overhead_shelves, selling_shelves, other_department").eq("aisle_id", id).eq("active", true);
   if (error) throw new Error(error.message);
   const spots = sortSpots((spotRows ?? []) as Spot[]);
   // The left side of an aisle is the next rack over, so its end caps belong to the next aisle.
   const nextLabel = /^\d+$/.test(aisle.label) ? String(Number(aisle.label) + 1) : null;
-  const next = nextLabel && aisle.layout === "odd_even"
-    ? (await supabase.from("aisles").select("label, spots(id, kind, num, overhead_shelves, selling_shelves, active, other_department)")
-        .eq("department_id", aisle.department_id).eq("label", nextLabel).eq("active", true).maybeSingle()).data
-    : null;
+  const [all, next] = await Promise.all([
+    loadWalkthroughs(supabase, aisle.department_id),
+    nextLabel && aisle.layout === "odd_even"
+      ? supabase.from("aisles").select("label, spots(id, kind, num, overhead_shelves, selling_shelves, active, other_department)")
+          .eq("department_id", aisle.department_id).eq("label", nextLabel).eq("active", true).maybeSingle().then((r) => r.data)
+      : null,
+  ]);
   const nextCaps = next
     ? (next.spots as (Spot & { active: boolean })[]).filter((s) => s.kind === "end_cap" && s.active)
     : [];
 
   // The next rack's end caps are drawn here too, so their clip strips and wing stacks are needed.
   const ids = [...spots, ...nextCaps].map((s) => s.id);
-  const [strips, stacks, types, flags] = await Promise.all([
+  const [strips, stacks, flags] = await Promise.all([
     supabase.from("clip_strips").select(STRIP_COLUMNS).in("spot_id", ids).eq("active", true),
     supabase.from("wing_stacks").select(STACK_COLUMNS).in("spot_id", ids).eq("active", true).order("id"),
-    supabase.from("wing_stack_types").select("id, name, color"),
     supabase.from("flags").select("spot_id, place").in("spot_id", ids).neq("place", AUDIT_PLACE).is("fixed_at", null),
   ]);
   const failed = strips.error ?? stacks.error ?? types.error ?? flags.error;
   if (failed) throw new Error(failed.message);
   const wingTypes = (types.data ?? []) as WingType[];
-  const items = await loadOpenItems(supabase, { aisle: aisle.id });
-  const done = await loadDoneItems(supabase, { aisle: aisle.id });
-  const all = await loadWalkthroughs(supabase, aisle.department_id);
   // Back to back racks: the odd side backs onto the aisle one lower, the even side onto the next one up.
   const backs = (step: number) => aisle.layout === "odd_even" && /^\d+$/.test(aisle.label)
     ? all.find((a) => a.label === String(Number(aisle.label) + step))?.label : undefined;

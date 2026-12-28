@@ -1,5 +1,5 @@
 import { SubmitButton } from "@/components/SubmitButton";
-import Link from "next/link";
+import { Link } from "@/components/Link";
 import { notFound } from "next/navigation";
 import { Back } from "@/components/Back";
 import { deleteWalk } from "@/app/walk/actions";
@@ -12,7 +12,7 @@ import { CHECKS, STATUS_LABEL, type Status } from "@/lib/checks";
 import { shortDate } from "@/lib/dates";
 import { inBayOrder, loadBayViewItems, loadDoneItems, loadEarlierOpen, loadOpenItems } from "@/lib/open-items";
 import { sortSpots, spotCode, type SpotKind } from "@/lib/spots";
-import { requireUser } from "@/lib/supabase/server";
+import { pageUser } from "@/lib/supabase/server";
 
 type WalkRow = {
   walked_on: string;
@@ -27,7 +27,7 @@ type WalkRow = {
 
 export default async function WalkSummary({ params, searchParams }: PageProps<"/walks/[id]">) {
   const { id } = await params;
-  const supabase = await requireUser();
+  const supabase = await pageUser();
   const { data } = await supabase
     .from("walks")
     .select("walked_on, aisles(id, label), walk_checks(check_key, status, note, walk_check_spots(spots(id, kind, num)))")
@@ -37,10 +37,14 @@ export default async function WalkSummary({ params, searchParams }: PageProps<"/
   const walk = data as unknown as WalkRow;
   const { saved, error } = await searchParams;
   // Everything still open in the aisle, however it was flagged, as under the map.
-  const items = inBayOrder(await loadOpenItems(supabase, { aisle: walk.aisles.id }), true);
-  const done = await loadDoneItems(supabase, { aisle: walk.aisles.id });
-  const marked = inBayOrder(await loadBayViewItems(supabase, walk.aisles.id, walk.walked_on));
-  const earlier = await loadEarlierOpen(supabase, walk.aisles.id);
+  const [open, done, marks, earlier] = await Promise.all([
+    loadOpenItems(supabase, { aisle: walk.aisles.id }),
+    loadDoneItems(supabase, { aisle: walk.aisles.id }),
+    loadBayViewItems(supabase, walk.aisles.id, walk.walked_on),
+    loadEarlierOpen(supabase, walk.aisles.id),
+  ]);
+  const items = inBayOrder(open, true);
+  const marked = inBayOrder(marks);
   const found = CHECKS.flatMap((c) => {
     const row = walk.walk_checks.find((r) => r.check_key === c.key);
     return row ? [{ ...row, label: c.label }] : [];

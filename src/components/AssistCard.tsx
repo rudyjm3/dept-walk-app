@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "@/components/Link";
 import { weekEnds } from "@/lib/dates";
 import { inPeriod } from "@/lib/periods";
 import { byWeek, GOAL, rateOver, sum, totalsOver, type AssocWeek, type DeptWeek } from "@/lib/week-stats";

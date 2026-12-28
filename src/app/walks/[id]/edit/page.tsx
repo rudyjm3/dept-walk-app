@@ -5,7 +5,7 @@ import { WalkForm, type Entry } from "@/components/WalkForm";
 import { checksFor } from "@/lib/checks";
 import { shortDate } from "@/lib/dates";
 import { sortSpots, spotCode, type Spot } from "@/lib/spots";
-import { requireUser } from "@/lib/supabase/server";
+import { pageUser } from "@/lib/supabase/server";
 
 type WalkRow = {
   walked_on: string;
@@ -15,7 +15,7 @@ type WalkRow = {
 
 export default async function EditWalk({ params, searchParams }: PageProps<"/walks/[id]/edit">) {
   const { id } = await params;
-  const supabase = await requireUser();
+  const supabase = await pageUser();
   const { data } = await supabase
     .from("walks")
     .select("walked_on, aisles(id, label, layout, has_clip_strips), walk_checks(check_key, status, note, walk_check_spots(spot_id))")

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "@/components/Link";
 import { Fragment } from "react";
 import { CUT_FEET, FEET, rackCaps, rackFeet, sectionFeet, type Block, type MapAisle, type Row } from "@/lib/dept-map";
 import { fixtureConflicts, textOn, type Stack, type Strip, type WingType } from "@/lib/fixtures";
@@ -173,7 +173,7 @@ export function DepartmentMap({ blocks, strips, stacks, types, flags, mappedColo
   };
 
   return (
-    <div className="overflow-x-auto px-2.5 pb-2">
+    <div className="relative overflow-x-auto px-2.5 pb-2">
       <div className="flex min-w-max flex-col gap-1">
         {blocks.map((b, i) => b.type === "walkway" ? (
           <div key={i} className="flex items-center gap-3 rounded bg-shade px-3 py-3">

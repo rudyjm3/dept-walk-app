@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "@/components/Link";
 import { notFound, redirect } from "next/navigation";
 import { Back } from "@/components/Back";
 import { DoneRow } from "@/components/DoneList";
@@ -8,13 +8,13 @@ import { getDepartments } from "@/lib/department";
 import { doneWeeks, WEEKS_KEPT } from "@/lib/done-weeks";
 import { loadDoneTimes, loadDoneWeek, type DoneScope } from "@/lib/open-items";
 import { spotCode, type SpotKind } from "@/lib/spots";
-import { requireUser } from "@/lib/supabase/server";
+import { pageUser } from "@/lib/supabase/server";
 
 const UUID = /^[0-9a-f-]{36}$/;
 
 /** Completed items week by week, for a department, an aisle, a bay or the bear tag audit. */
 export default async function Done({ searchParams }: PageProps<"/done">) {
-  const supabase = await requireUser();
+  const supabase = await pageUser();
   const query = await searchParams;
   const id = (name: "aisle" | "spot") => { const v = query[name]; return typeof v === "string" && UUID.test(v) ? v : null; };
   const [aisle, spot, audit] = [id("aisle"), id("spot"), query.audit === "1"];

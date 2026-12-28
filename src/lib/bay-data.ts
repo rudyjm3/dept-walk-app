@@ -9,18 +9,21 @@ export type BaySpot = Spot & { aisles: AisleShape & { id: string; department_id:
 
 /** One bay or cap with what hangs on it. */
 export async function loadBay(supabase: SupabaseClient, spotId: string) {
-  const { data: spot } = await supabase.from("spots")
-    .select("id, kind, num, overhead_shelves, selling_shelves, other_department, aisles(id, department_id, label, bay_count, layout, walkthrough_side, walkthrough_after, has_clip_strips)")
-    .eq("id", spotId).eq("active", true).maybeSingle();
-  if (!spot || spot.other_department) notFound();
-  const aisle = (spot as unknown as BaySpot).aisles;
-  const [strips, stacks, types, others] = await Promise.all([
+  const [{ data: spot }, strips, stacks, types] = await Promise.all([
+    supabase.from("spots")
+      .select("id, kind, num, overhead_shelves, selling_shelves, other_department, aisles(id, department_id, label, bay_count, layout, walkthrough_side, walkthrough_after, has_clip_strips)")
+      .eq("id", spotId).eq("active", true).maybeSingle(),
     supabase.from("clip_strips").select(STRIP_COLUMNS).eq("spot_id", spotId).eq("active", true),
     supabase.from("wing_stacks").select(STACK_COLUMNS).eq("spot_id", spotId).eq("active", true).order("id"),
     supabase.from("wing_stack_types").select("id, name, color").order("name"),
-    loadWalkthroughs(supabase, aisle.department_id),
   ]);
-  const failed = strips.error ?? stacks.error ?? types.error;
+  if (!spot || spot.other_department) notFound();
+  const aisle = (spot as unknown as BaySpot).aisles;
+  const [others, aisleSpots] = await Promise.all([
+    loadWalkthroughs(supabase, aisle.department_id),
+    supabase.from("spots").select("id, kind, num, other_department").eq("aisle_id", aisle.id).eq("active", true),
+  ]);
+  const failed = strips.error ?? stacks.error ?? types.error ?? aisleSpots.error;
   if (failed) throw new Error(failed.message);
   const wingTypes = (types.data ?? []) as WingType[];
   return {
@@ -29,6 +32,8 @@ export async function loadBay(supabase: SupabaseClient, spotId: string) {
     /** Normally one; more than one means two were put in the same bay. */
     stacks: (stacks.data ?? []) as Stack[],
     types: wingTypes,
+    /** Every bay and cap of its aisle, for the links to the ones either side. */
+    aisleSpots: aisleSpots.data ?? [],
     mappedColor: wingTypes.find((t) => t.name.startsWith("CMAP"))?.color ?? "#1d4ed8",
   };
 }

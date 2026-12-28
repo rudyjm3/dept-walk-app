@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "@/components/Link";
 import { notFound, redirect } from "next/navigation";
 import { Back } from "@/components/Back";
 import { Notice } from "@/components/Notice";
@@ -8,29 +8,29 @@ import { shortDate, today } from "@/lib/dates";
 import { findDayWalk } from "@/lib/day-walk";
 import { loadOpenItems } from "@/lib/open-items";
 import { sortSpots, spotCode, type Spot } from "@/lib/spots";
-import { requireUser } from "@/lib/supabase/server";
+import { pageUser } from "@/lib/supabase/server";
 
 export default async function Walk({ params, searchParams }: PageProps<"/walk/[aisleId]">) {
   const { aisleId } = await params;
-  const supabase = await requireUser();
-  const { data: aisle } = await supabase
-    .from("aisles")
-    .select("id, label, layout, has_clip_strips, assignments(role, end_date, associates(name))")
-    .eq("id", aisleId)
-    .eq("active", true)
-    .maybeSingle();
+  const supabase = await pageUser();
+  const [{ data: aisle }, { data }, todays, items, { data: last }] = await Promise.all([
+    supabase.from("aisles")
+      .select("id, label, layout, has_clip_strips, assignments(role, end_date, associates(name))")
+      .eq("id", aisleId).eq("active", true).maybeSingle(),
+    supabase.from("spots").select("id, kind, num, overhead_shelves, selling_shelves").eq("aisle_id", aisleId).eq("active", true).eq("other_department", ""),
+    findDayWalk(supabase, aisleId, today()),
+    loadOpenItems(supabase, { aisle: aisleId }),
+    supabase.from("walks").select("id, walked_on").eq("aisle_id", aisleId)
+      .order("created_at", { ascending: false }).limit(1).maybeSingle(),
+  ]);
   if (!aisle) notFound();
-  const { data } = await supabase.from("spots").select("id, kind, num, overhead_shelves, selling_shelves").eq("aisle_id", aisleId).eq("active", true).eq("other_department", "");
   const spots = sortSpots((data ?? []) as Spot[]);
   const open = (aisle.assignments as unknown as { role: string; end_date: string | null; associates: { name: string } }[])
     .filter((a) => !a.end_date);
   // One walk a day: once today's has answers, this opens it for changes.
-  const todays = await findDayWalk(supabase, aisle.id, today());
   if (todays?.answered) redirect(`/walks/${todays.id}/edit`);
   const names = (role: string) => open.filter((a) => a.role === role).map((a) => a.associates.name).join(", ") || "none";
-  const openCount = (await loadOpenItems(supabase, { aisle: aisle.id })).length;
-  const { data: last } = await supabase.from("walks").select("id, walked_on").eq("aisle_id", aisle.id)
-    .order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const openCount = items.length;
   const { error } = await searchParams;
 
   return (

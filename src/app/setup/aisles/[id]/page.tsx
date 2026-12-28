@@ -5,7 +5,7 @@ import { Notice } from "@/components/Notice";
 import { shareWalkthroughs } from "@/lib/layout";
 import { loadWalkthroughs } from "@/lib/walkthroughs";
 import { sortSpots, spotCode, type Spot } from "@/lib/spots";
-import { requireUser } from "@/lib/supabase/server";
+import { pageUser } from "@/lib/supabase/server";
 import { BulkSetup } from "@/components/BulkSetup";
 import { deleteAisle, saveAisle, saveShelves, setAisleActive } from "../../actions";
 
@@ -13,7 +13,7 @@ const SIDE_CAPS = ["front right", "front left", "far right", "far left"];
 
 export default async function EditAisle({ params, searchParams }: PageProps<"/setup/aisles/[id]">) {
   const { id } = await params;
-  const supabase = await requireUser();
+  const supabase = await pageUser();
   const { data: aisle } = await supabase.from("aisles").select("*").eq("id", id).maybeSingle();
   if (!aisle) notFound();
   const { data } = await supabase.from("spots").select("id, kind, num, overhead_shelves, selling_shelves, other_department").eq("aisle_id", id).eq("active", true);

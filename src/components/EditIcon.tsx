@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "@/components/Link";
 
 /** The one way into editing an open item, so the item's own text is not a hidden button. */
 export function EditIcon({ href, label }: { href: string; label: string }) {

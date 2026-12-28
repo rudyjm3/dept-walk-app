@@ -19,7 +19,18 @@ export async function createClient() {
   });
 }
 
-/** A client for a signed-in, unlocked user. Anyone else is sent to sign in. */
+/**
+ * For pages only. The proxy has just checked the PIN lock for this same request, so it is not asked
+ * again; and while locked the database returns nothing, whatever a page asks for.
+ */
+export async function pageUser() {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  if (!data?.claims) redirect("/login");
+  return supabase;
+}
+
+/** A client for a signed-in, unlocked user. Anyone else is sent to sign in. For actions and downloads. */
 export async function requireUser() {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();

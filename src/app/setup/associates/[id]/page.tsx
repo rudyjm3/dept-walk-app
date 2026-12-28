@@ -6,7 +6,7 @@ import { Notice } from "@/components/Notice";
 import { getDepartments } from "@/lib/department";
 import { FORMER, isFormer } from "@/lib/associates";
 import { sortAisles } from "@/lib/spots";
-import { requireUser } from "@/lib/supabase/server";
+import { pageUser } from "@/lib/supabase/server";
 import { deactivateAssociate, deleteAssociate, endAssignment, reactivateAssociate, renameAssociate } from "../../actions";
 
 type Aisle = {
@@ -18,17 +18,18 @@ type Aisle = {
 
 export default async function Associate({ params, searchParams }: PageProps<"/setup/associates/[id]">) {
   const { id } = await params;
-  const supabase = await requireUser();
-  const { list, current } = await getDepartments(supabase);
-  const { data: person } = await supabase.from("associates").select("id, name, active").eq("id", id).maybeSingle();
+  const supabase = await pageUser();
+  const [{ list, current }, { data: person }, { data, error: loadError }, { data: others }] = await Promise.all([
+    getDepartments(supabase),
+    supabase.from("associates").select("id, name, active").eq("id", id).maybeSingle(),
+    supabase.from("aisles")
+      .select("id, label, department_id, assignments(id, associate_id, role, end_date, associates(name))")
+      .eq("active", true),
+    supabase.from("associates").select("id, name").eq("active", true).neq("id", id).order("name"),
+  ]);
   if (!person || isFormer(person.name)) notFound();
-  const { data, error: loadError } = await supabase
-    .from("aisles")
-    .select("id, label, department_id, assignments(id, associate_id, role, end_date, associates(name))")
-    .eq("active", true);
   if (loadError) throw new Error(loadError.message);
   const aisles = sortAisles((data ?? []) as unknown as Aisle[]);
-  const { data: others } = await supabase.from("associates").select("id, name").eq("active", true).neq("id", id).order("name");
   const dept = (deptId: string) => list.find((d) => d.id === deptId)?.number ?? "";
 
   const mine = aisles.flatMap((a) => a.assignments

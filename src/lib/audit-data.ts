@@ -16,9 +16,10 @@ export async function loadAudit(supabase: SupabaseClient, department: string, we
   // Tag problems found this week, open or already fixed, so an aisle can say "1 of 2 fixed".
   const ids = rows.flatMap((a) => a.spots.map((s) => s.id));
   const found = new Map<string, { open: boolean; fresh: boolean }>();
-  for (let i = 0; i < ids.length; i += 200) {
-    const { data: flags, error: flagError } = await supabase.from("flags").select("spot_id, fixed_at, created_at")
-      .eq("place", AUDIT_PLACE).or(`created_at.gte.${week}T00:00:00Z,fixed_at.is.null`).in("spot_id", ids.slice(i, i + 200));
+  const batches = Array.from({ length: Math.ceil(ids.length / 200) }, (_, i) => ids.slice(i * 200, (i + 1) * 200));
+  const results = await Promise.all(batches.map((batch) => supabase.from("flags").select("spot_id, fixed_at, created_at")
+    .eq("place", AUDIT_PLACE).or(`created_at.gte.${week}T00:00:00Z,fixed_at.is.null`).in("spot_id", batch)));
+  for (const { data: flags, error: flagError } of results) {
     if (flagError) throw new Error(flagError.message);
     // Re-marking a bay keeps its older open flag, so open flags from before count too; a bay is
     // fixed only when none of its flags is still open.

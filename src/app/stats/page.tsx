@@ -4,14 +4,14 @@ import { DepartmentSwitcher } from "@/components/DepartmentSwitcher";
 import { Notice } from "@/components/Notice";
 import { addDays, shortDate, today, workWeek } from "@/lib/dates";
 import { getDepartments } from "@/lib/department";
-import { requireUser } from "@/lib/supabase/server";
+import { pageUser } from "@/lib/supabase/server";
 import type { AssocWeek, DeptWeek } from "@/lib/week-stats";
 import { saveStats } from "./actions";
 
 type Person = { associate_id: string; associates: { name: string; active: boolean } };
 
 export default async function Stats({ searchParams }: PageProps<"/stats">) {
-  const supabase = await requireUser();
+  const supabase = await pageUser();
   const { list, current } = await getDepartments(supabase);
   const { week: raw, error } = await searchParams;
   const lastWeek = addDays(workWeek(today()).start, -7);

@@ -1,5 +1,5 @@
 import { SubmitButton } from "@/components/SubmitButton";
-import Link from "next/link";
+import { Link } from "@/components/Link";
 import { Fragment } from "react";
 import { Back } from "@/components/Back";
 import { NoteBox, SaveProblem, TagNumber } from "@/components/AuditFields";
@@ -13,23 +13,25 @@ import { addDays, shortDate, today, workWeek } from "@/lib/dates";
 import { getDepartments } from "@/lib/department";
 import { loadAuditItems, loadDoneItems } from "@/lib/open-items";
 import { spotCode } from "@/lib/spots";
-import { requireUser } from "@/lib/supabase/server";
+import { pageUser } from "@/lib/supabase/server";
 import { markAisle, markSpot } from "./actions";
 
 export default async function Audit({ searchParams }: PageProps<"/audit">) {
-  const supabase = await requireUser();
+  const supabase = await pageUser();
   const { list, current } = await getDepartments(supabase);
   const { aisle: aisleId, spot: spotId, order: orderParam, error } = await searchParams;
   const order = auditOrder(orderParam);
   const o = order === "sides" ? "&order=sides" : "";
   const week = workWeek(today()).start;
-  const aisles = current ? await loadAudit(supabase, current.id, week) : [];
+  const [aisles, problems, completed] = current ? await Promise.all([
+    loadAudit(supabase, current.id, week),
+    loadAuditItems(supabase, current.id),
+    loadDoneItems(supabase, { department: current.id }, true),
+  ]) : [[], [], null];
   const aisle = aisles.find((a) => a.id === aisleId) ?? aisles.find((a) => a.checked < a.total) ?? aisles[0];
   const walk = aisle ? orderSpots(aisle.spots, order) : [];
   const spot = walk.find((s) => s.id === spotId) ?? walk.find((s) => !aisle!.marks.has(s.id)) ?? walk[0];
   const mark = spot && aisle.marks.get(spot.id);
-  const problems = current ? await loadAuditItems(supabase, current.id) : [];
-  const completed = current ? await loadDoneItems(supabase, { department: current.id }, true) : null;
   const done = aisles.filter((a) => a.checked === a.total).length;
 
   return (

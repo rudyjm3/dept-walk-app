@@ -8,10 +8,10 @@ import { SWITCHES } from "@/lib/switches";
 import { addDays, shortDate, today, workWeek } from "@/lib/dates";
 import { getDepartments } from "@/lib/department";
 import { loadReport, reportPeople } from "@/lib/report-data";
-import { requireUser } from "@/lib/supabase/server";
+import { pageUser } from "@/lib/supabase/server";
 
 export default async function Report({ searchParams }: PageProps<"/report">) {
-  const supabase = await requireUser();
+  const supabase = await pageUser();
   const { list, current } = await getDepartments(supabase);
   const query = await searchParams;
   const thisWeek = workWeek(today()).start;

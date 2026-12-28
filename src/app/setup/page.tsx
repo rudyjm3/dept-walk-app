@@ -2,7 +2,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { Back } from "@/components/Back";
 import { Notice } from "@/components/Notice";
 import { getDepartments, type Department } from "@/lib/department";
-import { requireUser } from "@/lib/supabase/server";
+import { pageUser } from "@/lib/supabase/server";
 import { saveDepartment } from "./actions";
 
 function DepartmentForm({ d }: { d?: Department }) {
@@ -20,7 +20,7 @@ function DepartmentForm({ d }: { d?: Department }) {
 }
 
 export default async function Departments({ searchParams }: PageProps<"/setup">) {
-  const supabase = await requireUser();
+  const supabase = await pageUser();
   const { list } = await getDepartments(supabase);
   const { error } = await searchParams;
   return (
