@@ -72,7 +72,7 @@ describe("a walk against what is already open", () => {
 describe("what a walk saves", () => {
   it("records tags, what is still open and what was fixed, only for bays looked at", () => {
     const sent = toSend(walk({ seen: [A], tags: { [A]: { clean: [] } }, notes: { [A]: " wipe shelf " }, fixed: ["f1", "note:clean"], note: "Lights out" }), stops, open);
-    expect(sent.bays).toEqual([{ spot: A, note: "wipe shelf", tags: [{ key: "clean", issues: [] }, { key: "clip_strips", issues: [], open: true }] }]);
+    expect(sent.bays).toEqual([{ spot: A, note: "wipe shelf", tags: [{ key: "clean", issues: [] }, { key: "clip_strips", issues: ["Needs filling"], open: true }] }]);
     expect(sent).toMatchObject({ fixed: ["f1"], fixedNotes: ["clean"], openNotes: [], note: "Lights out" });
     const rows = bayWalkRows(sent)!;
     const status = (key: string) => rows.p_checks.find((c) => c.key === key)?.status;

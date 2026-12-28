@@ -113,10 +113,13 @@ export function toSend(walk: BayWalk, stops: WalkStop[], open: WalkOpen[]): Sent
   return {
     bays: stops.filter((s) => looked(walk, s.id) || open.some((o) => o.spot === s.id && walk.fixed.includes(o.id))).map((s) => {
       const mine = walk.tags[s.id] ?? {};
-      const carried = new Set(stillOpen(open, walk, s.id).flatMap((o) => o.keys).filter((k) => !(k in mine)));
+      const still = stillOpen(open, walk, s.id);
+      const carried = new Set(still.flatMap((o) => o.keys).filter((k) => !(k in mine)));
+      // What exactly is still wrong with a clip strip or wing stack.
+      const problems = (k: string) => [...new Set(still.filter((o) => o.keys.includes(k)).flatMap((o) => o.subs))].filter((i) => walkTag(k)?.issues?.includes(i));
       return {
         spot: s.id, note: (walk.notes[s.id] ?? "").trim(),
-        tags: [...Object.entries(mine).map(([k, issues]) => ({ key: k, issues })), ...[...carried].map((k) => ({ key: k, issues: [], open: true }))],
+        tags: [...Object.entries(mine).map(([k, issues]) => ({ key: k, issues })), ...[...carried].map((k) => ({ key: k, issues: problems(k), open: true }))],
       };
     }),
     fixed: walk.fixed.filter((id) => !id.startsWith(NOTE)),

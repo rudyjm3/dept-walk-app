@@ -38,8 +38,8 @@ alter table public.flags add column open_since timestamptz;
 alter table public.flags add column skus jsonb not null default '[]'
   check (jsonb_typeof(skus) = 'array' and jsonb_array_length(skus) <= 20);
 
--- Everything wrong with a bay's clip strip or wing stack, from every walk that tagged it since it was last
--- done. What bay view marked on the exact strip or stack is left out: that item has it, or it was fixed there
+-- Everything wrong with a bay's clip strip or wing stack, from every walk that tagged or carried it since it
+-- was last done. What bay view marked on the exact strip or stack is left out: that item has it, or it was fixed there
 -- since. Null for any other tag, which is its own name.
 create function public.walk_item_issues(p_spot uuid, p_key text) returns text[]
 language sql stable set search_path = '' as $$
@@ -48,7 +48,7 @@ language sql stable set search_path = '' as $$
   from public.walk_check_spots w
   join public.walk_checks k on k.id = w.walk_check_id join public.walks x on x.id = k.walk_id
   cross join lateral unnest(w.issues) i
-  where w.spot_id = p_spot and k.check_key = p_key and not w.carried
+  where w.spot_id = p_spot and k.check_key = p_key
     and not exists (select 1 from public.flags d
       where d.spot_id = p_spot and d.place = 'walk:' || p_key and d.fixed_at > x.created_at)
     and not exists (select 1 from public.flags b
@@ -193,6 +193,12 @@ begin
         and d.fixed_by is distinct from 'walk' and d.fixed_at > v_at)
       or exists (select 1 from public.walk_spots s join public.walks l on l.id = s.walk_id
         where s.spot_id = r.spot and l.created_at > v_at);
+    -- What bay view has at its exact place, open or fixed since the walk, is not added a second time.
+    select coalesce(array_agg(i), '{}') into v_issues from unnest(v_issues) i
+    where not exists (select 1 from public.flags b
+      where b.spot_id = r.spot and (b.fixed_at is null or b.fixed_at > v_at) and i = any (b.issues)
+        and b.place like case r.key when 'clip_strips' then 'strip:%' when 'wing_stacks' then 'stack:%' else 'shelf:%' end);
+    continue when v_issues = '{}';
     insert into public.flags (spot_id, place, issues, note, created_at)
     values (r.spot, 'walk:' || r.key, v_issues, r.note, case when p_walk is null then v_at else now() end)
     on conflict (spot_id, place) where fixed_at is null do update set
