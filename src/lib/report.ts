@@ -92,15 +92,18 @@ export function helpFirst(items: (OpenItem & { repeat: boolean })[], limit: numb
   return [...items].sort((a, b) => weight(a) - weight(b)).slice(0, limit);
 }
 
+function progress(a: ReportAisle) {
+  const carried = a.items.filter((i) => i.carried).length;
+  const repeats = a.items.filter((i) => i.repeat).length;
+  return `${a.fixed} fixed, ${a.added} new, ${repeats} repeat still open${carried ? `, ${carried} still open from earlier weeks` : ""}`;
+}
+
 function mainBlocks(a: ReportAisle, byBay: boolean): Block[] {
   const safety = a.items.filter((i) => i.safety);
   const rest = a.items.filter((i) => !i.safety);
-  const carried = a.items.filter((i) => i.carried).length;
-  const repeats = a.items.filter((i) => i.repeat).length;
   const blocks: Block[] = [];
   if (safety.length) blocks.push({ heading: "Safety", entries: toFix(safety, byBay), danger: true });
   blocks.push({ heading: "To fix", entries: rest.length ? toFix(rest, byBay) : plain("Nothing open.") });
-  blocks.push({ heading: "Progress during the week", entries: plain(`${a.fixed} fixed, ${a.added} new, ${repeats} repeat still open${carried ? `, ${carried} still open from earlier weeks` : ""}`) });
   const s = a.sales;
   if (s) {
     const ranks: Rank[] = ["top", "bottom"];
@@ -163,7 +166,14 @@ export function buildPage(input: {
     heading: "",
     entries: mine.some(([, r]) => r) ? [] : plain("Nothing entered for last week."),
     stats: mine.flatMap(([label, r]) => (r ? [{ label, value: r.value.toLocaleString("en-US"), place: `${r.place} in the department` }] : [])),
-  }, ...main.flatMap((a) => mainBlocks(a, byBay))];
+  }];
+  // With several main aisles, each line says which one it is about.
+  if (main.length) blocks.push({
+    group: "Progress during the week",
+    heading: "",
+    entries: plain(...main.map((a) => (main.length > 1 ? `${aisleName(a.label)}: ${progress(a)}` : progress(a)))),
+  });
+  blocks.push(...main.flatMap((a) => mainBlocks(a, byBay)));
   const help = support.map((a) => helpBlock(a, support.length > 1 ? 2 : 3, byBay));
   if (help.length) help[0].group = "Also help with";
   blocks.push(...help);
