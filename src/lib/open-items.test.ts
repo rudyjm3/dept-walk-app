@@ -66,11 +66,6 @@ describe("items in bay order", () => {
   it("keeps the order of items for the same bay", () => {
     expect(ids(inBayOrder([item("a", "bay", 8), item("b", "bay", 5), item("c", "bay", 8)]))).toEqual(["b", "a", "c"]);
   });
-  it("leads with safety items only when asked", () => {
-    const list = [item("b3", "bay", 3), item("b9", "bay", 9, true)];
-    expect(ids(inBayOrder(list))).toEqual(["b3", "b9"]);
-    expect(ids(inBayOrder(list, true))).toEqual(["b9", "b3"]);
-  });
 });
 
 describe("walk flags still open from other walks", () => {

@@ -2,6 +2,7 @@ import { Link } from "@/components/Link";
 import { Tags } from "@/components/Tags";
 import { reopenItem } from "@/app/open/actions";
 import { SubmitButton } from "@/components/SubmitButton";
+import { groupByBay } from "@/lib/bay-order";
 import { stamp } from "@/lib/dates";
 import { DONE_LIMIT, type DoneItem, type DoneItems } from "@/lib/open-items";
 
@@ -19,9 +20,9 @@ export function DoneList({ done, back }: { done: DoneItems; back: string }) {
         <details>
           <summary className="min-h-11 cursor-pointer content-center font-semibold">Completed this week ({done.total})</summary>
           {done.total > done.items.length && (
-            <p className="muted">The latest {DONE_LIMIT} are shown. <Link href={done.history} className="font-semibold text-brand underline">See all {done.total}</Link></p>
+            <p className="muted">Only the latest {DONE_LIMIT} are here. <Link href={done.history} className="font-semibold text-brand underline">See all {done.total}</Link></p>
           )}
-          {done.items.map((i) => <DoneRow key={i.key} item={i} back={back} />)}
+          <DoneRows items={done.items} back={back} />
         </details>
       ) : <p className="font-semibold">Nothing completed yet this week</p>}
       {done.earlier > 0 && (
@@ -33,10 +34,20 @@ export function DoneList({ done, back }: { done: DoneItems; back: string }) {
   );
 }
 
-export function DoneRow({ item: i, back }: { item: DoneItem; back: string }) {
+/** Completed items with each bay's together, lowest bay first. */
+export function DoneRows({ items, back }: { items: DoneItem[]; back: string }) {
+  return groupByBay(items).map((g) => (
+    <section key={g.where} className="mt-2 border-t border-line pt-2">
+      <h3 className="font-display text-xl font-bold leading-tight">{g.where}</h3>
+      {g.items.map((i) => <DoneRow key={i.key} item={i} back={back} />)}
+    </section>
+  ));
+}
+
+function DoneRow({ item: i, back }: { item: DoneItem; back: string }) {
   const body = (
     <>
-      <strong>{i.where}</strong>{i.retired && <span className="muted"> · no longer on the aisle</span>}
+      {i.retired && <span className="muted">No longer on the aisle</span>}
       <span className="my-1 flex flex-wrap items-center gap-1.5">
         <Tags tags={i.tags} />
         {(i.place || i.note) && <span className="muted">{[i.place, i.note].filter(Boolean).join(" · ")}</span>}
@@ -44,7 +55,7 @@ export function DoneRow({ item: i, back }: { item: DoneItem; back: string }) {
     </>
   );
   return (
-    <div className="mt-2 flex flex-col gap-1 border-t border-line pt-2">
+    <div className="flex flex-col gap-1 pt-1.5 [&+&]:mt-2 [&+&]:border-t [&+&]:border-dashed [&+&]:border-line">
       {i.retired ? <div>{body}</div> : <Link href={i.href ?? `/bays/${i.spotId}`}>{body}</Link>}
       {i.canUndo && (
         <form action={reopenItem}>

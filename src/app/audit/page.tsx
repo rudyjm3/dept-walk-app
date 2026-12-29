@@ -12,7 +12,7 @@ import { AUDIT_ISSUES, auditOrder, nextUnchecked, orderSpots } from "@/lib/audit
 import { loadAudit } from "@/lib/audit-data";
 import { addDays, shortDate, today, workWeek } from "@/lib/dates";
 import { getDepartments } from "@/lib/department";
-import { inAisleBayOrder, loadAuditItems, loadDoneItems } from "@/lib/open-items";
+import { loadAuditItems, loadDoneItems } from "@/lib/open-items";
 import { spotCode } from "@/lib/spots";
 import { pageUser } from "@/lib/supabase/server";
 import { markAisle, markSpot } from "./actions";
@@ -165,7 +165,7 @@ export default async function Audit({ searchParams }: PageProps<"/audit">) {
       {problems.length > 0 && (
         <section className="flex flex-col gap-2.5 pt-2">
           <h2>Tag problems to fix: {problems.length}</h2>
-          <OpenList items={inAisleBayOrder(problems)} byBay />
+          <OpenList items={problems} />
         </section>
       )}
       {completed && <DoneList done={completed} back="/audit" />}

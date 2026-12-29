@@ -41,13 +41,12 @@ export default async function WalkSummary({ params, searchParams }: PageProps<"/
   const walk = data as unknown as WalkRow;
   const { saved, error } = await searchParams;
   // Everything still open in the aisle, however it was flagged, as under the map.
-  const [open, done, marks, earlier] = await Promise.all([
+  const [items, done, marks, earlier] = await Promise.all([
     loadOpenItems(supabase, { aisle: walk.aisles.id }),
     loadDoneItems(supabase, { aisle: walk.aisles.id }),
     loadBayViewItems(supabase, walk.aisles.id, walk.walked_on),
     loadEarlierOpen(supabase, walk.aisles.id),
   ]);
-  const items = inBayOrder(open, true);
   const marked = inBayOrder(marks);
   const found = CHECKS.flatMap((c) => {
     const row = walk.walk_checks.find((r) => r.check_key === c.key);
@@ -101,7 +100,7 @@ export default async function WalkSummary({ params, searchParams }: PageProps<"/
       <section className="flex flex-col gap-2.5 pt-1">
         <h2>Open in this aisle now: {items.length}</h2>
         <p className="muted">From this walk, earlier walks and bay view.</p>
-        {items.length > 0 && <OpenList items={items} byBay aisleShown />}
+        {items.length > 0 && <OpenList items={items} aisleShown />}
       </section>
       <DoneList done={done} back={`/walks/${id}`} />
       <h2>What this walk recorded</h2>

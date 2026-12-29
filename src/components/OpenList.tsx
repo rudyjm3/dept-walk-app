@@ -5,17 +5,16 @@ import { groupByBay } from "@/lib/bay-order";
 import { serverNow } from "@/lib/dates";
 import type { OpenItem } from "@/lib/open-items";
 
-/** Open items beside the bay they are at. `byBay` puts each bay's items together, lowest bay first. */
-export function OpenList({ items, byBay, aisleShown }: {
-  items: OpenItem[]; byBay?: boolean;
+/** Open items beside the bay they are at: each bay's items together, lowest bay first. */
+export function OpenList({ items, aisleShown }: {
+  items: OpenItem[];
   /** Under a heading for its aisle, a bay needs only its own number. */
   aisleShown?: boolean;
 }) {
   const loaded = serverNow();
-  const groups = byBay ? groupByBay(items) : items.map((i) => ({ where: i.where, items: [i] }));
   return (
     <div className="flex flex-col gap-2.5">
-      {groups.map((g) => (
+      {groupByBay(items).map((g) => (
         <BayBlock key={g.items[0].key} where={g.where} red={g.items.some((i) => i.safety)} short={aisleShown}>
           {g.items.map((i) => <Item key={i.key} item={i} loaded={loaded} />)}
         </BayBlock>

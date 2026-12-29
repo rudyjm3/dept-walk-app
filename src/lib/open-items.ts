@@ -182,13 +182,13 @@ export async function loadNoteDays(supabase: SupabaseClient, department: string)
 
 /**
  * Lowest bay first, then end caps, then side caps; a note for the whole aisle goes last.
- * Items for the same bay keep the order they came in. With `safetyFirst`, safety items lead.
+ * Items for the same bay keep the order they came in.
  */
 const bayCompare = (a: { kind?: SpotKind; num?: number }, b: { kind?: SpotKind; num?: number }) =>
   a.kind && b.kind ? compareSpots({ kind: a.kind, num: a.num ?? 0 }, { kind: b.kind, num: b.num ?? 0 }) : Number(!a.kind) - Number(!b.kind);
 
-export function inBayOrder<T extends { safety?: boolean; kind?: SpotKind; num?: number }>(items: T[], safetyFirst = false): T[] {
-  return [...items].sort((a, b) => (safetyFirst ? Number(!!b.safety) - Number(!!a.safety) : 0) || bayCompare(a, b));
+export function inBayOrder<T extends { kind?: SpotKind; num?: number }>(items: T[]): T[] {
+  return [...items].sort(bayCompare);
 }
 
 /** Aisle 9 before 10, and within an aisle lowest bay first, the same way as `inBayOrder`. */
@@ -295,8 +295,8 @@ async function doneItems(supabase: SupabaseClient, rows: DoneRow[]): Promise<Don
 }
 
 /**
- * What was completed this work week in a department, an aisle or one bay, newest first, with
- * counts of what came before. Aisle walk items, unless `audit` asks for the bear tag audit's own.
+ * What was completed this work week in a department, an aisle or one bay, lowest bay first,
+ * with counts of what came before. Aisle walk items, unless `audit` asks for the bear tag audit's own.
  */
 export async function loadDoneItems(supabase: SupabaseClient, where: DoneScope, audit = false): Promise<DoneItems> {
   const [column, value] = scopeOf(where);
@@ -317,7 +317,7 @@ export async function loadDoneItems(supabase: SupabaseClient, where: DoneScope, 
   const rows = (current.data ?? []) as unknown as DoneRow[];
   const scope = "spot" in where ? `?spot=${where.spot}` : "aisle" in where ? `?aisle=${where.aisle}` : audit ? "?audit=1" : "";
   return {
-    total: current.count ?? rows.length, items: await doneItems(supabase, rows),
+    total: current.count ?? rows.length, items: inAisleBayOrder(await doneItems(supabase, rows)),
     lastWeek: lastWeek.count ?? 0, earlier: earlier.count ?? 0, history: `/done${scope}`,
   };
 }

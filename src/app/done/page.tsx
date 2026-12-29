@@ -2,7 +2,7 @@ import { aisleName } from "@/lib/desk";
 import { Link } from "@/components/Link";
 import { notFound, redirect } from "next/navigation";
 import { Back } from "@/components/Back";
-import { DoneRow } from "@/components/DoneList";
+import { DoneRows } from "@/components/DoneList";
 import { Notice } from "@/components/Notice";
 import { addDays, shortDate, today, workWeek } from "@/lib/dates";
 import { getDepartments } from "@/lib/department";
@@ -72,7 +72,7 @@ export default async function Done({ searchParams }: PageProps<"/done">) {
           return (
             <section key={label} className="card">
               <h2>{aisleName(label)} <span className="muted">· {list.length} completed</span></h2>
-              {list.map((i) => <DoneRow key={i.key} item={i} back={link(open.start)} />)}
+              <DoneRows items={list} back={link(open.start)} />
             </section>
           );
         })}
