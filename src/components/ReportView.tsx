@@ -30,22 +30,21 @@ export function ReportView({ page, colors }: { page: ReportPage; colors: boolean
 }
 
 function Section({ block: b, colors }: { block: Block; colors: boolean }) {
+  if (b.stats?.length) {
+    return (
+      <dl className="grid grid-cols-2 gap-3">
+        {b.stats.map((s) => (
+          <div key={s.label} className="flex flex-col-reverse justify-end rounded bg-ground p-3.5">
+            <dt className="mt-1 text-[15px] leading-tight">{s.label}<span className="mt-0.5 block text-sm text-muted">{s.place}</span></dt>
+            <dd className="font-display text-5xl font-bold leading-none tabular-nums">{s.value}</dd>
+          </div>
+        ))}
+      </dl>
+    );
+  }
   return (
     <section className={`overflow-hidden rounded-lg border ${b.boxed ? "border-muted" : "border-line"} ${b.danger ? "text-danger" : ""}`}>
-      <h4 className={`border-l-4 px-2.5 py-1.5 font-bold ${b.danger ? "border-danger bg-danger-soft" : "border-brand bg-ground"}`}>{b.heading}</h4>
-      {!!b.stats?.length && (
-        <dl className="grid grid-cols-2 divide-x divide-line">
-          {b.stats.map((s) => (
-            <div key={s.label} className="flex flex-col justify-between px-2.5 py-3">
-              <dt className="text-sm font-bold">{s.label}</dt>
-              <dd>
-                <span className="block text-3xl font-bold leading-tight tabular-nums">{s.value}</span>
-                <span className="text-sm text-muted">{s.place}</span>
-              </dd>
-            </div>
-          ))}
-        </dl>
-      )}
+      {b.heading && <h4 className={`border-l-4 px-2.5 py-1.5 font-bold ${b.danger ? "border-danger bg-danger-soft" : "border-brand bg-ground"}`}>{b.heading}</h4>}
       <div className="divide-y divide-line px-2.5">
         {b.entries.map((e, i) => (
           <div key={i} className="flex gap-2 py-2 text-sm">

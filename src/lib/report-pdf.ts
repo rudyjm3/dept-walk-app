@@ -132,10 +132,10 @@ function layout(page: ReportPage, regular: PDFFont, bold: PDFFont, scale: number
     const lead = column(block.entries);
     const color = block.danger ? RED : INK;
     const inner = (entry: Entry) => full - 2 * pad - (entry.lead ? lead : 0);
-    const bar = 17 * scale;
+    const bar = block.heading ? 17 * scale : 0;
     y -= (block.group ? 12 : 7) * scale;
     // A title never sits alone at the foot of a sheet.
-    const statHeight = block.stats?.length ? 54 * scale : 0;
+    const statHeight = block.stats?.length ? 62 * scale : 0;
     const first = statHeight || (block.entries[0] ? heightOf(rowsOf(block.entries[0], inner(block.entries[0]))) : 0);
     room((block.group ? 22 * scale : 0) + bar + first + 6);
     if (block.group) {
@@ -146,17 +146,23 @@ function layout(page: ReportPage, regular: PDFFont, bold: PDFFont, scale: number
     }
     const start = { sheet: sheets.length, y };
     y -= bar;
-    push({ x: MARGIN, y, width: full, height: bar, fill: block.danger ? RED_BAND : BAND });
-    push({ x: MARGIN, y, width: 3, height: bar, fill: block.danger ? RED : ACCENT });
-    y += 5 * scale;
-    put(clean(block.heading), MARGIN + 9, 11 * scale, bold, color);
-    y -= 5 * scale;
+    if (block.heading) {
+      push({ x: MARGIN, y, width: full, height: bar, fill: block.danger ? RED_BAND : BAND });
+      push({ x: MARGIN, y, width: 3, height: bar, fill: block.danger ? RED : ACCENT });
+      y += 5 * scale;
+      put(clean(block.heading), MARGIN + 9, 11 * scale, bold, color);
+      y -= 5 * scale;
+    }
     if (block.stats?.length) {
+      // Side by side tiles, each with its number large at the top.
+      const gap = 10;
+      const wide = (full - gap) / 2;
+      block.stats.forEach((_, i) => push({ x: MARGIN + i * (wide + gap), y: y - statHeight, width: wide, height: statHeight, fill: BAND }));
       const at = (size: number, down: number, pick: (s: Stat) => string, font: PDFFont, color: Color) =>
-        block.stats!.forEach((s, i) => push({ text: clean(pick(s)), x: MARGIN + 9 + (i * full) / 2, y: y - down * scale, size: size * scale, font, color }));
-      at(10, 14, (s) => s.label, bold, INK);
-      at(20, 34, (s) => s.value, bold, INK);
-      at(9, 47, (s) => s.place, regular, MUTED);
+        block.stats!.forEach((s, i) => push({ text: clean(pick(s)), x: MARGIN + 10 + i * (wide + gap), y: y - down * scale, size: size * scale, font, color }));
+      at(26, 27, (s) => s.value, bold, INK);
+      at(10.5, 42, (s) => s.label, bold, INK);
+      at(9, 54, (s) => s.place, regular, MUTED);
       y -= statHeight;
     }
     block.entries.forEach((entry, n) => {

@@ -9,9 +9,9 @@ import { formatSku } from "./sku";
 export type Row = { tags?: string[]; text: string; note?: string };
 /** Rows about one place. `lead` is its bay number, printed in bold down the left. */
 export type Entry = { lead?: string; rows: Row[] };
-/** `group` starts a new main section of the page, with its own title above the block. */
 /** A number shown large, such as aisle assists, with where it ranks. */
 export type Stat = { label: string; value: string; place: string };
+/** `group` starts a new main section of the page, with its own title above the block. An empty heading is left out. */
 export type Block = { group?: string; heading: string; entries: Entry[]; stats?: Stat[]; danger?: boolean; boxed?: boolean };
 export type ReportPage = { name: string; title: string; subtitle: string;
   /** Which aisles are theirs and who helps, as a label and its value. */
@@ -157,14 +157,13 @@ export function buildPage(input: {
   // Numbers are for the week before the walk week.
   const numbersDates = `${shortDate(addDays(week, -7))} to ${shortDate(addDays(week, -1))}`;
 
-  const blocks: Block[] = main.flatMap((a) => mainBlocks(a, byBay));
-  const mine = [["Aisle assist", rank(numbers, person.id, "assists")], ["SKUs packed down logged", rank(numbers, person.id, "packdowns")]] as const;
-  blocks.push({
-    group: "Your numbers",
-    heading: numbersDates,
+  const mine = [["Aisle assist", rank(numbers, person.id, "assists")], ["SKU pack down logged", rank(numbers, person.id, "packdowns")]] as const;
+  const blocks: Block[] = [{
+    group: `Last week, ${numbersDates}`,
+    heading: "",
     entries: mine.some(([, r]) => r) ? [] : plain("Nothing entered for last week."),
     stats: mine.flatMap(([label, r]) => (r ? [{ label, value: r.value.toLocaleString("en-US"), place: `${r.place} in the department` }] : [])),
-  });
+  }, ...main.flatMap((a) => mainBlocks(a, byBay))];
   const help = support.map((a) => helpBlock(a, support.length > 1 ? 2 : 3, byBay));
   if (help.length) help[0].group = "Also help with";
   blocks.push(...help);

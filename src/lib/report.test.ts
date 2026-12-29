@@ -39,11 +39,10 @@ describe("report", () => {
       aisles: [aisle("a", "13"), aisle("b", "14", [item("14-001", "x"), item("14-002", "y"), item("14-003", "z")]), aisle("c", "10")],
       mains: ["a"], supports: ["b", "c"],
     });
-    expect(page.blocks.map((b) => b.heading.split(",")[0])).toEqual(["To fix", "Progress during the week", "Mon", "Aisle 14", "Aisle 10"]);
-    expect(page.blocks.flatMap((b) => b.group ?? [])).toEqual(["Aisle 13: your main aisle", "Your numbers", "Also help with"]);
+    expect(page.blocks.map((b) => b.heading.split(",")[0])).toEqual(["", "To fix", "Progress during the week", "Aisle 14", "Aisle 10"]);
+    expect(page.blocks.flatMap((b) => b.group ?? [])).toEqual(["Last week, Mon, Nov 30 to Sun, Dec 6", "Aisle 13: your main aisle", "Also help with"]);
     // Walk week is Dec 7 to 13; the numbers shown are the ones entered for the week before.
     expect(page.subtitle).toContain("Mon, Dec 7 to Sun, Dec 13");
-    expect(page.blocks.find((b) => b.group === "Your numbers")!.heading).toBe("Mon, Nov 30 to Sun, Dec 6");
     expect(page.blocks.find((b) => b.heading === "Aisle 14")!.entries.at(-1)).toEqual({ rows: [{ text: "1 more open." }] });
   });
   it("says whose aisles they are and shows the numbers with their names", () => {
@@ -57,7 +56,7 @@ describe("report", () => {
     ]);
     expect(page.blocks.find((b) => b.stats)!.stats).toEqual([
       { label: "Aisle assist", value: "6", place: "2nd of 3 in the department" },
-      { label: "SKUs packed down logged", value: "3", place: "1st of 2 in the department" },
+      { label: "SKU pack down logged", value: "3", place: "1st of 2 in the department" },
     ]);
   });
   it("makes one sheet for a normal page and copes with odd characters and a flood of items", async () => {
