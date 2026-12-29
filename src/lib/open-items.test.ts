@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aisleNotes, carriedTag, earlierOpen, fromFlag, inAisleBayOrder, inBayOrder } from "./open-items";
+import { aisleNotes, carriedTag, earlierOpen, fromFlag, inAisleBayOrder, inBayOrder, noteDays } from "./open-items";
 import { repeatIssues, repeatSpots, type TrendWalk } from "./trends";
 
 const check = (status: string, spots: string[] = []) => ({ check_key: "clean", status, note: "n", walk_check_spots: spots.map((spot_id) => ({ spot_id })) });
@@ -66,11 +66,6 @@ describe("items in bay order", () => {
   it("keeps the order of items for the same bay", () => {
     expect(ids(inBayOrder([item("a", "bay", 8), item("b", "bay", 5), item("c", "bay", 8)]))).toEqual(["b", "a", "c"]);
   });
-  it("leads with safety items only when asked", () => {
-    const list = [item("b3", "bay", 3), item("b9", "bay", 9, true)];
-    expect(ids(inBayOrder(list))).toEqual(["b3", "b9"]);
-    expect(ids(inBayOrder(list, true))).toEqual(["b9", "b3"]);
-  });
 });
 
 describe("walk flags still open from other walks", () => {
@@ -115,5 +110,29 @@ describe("items still open from an earlier week", () => {
     const walks = [["2026-01-20", "needs_work"], ["2026-01-13", "not_checked"], ["2026-01-06", "needs_work"], ["2026-01-02", "ok"], ["2026-01-01", "needs_work"]]
       .map(([walked_on, status]) => ({ walked_on, walk_checks: [check(status)] }));
     expect(aisleNotes({ id: "a", label: "13", walks })[0].carried).toBe("Open since Jan 6");
+  });
+});
+
+describe("noteDays", () => {
+  const walk = (walked_on: string, status: string, spots: string[] = []) =>
+    ({ walked_on, walk_checks: [{ check_key: "safety", status, note: "", walk_check_spots: spots.map((spot_id) => ({ spot_id })) }] });
+  const days = (...walks: ReturnType<typeof walk>[]) => noteDays({ id: "a", label: "13", walks: walks.reverse() });
+
+  it("closes a note on the walk that found it fine, and keeps one still open", () => {
+    expect(days(walk("2026-12-01", "needs_work"), walk("2026-12-08", "needs_work"), walk("2026-12-15", "ok"), walk("2026-12-22", "needs_work"))).toEqual([
+      { opened: "2026-12-01", fixed: "2026-12-15" }, { opened: "2026-12-22", fixed: null },
+    ]);
+  });
+  it("is not closed by a walk that skipped the question", () => {
+    expect(days(walk("2026-12-01", "needs_work"), walk("2026-12-08", "not_checked"))).toEqual([{ opened: "2026-12-01", fixed: null }]);
+  });
+  it("starts again when a note was marked fixed and another written on the same walk", () => {
+    const note = (walked_on: string, note_open = false) => ({ walked_on, walk_checks: [{ check_key: "aisle", status: "needs_work", note: "n", note_open, walk_check_spots: [] }] });
+    const walks = [note("2026-12-22", true), note("2026-12-15"), note("2026-12-08", true), note("2026-12-01")];
+    expect(noteDays({ id: "a", label: "13", walks })).toEqual([{ opened: "2026-12-01", fixed: "2026-12-15" }, { opened: "2026-12-15", fixed: null }]);
+    expect(aisleNotes({ id: "a", label: "13", walks: [note("2020-01-13"), note("2020-01-06")] })[0].carried).toBe("Open since Jan 13");
+  });
+  it("leaves out a note that became bays", () => {
+    expect(days(walk("2026-12-01", "needs_work"), walk("2026-12-08", "needs_work", ["s"]), walk("2026-12-15", "ok"))).toEqual([]);
   });
 });

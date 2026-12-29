@@ -2,7 +2,7 @@ import { aisleName } from "./desk";
 import { stripSkus, type StackSku, type Strip } from "./fixtures";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { allRows } from "./all-rows";
-import { CHECKS } from "./checks";
+import { AISLE_NOTE, CHECKS } from "./checks";
 import { addDays, dayName, today, workWeek } from "./dates";
 import { levelName, zoneName } from "./issues";
 import { flagSkus, formatSku, skuText, type FlagSku } from "./sku";
@@ -122,6 +122,12 @@ export function fromFlag(f: FlagRow, product: Product = { text: "", skus: [] }):
 }
 
 /**
+ * An aisle note written once the one before was marked fixed is a new item, not the old one still open. Only
+ * the note from walking by bay says so: the old questions stayed one item for as long as they needed work.
+ */
+const startsAnew = (key: string, check: CheckRow) => key === AISLE_NOTE && !check.note_open;
+
+/**
  * "Needs work" answers with no bay picked stay open until a later walk answers that
  * check again. `walks` must be newest first.
  */
@@ -135,7 +141,8 @@ export function aisleNotes(aisle: AisleWalks): OpenItem[] {
     if (latest?.status !== "needs_work" || latest.walk_check_spots.length) return [];
     // Open since the first of the walks in a row that said so.
     const fixed = answers.findIndex((x) => x.status !== "needs_work");
-    const first = answers[(fixed < 0 ? answers.length : fixed) - 1].on;
+    const row = answers.slice(0, fixed < 0 ? answers.length : fixed);
+    const first = (row.find((x) => startsAnew(c.key, x)) ?? row[row.length - 1]).on;
     const carried = first && carriedTag(first);
     // A note left while an earlier one was still open adds to it.
     const notes = [latest.note];
@@ -149,14 +156,51 @@ export function aisleNotes(aisle: AisleWalks): OpenItem[] {
 }
 
 /**
+ * The days every whole-aisle note was opened and fixed, by the same rules as `aisleNotes`, so ones already done
+ * can be counted. A note whose bays were picked on a later walk is left out: those bays are items of their own.
+ */
+export function noteDays(aisle: AisleWalks): { opened: string; fixed: string | null }[] {
+  return CHECKS.flatMap((c) => {
+    const spans: { opened: string; fixed: string | null }[] = [];
+    let since = "";
+    let open: { opened: string; fixed: string | null } | null = null;
+    for (const w of [...aisle.walks].reverse()) {
+      const check = w.walk_checks.find((x) => x.check_key === c.key && x.status !== "not_checked" && !(x.note_open && x.walk_check_spots.length));
+      if (!check || !w.walked_on) continue;
+      if (check.status !== "needs_work") {
+        if (open) spans.push({ ...open, fixed: w.walked_on });
+        open = null;
+        since = "";
+      } else {
+        if (open && startsAnew(c.key, check)) {
+          spans.push({ ...open, fixed: w.walked_on });
+          since = "";
+        }
+        since ||= w.walked_on;
+        open = check.walk_check_spots.length ? null : { opened: since, fixed: null };
+      }
+    }
+    return open ? [...spans, open] : spans;
+  });
+}
+
+/** `noteDays` for each aisle of a department. */
+export async function loadNoteDays(supabase: SupabaseClient, department: string) {
+  // The report goes back eight weeks. An aisle worked on every day still has two months before that to open a note in.
+  const { data, error } = await aisleWalks(supabase, "department_id", department, 120);
+  if (error) throw new Error(error.message);
+  return new Map(((data ?? []) as unknown as AisleWalks[]).map((a) => [a.id, noteDays(a)]));
+}
+
+/**
  * Lowest bay first, then end caps, then side caps; a note for the whole aisle goes last.
- * Items for the same bay keep the order they came in. With `safetyFirst`, safety items lead.
+ * Items for the same bay keep the order they came in.
  */
 const bayCompare = (a: { kind?: SpotKind; num?: number }, b: { kind?: SpotKind; num?: number }) =>
   a.kind && b.kind ? compareSpots({ kind: a.kind, num: a.num ?? 0 }, { kind: b.kind, num: b.num ?? 0 }) : Number(!a.kind) - Number(!b.kind);
 
-export function inBayOrder<T extends { safety?: boolean; kind?: SpotKind; num?: number }>(items: T[], safetyFirst = false): T[] {
-  return [...items].sort((a, b) => (safetyFirst ? Number(!!b.safety) - Number(!!a.safety) : 0) || bayCompare(a, b));
+export function inBayOrder<T extends { kind?: SpotKind; num?: number }>(items: T[]): T[] {
+  return [...items].sort(bayCompare);
 }
 
 /** Aisle 9 before 10, and within an aisle lowest bay first, the same way as `inBayOrder`. */
@@ -263,8 +307,8 @@ async function doneItems(supabase: SupabaseClient, rows: DoneRow[]): Promise<Don
 }
 
 /**
- * What was completed this work week in a department, an aisle or one bay, newest first, with
- * counts of what came before. Aisle walk items, unless `audit` asks for the bear tag audit's own.
+ * What was completed this work week in a department, an aisle or one bay, lowest bay first,
+ * with counts of what came before. Aisle walk items, unless `audit` asks for the bear tag audit's own.
  */
 export async function loadDoneItems(supabase: SupabaseClient, where: DoneScope, audit = false): Promise<DoneItems> {
   const [column, value] = scopeOf(where);
@@ -285,7 +329,7 @@ export async function loadDoneItems(supabase: SupabaseClient, where: DoneScope, 
   const rows = (current.data ?? []) as unknown as DoneRow[];
   const scope = "spot" in where ? `?spot=${where.spot}` : "aisle" in where ? `?aisle=${where.aisle}` : audit ? "?audit=1" : "";
   return {
-    total: current.count ?? rows.length, items: await doneItems(supabase, rows),
+    total: current.count ?? rows.length, items: inAisleBayOrder(await doneItems(supabase, rows)),
     lastWeek: lastWeek.count ?? 0, earlier: earlier.count ?? 0, history: `/done${scope}`,
   };
 }
@@ -313,12 +357,12 @@ export async function loadDoneWeek(supabase: SupabaseClient, where: DoneScope, w
   return inAisleBayOrder(await doneItems(supabase, rows as unknown as DoneRow[]));
 }
 
-const aisleWalks = (supabase: SupabaseClient, column: string, value: string) => supabase.from("aisles")
+const aisleWalks = (supabase: SupabaseClient, column: string, value: string, most = 60) => supabase.from("aisles")
   .select("id, label, walks(walked_on, walk_checks(check_key, status, note, note_open, walk_check_spots(spot_id)))")
   .eq(column, value).eq("active", true)
   .order("created_at", { referencedTable: "walks", ascending: false })
   // Over a year of weekly walks, so "Open since" reaches back to when a note first appeared.
-  .limit(60, { referencedTable: "walks" });
+  .limit(most, { referencedTable: "walks" });
 
 /** How many items `loadOpenItems` would list for a department, without reading what they say. */
 export async function countOpenItems(supabase: SupabaseClient, department: string) {

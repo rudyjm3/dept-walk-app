@@ -33,13 +33,13 @@ export function OpenByAisle({ items }: { items: OpenItem[] }) {
       {safety.length > 0 && (
         <section id="safety" className="flex scroll-mt-16 flex-col gap-2.5">
           <h2 className="text-danger">Safety first</h2>
-          <OpenList items={safety} byBay />
+          <OpenList items={safety} />
         </section>
       )}
       {aisles.map(([aisle, list]) => (
         <section key={aisle} id={`aisle-${aisle}`} className="flex scroll-mt-16 flex-col gap-2.5 pt-2">
           <h2>{aisleName(aisle)}</h2>
-          <OpenList items={list} byBay aisleShown />
+          <OpenList items={list} aisleShown />
         </section>
       ))}
     </>

@@ -10,7 +10,7 @@ export async function GET(request: Request) {
   const query = new URL(request.url).searchParams;
   const raw = query.get("week") ?? "";
   const week = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? workWeek(raw).start : workWeek(today()).start;
-  const pages = current ? await loadReport(supabase, current, week, query.get("who") ?? "all", query.get("bays") === "1") : [];
+  const pages = current ? await loadReport(supabase, current, week, query.get("who") ?? "all") : [];
   if (!pages.length) return new Response("No associate to report on.", { status: 404 });
   // Only plain characters in the file name.
   const name = (pages.length === 1 ? pages[0].name : `Department ${current!.number}`).replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "Report";

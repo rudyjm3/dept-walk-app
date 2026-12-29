@@ -21,10 +21,9 @@ export default async function Report({ searchParams }: PageProps<"/report">) {
   const people = current ? await reportPeople(supabase, current.id) : [];
   const chosen = who === "all" || people.some((p) => p.id === who) ? who : "";
   const jar = await cookies();
-  const byBay = jar.get(SWITCHES["report-bays"])?.value === "1";
   const colors = jar.get(SWITCHES["report-colors"])?.value === "1";
-  const pages = current && chosen ? await loadReport(supabase, current, week, chosen, byBay) : [];
-  const url = `/report/pdf?who=${chosen}&week=${week}${byBay ? "&bays=1" : ""}${colors ? "&colors=1" : ""}`;
+  const pages = current && chosen ? await loadReport(supabase, current, week, chosen) : [];
+  const url = `/report/pdf?who=${chosen}&week=${week}${colors ? "&colors=1" : ""}`;
 
   return (
     <main className="page">
@@ -50,7 +49,6 @@ export default async function Report({ searchParams }: PageProps<"/report">) {
       {pages.length > 0 && (
         <>
           <div className="card">
-            <Switch name="report-bays" on={byBay} label="Group by bay, lowest first" />
             <Switch name="report-colors" on={colors} label="Color tags (off for black and white)" />
           </div>
           <p className="muted">Open items are as they stand now. Sales are from the latest review saved.</p>

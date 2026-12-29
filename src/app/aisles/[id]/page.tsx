@@ -1,11 +1,8 @@
-import { cookies } from "next/headers";
 import { Link } from "@/components/Link";
 import { notFound } from "next/navigation";
 import { AisleMap } from "@/components/AisleMap";
 import { BayLinks } from "@/components/BayLinks";
 import { Back } from "@/components/Back";
-import { Switch } from "@/components/Switch";
-import { SWITCHES } from "@/lib/switches";
 import { Notice } from "@/components/Notice";
 import { CarriedCount } from "@/components/CarriedCount";
 import { DoneList } from "@/components/DoneList";
@@ -65,7 +62,6 @@ export default async function MapPage({ params, searchParams }: PageProps<"/aisl
     ? all.find((a) => a.label === String(Number(aisle.label) + step))?.label : undefined;
   const desk = isDesk(aisle);
   const { error: problem } = await searchParams;
-  const byBay = (await cookies()).get(SWITCHES["map-bays"])?.value === "1";
 
   return (
     <main className="page">
@@ -94,8 +90,7 @@ export default async function MapPage({ params, searchParams }: PageProps<"/aisl
       <section className="flex flex-col gap-2.5 pt-2">
         <h2>Open items: {items.length}</h2>
         <CarriedCount items={items} />
-        {items.length > 1 && <Switch name="map-bays" on={byBay} label="Group by bay, lowest first" />}
-        {items.length ? <OpenList items={items} byBay={byBay} aisleShown /> : <p className="muted">{desk ? "Nothing open at the paint desk." : "Nothing open in this aisle."}</p>}
+        {items.length ? <OpenList items={items} aisleShown /> : <p className="muted">{desk ? "Nothing open at the paint desk." : "Nothing open in this aisle."}</p>}
       </section>
       <DoneList done={done} back={`/aisles/${aisle.id}`} />
       <Link href={`/walk/${aisle.id}`} className="btn">{desk ? "Walk the paint desk" : "Walk this aisle"}</Link>
