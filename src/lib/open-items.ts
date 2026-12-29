@@ -149,6 +149,38 @@ export function aisleNotes(aisle: AisleWalks): OpenItem[] {
 }
 
 /**
+ * The days every whole-aisle note was opened and fixed, by the same rules as `aisleNotes`, so ones already done
+ * can be counted. A note whose bays were picked on a later walk is left out: those bays are items of their own.
+ */
+export function noteDays(aisle: AisleWalks): { opened: string; fixed: string | null }[] {
+  return CHECKS.flatMap((c) => {
+    const spans: { opened: string; fixed: string | null }[] = [];
+    let since = "";
+    let open: { opened: string; fixed: string | null } | null = null;
+    for (const w of [...aisle.walks].reverse()) {
+      const check = w.walk_checks.find((x) => x.check_key === c.key && x.status !== "not_checked" && !(x.note_open && x.walk_check_spots.length));
+      if (!check || !w.walked_on) continue;
+      if (check.status !== "needs_work") {
+        if (open) spans.push({ ...open, fixed: w.walked_on });
+        open = null;
+        since = "";
+      } else {
+        since ||= w.walked_on;
+        open = check.walk_check_spots.length ? null : { opened: since, fixed: null };
+      }
+    }
+    return open ? [...spans, open] : spans;
+  });
+}
+
+/** `noteDays` for each aisle of a department. */
+export async function loadNoteDays(supabase: SupabaseClient, department: string) {
+  const { data, error } = await aisleWalks(supabase, "department_id", department);
+  if (error) throw new Error(error.message);
+  return new Map(((data ?? []) as unknown as AisleWalks[]).map((a) => [a.id, noteDays(a)]));
+}
+
+/**
  * Lowest bay first, then end caps, then side caps; a note for the whole aisle goes last.
  * Items for the same bay keep the order they came in. With `safetyFirst`, safety items lead.
  */

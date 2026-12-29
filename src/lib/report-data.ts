@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { allRows } from "./all-rows";
-import { addDays, today, workWeek } from "./dates";
-import { AUDIT_PLACE, loadOpenItems } from "./open-items";
+import { addDays, today } from "./dates";
+import { AUDIT_PLACE, loadNoteDays, loadOpenItems } from "./open-items";
 import { buildPage, weekCounts, type NumberRow, type ReportAisle, type SalesData } from "./report";
 import { sortAisles, spotCode, type SpotKind } from "./spots";
 
@@ -29,12 +29,13 @@ export async function reportPeople(supabase: SupabaseClient, department: string)
  */
 export async function loadReport(supabase: SupabaseClient, department: { id: string; number: string }, week: string, who: string) {
   const people = (await reportPeople(supabase, department.id)).filter((p) => who === "all" || p.id === who);
-  const [aisleRes, numberRes, items] = await Promise.all([
+  const [aisleRes, numberRes, items, notes] = await Promise.all([
     supabase.from("aisles").select("id, label, assignments(role, end_date, associate_id, associates(name))")
       .eq("department_id", department.id).eq("active", true),
     supabase.from("associate_weeks").select("associate_id, assists, packdowns")
       .eq("department_id", department.id).eq("week_start", addDays(week, -7)),
     loadOpenItems(supabase, { department: department.id }),
+    loadNoteDays(supabase, department.id),
   ]);
   if (aisleRes.error ?? numberRes.error) throw new Error((aisleRes.error ?? numberRes.error)!.message);
   const aisles = sortAisles((aisleRes.data ?? []) as unknown as AisleRow[]);
@@ -65,9 +66,7 @@ export async function loadReport(supabase: SupabaseClient, department: { id: str
     // Nothing on a bay that is no longer in use is on the list, unless it was done there.
     ...flags.filter((f) => f.spots.aisle_id === aisle && (f.spots.active || f.fixed_at))
       .map((f) => ({ opened: day(f.open_since ?? f.created_at), fixed: f.fixed_at && day(f.fixed_at) })),
-    // A note for the whole aisle is only known as it stands now.
-    ...(week === workWeek(today()).start ? items.filter((i) => i.aisleId === aisle && !i.flagId) : [])
-      .map((i) => ({ opened: i.carried ? addDays(week, -1) : week, fixed: null })),
+    ...(notes.get(aisle) ?? []),
   ], week);
 
   // A repeat is a bay marked for the same check on two or more walks in the last 4 weeks.
