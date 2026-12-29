@@ -35,7 +35,7 @@ function Section({ block: b, colors }: { block: Block; colors: boolean }) {
       <dl className="grid grid-cols-2 gap-3">
         {b.stats.map((s) => (
           <div key={s.label} className="flex flex-col-reverse justify-end rounded bg-ground p-3.5">
-            <dt className="mt-1 text-[15px] leading-tight">{s.label}<span className="mt-0.5 block text-sm text-muted">{s.place}</span></dt>
+            <dt className="mt-1 text-[15px] font-bold leading-tight">{s.label}<span className="mt-0.5 block text-sm font-normal text-muted">{s.place}</span></dt>
             <dd className="font-display text-5xl font-bold leading-none tabular-nums">{s.value}</dd>
           </div>
         ))}
