@@ -2,7 +2,7 @@ import { aisleName } from "./desk";
 import { stripSkus, type StackSku, type Strip } from "./fixtures";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { allRows } from "./all-rows";
-import { CHECKS } from "./checks";
+import { AISLE_NOTE, CHECKS } from "./checks";
 import { addDays, dayName, today, workWeek } from "./dates";
 import { levelName, zoneName } from "./issues";
 import { flagSkus, formatSku, skuText, type FlagSku } from "./sku";
@@ -122,6 +122,12 @@ export function fromFlag(f: FlagRow, product: Product = { text: "", skus: [] }):
 }
 
 /**
+ * An aisle note written once the one before was marked fixed is a new item, not the old one still open. Only
+ * the note from walking by bay says so: the old questions stayed one item for as long as they needed work.
+ */
+const startsAnew = (key: string, check: CheckRow) => key === AISLE_NOTE && !check.note_open;
+
+/**
  * "Needs work" answers with no bay picked stay open until a later walk answers that
  * check again. `walks` must be newest first.
  */
@@ -135,7 +141,8 @@ export function aisleNotes(aisle: AisleWalks): OpenItem[] {
     if (latest?.status !== "needs_work" || latest.walk_check_spots.length) return [];
     // Open since the first of the walks in a row that said so.
     const fixed = answers.findIndex((x) => x.status !== "needs_work");
-    const first = answers[(fixed < 0 ? answers.length : fixed) - 1].on;
+    const row = answers.slice(0, fixed < 0 ? answers.length : fixed);
+    const first = (row.find((x) => startsAnew(c.key, x)) ?? row[row.length - 1]).on;
     const carried = first && carriedTag(first);
     // A note left while an earlier one was still open adds to it.
     const notes = [latest.note];
@@ -165,6 +172,10 @@ export function noteDays(aisle: AisleWalks): { opened: string; fixed: string | n
         open = null;
         since = "";
       } else {
+        if (open && startsAnew(c.key, check)) {
+          spans.push({ ...open, fixed: w.walked_on });
+          since = "";
+        }
         since ||= w.walked_on;
         open = check.walk_check_spots.length ? null : { opened: since, fixed: null };
       }

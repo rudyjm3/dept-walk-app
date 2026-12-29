@@ -126,6 +126,12 @@ describe("noteDays", () => {
   it("is not closed by a walk that skipped the question", () => {
     expect(days(walk("2026-12-01", "needs_work"), walk("2026-12-08", "not_checked"))).toEqual([{ opened: "2026-12-01", fixed: null }]);
   });
+  it("starts again when a note was marked fixed and another written on the same walk", () => {
+    const note = (walked_on: string, note_open = false) => ({ walked_on, walk_checks: [{ check_key: "aisle", status: "needs_work", note: "n", note_open, walk_check_spots: [] }] });
+    const walks = [note("2026-12-22", true), note("2026-12-15"), note("2026-12-08", true), note("2026-12-01")];
+    expect(noteDays({ id: "a", label: "13", walks })).toEqual([{ opened: "2026-12-01", fixed: "2026-12-15" }, { opened: "2026-12-15", fixed: null }]);
+    expect(aisleNotes({ id: "a", label: "13", walks: [note("2020-01-13"), note("2020-01-06")] })[0].carried).toBe("Open since Jan 13");
+  });
   it("leaves out a note that became bays", () => {
     expect(days(walk("2026-12-01", "needs_work"), walk("2026-12-08", "needs_work", ["s"]), walk("2026-12-15", "ok"))).toEqual([]);
   });
