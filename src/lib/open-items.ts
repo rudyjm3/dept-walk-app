@@ -175,7 +175,8 @@ export function noteDays(aisle: AisleWalks): { opened: string; fixed: string | n
 
 /** `noteDays` for each aisle of a department. */
 export async function loadNoteDays(supabase: SupabaseClient, department: string) {
-  const { data, error } = await aisleWalks(supabase, "department_id", department);
+  // The report goes back eight weeks. An aisle worked on every day still has two months before that to open a note in.
+  const { data, error } = await aisleWalks(supabase, "department_id", department, 120);
   if (error) throw new Error(error.message);
   return new Map(((data ?? []) as unknown as AisleWalks[]).map((a) => [a.id, noteDays(a)]));
 }
@@ -345,12 +346,12 @@ export async function loadDoneWeek(supabase: SupabaseClient, where: DoneScope, w
   return inAisleBayOrder(await doneItems(supabase, rows as unknown as DoneRow[]));
 }
 
-const aisleWalks = (supabase: SupabaseClient, column: string, value: string) => supabase.from("aisles")
+const aisleWalks = (supabase: SupabaseClient, column: string, value: string, most = 60) => supabase.from("aisles")
   .select("id, label, walks(walked_on, walk_checks(check_key, status, note, note_open, walk_check_spots(spot_id)))")
   .eq(column, value).eq("active", true)
   .order("created_at", { referencedTable: "walks", ascending: false })
   // Over a year of weekly walks, so "Open since" reaches back to when a note first appeared.
-  .limit(60, { referencedTable: "walks" });
+  .limit(most, { referencedTable: "walks" });
 
 /** How many items `loadOpenItems` would list for a department, without reading what they say. */
 export async function countOpenItems(supabase: SupabaseClient, department: string) {
