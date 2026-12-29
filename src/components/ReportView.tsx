@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import { Tags } from "@/components/Tags";
-import type { Block, ReportPage } from "@/lib/report";
+import { progressText, type Block, type ReportPage } from "@/lib/report";
 
 /** One associate's report on screen, laid out like the PDF. */
 export function ReportView({ page, colors }: { page: ReportPage; colors: boolean }) {
@@ -40,6 +40,26 @@ function Section({ block: b, colors }: { block: Block; colors: boolean }) {
           </div>
         ))}
       </dl>
+    );
+  }
+  if (b.progress) {
+    return (
+      <div className="flex flex-col gap-3">
+        {b.progress.map((p, i) => (
+          <div key={i} className="flex flex-col gap-2.5 rounded bg-ground p-3.5">
+            {p.label && <h4 className="font-bold leading-none">{p.label}</h4>}
+            <p className="font-display text-[28px] font-bold leading-none tabular-nums">{progressText(p)}</p>
+            {p.total > 0 && (
+              // A part for each item while they are wide enough to tell apart, then one plain bar.
+              <span aria-hidden className={`flex h-2.5 ${p.total > 20 ? "bg-edge" : "gap-[3px]"}`}>
+                {p.total > 20 ? <span className="bg-ink" style={{ width: `${(100 * p.done) / p.total}%` }} />
+                  : Array.from({ length: p.total }, (_, n) => <span key={n} className={`flex-1 ${n < p.done ? "bg-ink" : "bg-edge"}`} />)}
+              </span>
+            )}
+            <p className="text-[15px] leading-snug">{p.note}</p>
+          </div>
+        ))}
+      </div>
     );
   }
   return (

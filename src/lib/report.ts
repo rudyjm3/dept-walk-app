@@ -9,10 +9,12 @@ import { formatSku } from "./sku";
 export type Row = { tags?: string[]; text: string; note?: string };
 /** Rows about one place. `lead` is its bay number, printed in bold down the left. */
 export type Entry = { lead?: string; rows: Row[] };
+/** One aisle's fix list as "3 out of 8 completed", with a bar. */
+export type Progress = { label?: string; done: number; total: number; note: string };
 /** A number shown large, such as aisle assists, with where it ranks. */
 export type Stat = { label: string; value: string; place: string };
 /** `group` starts a new main section of the page, with its own title above the block. An empty heading is left out. */
-export type Block = { group?: string; heading: string; entries: Entry[]; stats?: Stat[]; danger?: boolean; boxed?: boolean };
+export type Block = { group?: string; heading: string; entries: Entry[]; stats?: Stat[]; progress?: Progress[]; danger?: boolean; boxed?: boolean };
 export type ReportPage = { name: string; title: string; subtitle: string;
   /** Which aisles are theirs and who helps, as a label and its value. */
   facts: { label: string; value: string }[]; blocks: Block[]; signOff: boolean };
@@ -23,10 +25,12 @@ export type SalesData = {
   bays: (Figures & { rank: Rank; position: number; code: string })[];
   skus: (Figures & { rank: Rank; position: number; code: string; sku: string; description: string })[];
 };
+/** One week of an aisle's list: `total` is what was open at any time in it, and the rest are parts of that. */
+export type WeekCounts = { done: number; total: number; added: number; carried: number };
 export type ReportAisle = {
   id: string; label: string; main: string; support: string[];
   items: (OpenItem & { repeat: boolean })[];
-  fixed: number; added: number;
+  week: WeekCounts;
   sales: SalesData | null;
 };
 export type NumberRow = { associate_id: string; assists: number | null; packdowns: number | null };
@@ -65,25 +69,9 @@ const itemRow = (i: OpenItem) => ({ lead: i.where, tags: i.carried ? [i.carried,
 const plain = (...texts: string[]): Entry[] => texts.map((text) => ({ rows: [{ text }] }));
 
 /** Open items bay by bay, lowest bay first, so the aisle can be worked from one end to the other. */
-function toFixByBay(items: OpenItem[]) {
+export function toFix(items: OpenItem[]) {
   return byLead(items.map(itemRow)).sort((a, b) => byPlace(a.lead!, b.lead!));
 }
-
-/** One entry per kind of problem, with every bay it was found in and their notes. */
-function toFixByIssue(items: OpenItem[]): Entry[] {
-  const groups = new Map<string, OpenItem[]>();
-  for (const i of items) groups.set(i.what, [...(groups.get(i.what) ?? []), i]);
-  return [...groups.values()].map((list) => {
-    const places = [...new Set([...list].sort((a, b) => byPlace(a.where, b.where)).map((i) => (i.carried ? `${i.where} (${i.carried.replace("Open since", "since")})` : i.where)))].join(", ");
-    // With several bays on the line, each note says which one it is about.
-    const notes = list.filter((i) => i.note).sort((a, b) => byPlace(a.where, b.where))
-      .map((i) => (list.length > 1 ? `${i.where}: ${i.note}` : i.note)).join("; ");
-    const { tags, place } = list[0];
-    return { rows: [{ tags, text: [place, places].filter(Boolean).join(": "), ...(notes && { note: notes }) }] };
-  });
-}
-
-export const toFix = (items: OpenItem[], byBay: boolean) => (byBay ? toFixByBay(items) : toFixByIssue(items));
 
 /** Up to `limit` things to help with: safety, then repeats, then the oldest. */
 export function helpFirst(items: (OpenItem & { repeat: boolean })[], limit: number) {
@@ -92,18 +80,36 @@ export function helpFirst(items: (OpenItem & { repeat: boolean })[], limit: numb
   return [...items].sort((a, b) => weight(a) - weight(b)).slice(0, limit);
 }
 
-function progress(a: ReportAisle) {
-  const carried = a.items.filter((i) => i.carried).length;
-  const repeats = a.items.filter((i) => i.repeat).length;
-  return `${a.fixed} fixed, ${a.added} new, ${repeats} repeat still open${carried ? `, ${carried} still open from earlier weeks` : ""}`;
+/**
+ * Counts an aisle's list for the week starting `week`, from the days each item was opened and fixed. One fixed
+ * before the week or opened after it is not part of it, so an earlier week's report keeps its own numbers.
+ */
+export function weekCounts(items: { opened: string; fixed: string | null }[], week: string): WeekCounts {
+  const end = addDays(week, 6);
+  const list = items.filter((i) => i.opened <= end && (!i.fixed || i.fixed >= week));
+  const isDone = (i: { fixed: string | null }) => !!i.fixed && i.fixed <= end;
+  return {
+    done: list.filter(isDone).length, total: list.length,
+    added: list.filter((i) => i.opened >= week).length,
+    carried: list.filter((i) => i.opened < week && !isDone(i)).length,
+  };
 }
 
-function mainBlocks(a: ReportAisle, byBay: boolean): Block[] {
+function progress(a: ReportAisle, named: boolean): Progress {
+  const { done, total, added, carried } = a.week;
+  return {
+    ...(named && { label: aisleName(a.label) }), done, total,
+    note: [`${added} new this week`, ...(carried ? [`${carried} still open from earlier weeks`] : [])].join(", "),
+  };
+}
+export const progressText = (p: Progress) => (p.total ? `${p.done} out of ${p.total} completed` : "Nothing to fix");
+
+function mainBlocks(a: ReportAisle): Block[] {
   const safety = a.items.filter((i) => i.safety);
   const rest = a.items.filter((i) => !i.safety);
   const blocks: Block[] = [];
-  if (safety.length) blocks.push({ heading: "Safety", entries: toFix(safety, byBay), danger: true });
-  blocks.push({ heading: "To fix", entries: rest.length ? toFix(rest, byBay) : plain("Nothing open.") });
+  if (safety.length) blocks.push({ heading: "Safety", entries: toFix(safety), danger: true });
+  blocks.push({ heading: "To fix", entries: rest.length ? toFix(rest) : plain("Nothing open.") });
   const s = a.sales;
   if (s) {
     const ranks: Rank[] = ["top", "bottom"];
@@ -122,12 +128,7 @@ function mainBlocks(a: ReportAisle, byBay: boolean): Block[] {
   return blocks;
 }
 
-function helpEntries(items: OpenItem[], byBay: boolean) {
-  const entries = byLead(items.map(itemRow));
-  return byBay ? entries.sort((a, b) => byPlace(a.lead!, b.lead!)) : entries;
-}
-
-function helpBlock(a: ReportAisle, limit: number, byBay: boolean): Block {
+function helpBlock(a: ReportAisle, limit: number): Block {
   const first = helpFirst(a.items, limit);
   const left = a.items.length - first.length;
   return {
@@ -135,7 +136,7 @@ function helpBlock(a: ReportAisle, limit: number, byBay: boolean): Block {
     boxed: true,
     entries: [
       ...plain(a.main ? `Main: ${a.main.replace(/\.$/, "")}. Partner up with them.` : "No main owner yet."),
-      ...(first.length ? helpEntries(first, byBay) : plain("Nothing open.")),
+      ...(first.length ? toFix(first) : plain("Nothing open.")),
       ...(left > 0 ? plain(`${left} more open.`) : []),
     ],
   };
@@ -149,10 +150,8 @@ export function buildPage(input: {
   mains: string[];
   supports: string[];
   numbers: NumberRow[];
-  /** Items bay by bay rather than by kind of problem. */
-  byBay?: boolean;
 }): ReportPage {
-  const { person, week, numbers, byBay = false } = input;
+  const { person, week, numbers } = input;
   const pick = (ids: string[]) => input.aisles.filter((a) => ids.includes(a.id));
   const main = pick(input.mains);
   const support = pick(input.supports);
@@ -167,14 +166,15 @@ export function buildPage(input: {
     entries: mine.some(([, r]) => r) ? [] : plain("Nothing entered for last week."),
     stats: mine.flatMap(([label, r]) => (r ? [{ label, value: r.value.toLocaleString("en-US"), place: `${r.place} in the department` }] : [])),
   }];
-  // With several main aisles, each line says which one it is about.
+  // With several main aisles, each says which one it is about.
   if (main.length) blocks.push({
     group: "Progress during the week",
     heading: "",
-    entries: plain(...main.map((a) => (main.length > 1 ? `${aisleName(a.label)}: ${progress(a)}` : progress(a)))),
+    entries: [],
+    progress: main.map((a) => progress(a, main.length > 1)),
   });
-  blocks.push(...main.flatMap((a) => mainBlocks(a, byBay)));
-  const help = support.map((a) => helpBlock(a, support.length > 1 ? 2 : 3, byBay));
+  blocks.push(...main.flatMap((a) => mainBlocks(a)));
+  const help = support.map((a) => helpBlock(a, support.length > 1 ? 2 : 3));
   if (help.length) help[0].group = "Also help with";
   blocks.push(...help);
 

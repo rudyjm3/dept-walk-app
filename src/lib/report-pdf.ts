@@ -1,5 +1,5 @@
 import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from "pdf-lib";
-import type { Block, Entry, ReportPage, Row, Stat } from "./report";
+import { progressText, type Block, type Entry, type Progress, type ReportPage, type Row, type Stat } from "./report";
 import { tagColor } from "./tags";
 
 const [WIDTH, HEIGHT, MARGIN] = [612, 792, 40]; // US Letter, in points
@@ -136,7 +136,8 @@ function layout(page: ReportPage, regular: PDFFont, bold: PDFFont, scale: number
     y -= (block.group ? 12 : 7) * scale;
     // A title never sits alone at the foot of a sheet.
     const statHeight = block.stats?.length ? 62 * scale : 0;
-    const first = statHeight || (block.entries[0] ? heightOf(rowsOf(block.entries[0], inner(block.entries[0]))) : 0);
+    const progressHeight = (p: Progress) => (p.label ? 66 : 48) * scale;
+    const first = statHeight || (block.progress?.length ? progressHeight(block.progress[0]) : 0) || (block.entries[0] ? heightOf(rowsOf(block.entries[0], inner(block.entries[0]))) : 0);
     room((block.group ? 22 * scale : 0) + bar + first + 6);
     if (block.group) {
       write(block.group, 13 * scale, bold, ACCENT);
@@ -164,6 +165,22 @@ function layout(page: ReportPage, regular: PDFFont, bold: PDFFont, scale: number
       at(10.5, 42, (s) => s.label, bold, INK);
       at(9, 54, (s) => s.place, regular, MUTED);
       y -= statHeight;
+    }
+    for (const p of block.progress ?? []) {
+      const height = progressHeight(p);
+      room(height + 6);
+      push({ x: MARGIN, y: y - height, width: full, height, fill: BAND });
+      let line = y - (p.label ? 14 : 4) * scale;
+      if (p.label) push({ text: clean(p.label), x: MARGIN + 10, y: line, size: text, font: bold, color: INK });
+      line -= (p.label ? 18 : 14) * scale;
+      push({ text: progressText(p), x: MARGIN + 10, y: line, size: 14 * scale, font: bold, color: INK });
+      if (p.total) {
+        const wide = full - 20;
+        push({ x: MARGIN + 10, y: line - 13 * scale, width: wide, height: 7 * scale, fill: rgb(1, 1, 1), border: INK });
+        if (p.done) push({ x: MARGIN + 10, y: line - 13 * scale, width: (wide * p.done) / p.total, height: 7 * scale, fill: INK });
+      }
+      push({ text: clean(p.note), x: MARGIN + 10, y: line - 24 * scale, size: small, font: regular, color: INK });
+      y -= height + 6;
     }
     block.entries.forEach((entry, n) => {
       const rows = rowsOf(entry, inner(entry));

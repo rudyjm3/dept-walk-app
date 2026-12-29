@@ -1,7 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { addDays, today } from "./dates";
+import { allRows } from "./all-rows";
+import { addDays, today, workWeek } from "./dates";
 import { AUDIT_PLACE, loadOpenItems } from "./open-items";
-import { buildPage, type NumberRow, type ReportAisle, type SalesData } from "./report";
+import { buildPage, weekCounts, type NumberRow, type ReportAisle, type SalesData } from "./report";
 import { sortAisles, spotCode, type SpotKind } from "./spots";
 
 type AisleRow = { id: string; label: string; assignments: { role: string; end_date: string | null; associate_id: string; associates: { name: string } }[] };
@@ -26,7 +27,7 @@ export async function reportPeople(supabase: SupabaseClient, department: string)
  * One page per chosen associate. `week` is the Monday of the walk week: the fix list and progress are for that week,
  * while "Your numbers" (assists, pack downs) are the associate's stats entered for the week before it.
  */
-export async function loadReport(supabase: SupabaseClient, department: { id: string; number: string }, week: string, who: string, byBay: boolean) {
+export async function loadReport(supabase: SupabaseClient, department: { id: string; number: string }, week: string, who: string) {
   const people = (await reportPeople(supabase, department.id)).filter((p) => who === "all" || p.id === who);
   const [aisleRes, numberRes, items] = await Promise.all([
     supabase.from("aisles").select("id, label, assignments(role, end_date, associate_id, associates(name))")
@@ -44,9 +45,10 @@ export async function loadReport(supabase: SupabaseClient, department: { id: str
   const needed = aisles.filter((a) => a.assignments.some((x) => !x.end_date && names.includes(x.associate_id))).map((a) => a.id);
   // A day of slack either side, then compared by the date at the store.
   const from = `${addDays(week, -1)}T00:00:00Z`;
-  const [flagRes, walkRes, reviewRes, skuRes] = await Promise.all([
-    supabase.from("flags").select("created_at, fixed_at, spots!inner(aisle_id)")
-      .in("spots.aisle_id", ids).neq("place", AUDIT_PLACE).or(`created_at.gte.${from},fixed_at.gte.${from}`),
+  const [flagRows, walkRes, reviewRes, skuRes] = await Promise.all([
+    allRows((a, b) =>
+      supabase.from("flags").select("created_at, open_since, fixed_at, spots!inner(aisle_id, active)")
+        .in("spots.aisle_id", ids).neq("place", AUDIT_PLACE).or(`fixed_at.is.null,fixed_at.gte.${from}`).order("id").range(a, b)),
     supabase.from("walks").select("aisle_id, walk_checks(check_key, walk_check_spots(spot_id))")
       .in("aisle_id", ids).gte("walked_on", addDays(today(), -27)),
     supabase.from("sales_reviews")
@@ -54,15 +56,19 @@ export async function loadReport(supabase: SupabaseClient, department: { id: str
       .in("aisle_id", needed).order("data_as_of", { ascending: false }).order("period_start", { ascending: false }),
     supabase.from("skus").select("sku, description"),
   ]);
-  const failed = flagRes.error ?? walkRes.error ?? reviewRes.error ?? skuRes.error;
+  const failed = walkRes.error ?? reviewRes.error ?? skuRes.error;
   if (failed) throw new Error(failed.message);
 
-  const inWeek = (at: string | null) => {
-    if (!at) return false;
-    const day = today(new Date(at));
-    return day >= week && day <= addDays(week, 6);
-  };
-  const flags = (flagRes.data ?? []) as unknown as { created_at: string; fixed_at: string | null; spots: { aisle_id: string } }[];
+  const flags = flagRows as unknown as { created_at: string; open_since: string | null; fixed_at: string | null; spots: { aisle_id: string; active: boolean } }[];
+  const day = (at: string) => today(new Date(at));
+  const countsOf = (aisle: string) => weekCounts([
+    // Nothing on a bay that is no longer in use is on the list, unless it was done there.
+    ...flags.filter((f) => f.spots.aisle_id === aisle && (f.spots.active || f.fixed_at))
+      .map((f) => ({ opened: day(f.open_since ?? f.created_at), fixed: f.fixed_at && day(f.fixed_at) })),
+    // A note for the whole aisle is only known as it stands now.
+    ...(week === workWeek(today()).start ? items.filter((i) => i.aisleId === aisle && !i.flagId) : [])
+      .map((i) => ({ opened: i.carried ? addDays(week, -1) : week, fixed: null })),
+  ], week);
 
   // A repeat is a bay marked for the same check on two or more walks in the last 4 weeks.
   const marks = new Map<string, number>();
@@ -86,8 +92,7 @@ export async function loadReport(supabase: SupabaseClient, department: { id: str
       main: open(a, "main").map((x) => x.associates.name).join(", "),
       support: open(a, "support").map((x) => x.associates.name),
       items: items.filter((i) => i.aisleId === a.id).map((i) => ({ ...i, repeat: !!i.flagId && repeats.has(i.flagId) })),
-      fixed: flags.filter((f) => f.spots.aisle_id === a.id && inWeek(f.fixed_at)).length,
-      added: flags.filter((f) => f.spots.aisle_id === a.id && inWeek(f.created_at)).length,
+      week: countsOf(a.id),
       sales: review ? {
         kind: review.kind, period_start: review.period_start, data_as_of: review.data_as_of,
         bays: review.sales_bays.map((b) => ({ ...b, code: code(b.spots) })),
@@ -98,7 +103,7 @@ export async function loadReport(supabase: SupabaseClient, department: { id: str
 
   const assigned = (person: string, role: string) => aisles.filter((a) => open(a, role).some((x) => x.associate_id === person)).map((a) => a.id);
   return people.map((person) => buildPage({
-    person, department: department.number, week, byBay, aisles: data,
+    person, department: department.number, week, aisles: data,
     mains: assigned(person.id, "main"), supports: assigned(person.id, "support"),
     numbers: (numberRes.data ?? []) as NumberRow[],
   }));
