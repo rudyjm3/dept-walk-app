@@ -1,6 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { coverWalkItems, giveBack, type Absorbed } from "./absorb";
 import { today } from "./dates";
+import { flagSkus, parseSku } from "./sku";
+import { issueName } from "./tags";
 import { dropEmptyWalk } from "./day-walk";
 import { AUDIT_PLACE } from "./open-items";
 import { AUDIT_FIELDS, FLAG_FIELDS, restorable, type Removed } from "./removed";
@@ -90,4 +92,43 @@ export async function reopen(supabase: SupabaseClient, id: string): Promise<stri
   if (error || !data) return "Could not undo it.";
   // The database keeps items closed on a bay that now belongs to another department.
   return data.fixed_at ? "That bay belongs to another department." : null;
+}
+
+/**
+ * No stock to pack down: the item becomes out of stock for a SKU and stays open until on-hands are corrected.
+ * An item a walk made keeps in step with its walk marks.
+ */
+export async function noStock(supabase: SupabaseClient, id: string, rawSku: unknown): Promise<ItemResult> {
+  const failed = { error: "Could not save it. Try again." };
+  const { data: f } = await supabase.from("flags").select("spot_id, place, issues, sku, skus").eq("id", id).is("fixed_at", null).maybeSingle();
+  if (!f) return { error: "That item is no longer open." };
+  const sku = parseSku(String(rawSku ?? ""));
+  if (sku === null) return { error: "A SKU is 6 or 10 digits." };
+  // A clip strip or wing stack already says what it holds.
+  if (!sku && !/^(strip|stack):|^walk:(clip_strips|wing_stacks)$/.test(f.place)) return { error: "Type or scan the SKU." };
+  const issues = [...new Set([...(f.issues as string[]).map(issueName).filter((i) => i !== "Needs pack down"), "Out of stock"])];
+  const had = flagSkus(f);
+  const skus = !sku || had.some((k) => k.sku === sku) ? had : [...had, { sku, description: "" }].slice(0, 20);
+  const row = { issues, skus, sku: skus[0]?.sku ?? "" };
+
+  if (f.place === "walk:needs_filling") {
+    const { data: other } = await supabase.from("flags").select("id, sku, skus")
+      .eq("spot_id", f.spot_id).eq("place", "walk:out_of_stock").is("fixed_at", null).maybeSingle();
+    if (other) {
+      const both = [...flagSkus(other), ...skus.filter((k) => !flagSkus(other).some((o) => o.sku === k.sku))].slice(0, 20);
+      if ((await supabase.from("flags").update({ skus: both, sku: both[0]?.sku ?? "" }).eq("id", other.id)).error) return failed;
+      return (await supabase.from("flags").delete().eq("id", id)).error ? failed : done();
+    }
+    return (await supabase.from("flags").update({ ...row, place: "walk:out_of_stock" }).eq("id", id)).error ? failed : done();
+  }
+  if ((await supabase.from("flags").update(row).eq("id", id)).error) return failed;
+  if (f.place === "walk:clip_strips" || f.place === "walk:wing_stacks") {
+    const { data: marks } = await supabase.from("walk_check_spots").select("walk_check_id, issues, walk_checks!inner(check_key)")
+      .eq("spot_id", f.spot_id).eq("walk_checks.check_key", f.place.slice(5));
+    for (const m of marks ?? []) {
+      const next = [...new Set((m.issues as string[]).map((i) => (issueName(i) === "Needs pack down" ? "Out of stock" : i)))];
+      await supabase.from("walk_check_spots").update({ issues: next }).eq("walk_check_id", m.walk_check_id).eq("spot_id", f.spot_id);
+    }
+  }
+  return done();
 }

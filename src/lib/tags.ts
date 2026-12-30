@@ -11,10 +11,10 @@ export const TAG_COLORS = {
 
 const FAMILIES: Record<Exclude<keyof typeof TAG_COLORS, "other" | "carried">, string[]> = {
   safety: ["Safety issue"],
-  overhead: ["Overhead: tags missing", "Different product behind", "Overhead condition", "Missing inventory tag", "Pull forward to show SKU"],
-  stock: ["In stock / needs filling", "Out of stock", "Needs filling"],
-  signs: ["Shelf maintenance", "Signage", "Not striped", "Price sign missing", "Sign missing"],
-  location: ["Wrong or no location", "No location", "Wrong location", "Old secondary location", "Not where mapped", "Not found on floor", "Not located", "Bear tag not located", "Wrong item"],
+  overhead: ["Pull overstock forward", "Overhead maintenance", "Different product behind", "Missing inventory tag"],
+  stock: ["Needs pack down", "Out of stock"],
+  signs: ["Shelf maintenance", "Sign or price label issue"],
+  location: ["Home location needed", "Secondary location needed", "Wrong location", "Not located", "Bear tag not located", "Wrong item"],
 };
 
 export function tagColor(label: string) {
@@ -26,8 +26,24 @@ export function tagColor(label: string) {
 /** Names used before, which older items still have in the database. */
 const RENAMED: Record<string, string> = {
   "Shelf maintenance and signage": "Shelf maintenance",
+  "Not striped": "Shelf maintenance",
+  "Needs fixing": "Shelf maintenance",
+  "Signage": "Sign or price label issue",
+  "Price sign missing": "Sign or price label issue",
+  "Sign missing": "Sign or price label issue",
+  "Needs filling": "Needs pack down",
+  "In stock / needs filling": "Needs pack down",
   "Overhead: different product behind": "Different product behind",
-  "Home and secondary locations": "Wrong or no location",
+  "Overhead: tags missing": "Missing inventory tag",
+  "Overhead condition": "Overhead maintenance",
+  "Pull forward to show SKU": "Pull overstock forward",
+  "Home and secondary locations": "Wrong location",
+  "Wrong or no location": "Wrong location",
+  "Old secondary location": "Wrong location",
+  "Not where mapped": "Wrong location",
+  "No location": "Home location needed",
+  "Not found on floor": "Not located",
+  "Needs to be removed": "Remove",
   "Clip strips": "Clip strip",
   "Wing stacks": "Wing stack",
   "Clean and clear": "Clean-up needed",

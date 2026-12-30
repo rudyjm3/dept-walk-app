@@ -6,7 +6,8 @@ import { allRows } from "@/lib/all-rows";
 import { getDepartments } from "@/lib/department";
 import { inPeriod, period, PERIODS } from "@/lib/periods";
 import { pageUser } from "@/lib/supabase/server";
-import { repeatIssues, repeatSpots, type TrendWalk } from "@/lib/trends";
+import { AUDIT_PLACE } from "@/lib/open-items";
+import { repeatSpots, safetyBays, topProblems, type TrendFlag, type TrendWalk } from "@/lib/trends";
 import type { AssocWeek, DeptWeek } from "@/lib/week-stats";
 
 export default async function Results({ searchParams }: PageProps<"/results">) {
@@ -16,6 +17,7 @@ export default async function Results({ searchParams }: PageProps<"/results">) {
   const range = period((await searchParams).period, now);
 
   let history: TrendWalk[] = [];
+  let flags: TrendFlag[] = [];
   let deptWeeks: DeptWeek[] = [];
   let assocWeeks: AssocWeek[] = [];
   const names = new Map<string, string>();
@@ -24,10 +26,15 @@ export default async function Results({ searchParams }: PageProps<"/results">) {
     // Far enough back for the chart as well as the period.
     const eightWeeks = addDays(workWeek(now).start, -56);
     const since = range.from < eightWeeks ? range.from : eightWeeks;
-    const [walkRows, totals, rows, people] = await Promise.all([
+    const [flagRows, walkRows, totals, rows, people] = await Promise.all([
+      // Everything open now, and anything completed since the period before began.
+      allRows((from, to) => supabase.from("flags")
+        .select("spot_id, issues, created_at, open_since, fixed_at, spots!inner(kind, num, active, aisles!inner(label, department_id))")
+        .eq("spots.aisles.department_id", department).eq("spots.active", true).neq("place", AUDIT_PLACE)
+        .or(`fixed_at.is.null,fixed_at.gte.${range.previous.from}`).order("id").range(from, to)),
       allRows((from, to) => supabase.from("walks")
-        .select("walked_on, aisles!inner(label, department_id), walk_checks(check_key, status, walk_check_spots(spots(kind, num)))")
-        .eq("aisles.department_id", department).gte("walked_on", range.previous.from)
+        .select("walked_on, aisles!inner(label, department_id), walk_checks(check_key, walk_check_spots(carried, spots(kind, num)))")
+        .eq("aisles.department_id", department).gte("walked_on", since < range.previous.from ? since : range.previous.from)
         .order("id").range(from, to)),
       allRows((from, to) => supabase.from("dept_assist_weeks").select("week_start, scanned, claimed, completed, expired")
         .eq("department_id", department).gte("week_start", since).order("week_start").range(from, to)),
@@ -36,14 +43,16 @@ export default async function Results({ searchParams }: PageProps<"/results">) {
       supabase.from("associates").select("id, name"),
     ]);
     if (people.error) throw new Error(people.error.message);
+    flags = flagRows as unknown as TrendFlag[];
     history = walkRows as unknown as TrendWalk[];
     deptWeeks = totals as DeptWeek[];
     assocWeeks = rows as AssocWeek[];
     for (const p of people.data ?? []) names.set(p.id, p.name);
   }
 
-  const issues = repeatIssues(history, range, range.previous);
-  const spots = repeatSpots(history, range);
+  const problems = topProblems(flags, range, range.previous);
+  const unsafe = safetyBays(flags);
+  const spots = repeatSpots(history, range.to);
   const walks = history.filter((w) => inPeriod(w.walked_on, range)).length;
 
   return (
@@ -57,35 +66,31 @@ export default async function Results({ searchParams }: PageProps<"/results">) {
       </header>
       <Tabs label="Period" tabs={PERIODS.map((p) => ({ href: `/results?period=${p.key}`, label: p.label, on: p.key === range.key }))} />
       <AssistCard range={range} depts={deptWeeks} rows={assocWeeks} names={names} />
+      {unsafe.length > 0 && (
+        <section className="rounded-xl border-[1.5px] border-danger bg-danger-soft p-3.5">
+          <h2 className="!text-xl text-danger">Safety: {unsafe.length} {unsafe.length === 1 ? "bay" : "bays"} open</h2>
+          <p>{unsafe.join(", ")}</p>
+        </section>
+      )}
       <section className="card">
-        <h2>Repeat issues</h2>
-        {issues.length === 0 && <p className="muted">Nothing marked as needing work in this period.</p>}
-        {issues.map((i) => (
-          <div key={i.label}>
-            <div className="flex justify-between gap-2">
-              <span>{i.label}</span>
-              <strong className="whitespace-nowrap">
-                {i.needs} of {i.walks} {i.walks === 1 ? "walk" : "walks"}{i.change ? `, ${i.change > 0 ? "up" : "down"}` : ""}
-              </strong>
-            </div>
-            {/* One block a walk while they fit, then a plain bar. */}
-            <div aria-hidden className="mt-1.5 flex h-3 gap-[3px]">
-              {i.walks <= 24
-                ? Array.from({ length: i.walks }, (_, n) => <span key={n} className={`flex-1 ${n < i.needs ? "bg-amber" : "bg-shade"}`} />)
-                : <span className="flex-1 bg-shade"><span className="block h-3 bg-amber" style={{ width: `${i.rate}%` }} /></span>}
-            </div>
+        <h2>Top problems</h2>
+        {problems.length === 0 && <p className="muted">Nothing was open in this period.</p>}
+        {problems.map((p) => (
+          <div key={p.label} className="border-t border-line pt-2.5">
+            <div className="flex justify-between gap-2 text-lg font-bold"><span>{p.label}</span><span className="whitespace-nowrap">{p.bays} {p.bays === 1 ? "bay" : "bays"}</span></div>
+            <p className="muted">{p.bays === p.before ? "Same as before" : `${p.bays < p.before ? "Down" : "Up"} from ${p.before}`} · {p.fresh} new, {p.earlier} from before</p>
           </div>
         ))}
-        {issues.length > 0 && <p className="muted">Walks that marked Needs work. A blank answer counts as no problem; N/A walks are left out.</p>}
       </section>
       <section className="card">
-        <h2>Most repeated bays</h2>
-        {spots.length === 0 && <p className="muted">No bay was marked on two or more walks in this period.</p>}
-        <div className="grid grid-cols-3 gap-2">
-          {spots.map((s) => (
-            <div key={s.code} className="rounded-lg bg-ground p-2.5"><strong className="block font-display text-[23px] leading-tight">{s.code}</strong><span className="muted">{s.walks} walks</span></div>
-          ))}
-        </div>
+        <h2>Bays that keep coming back</h2>
+        {spots.length === 0 && <p className="muted">No bay was tagged in two or more of the last 8 weeks.</p>}
+        {spots.map((s) => (
+          <div key={s.code} className="border-t border-line pt-2.5">
+            <div className="flex justify-between gap-2 text-lg font-bold"><span>{s.code}</span><span>{s.weeks} weeks</span></div>
+            <p className="muted">{s.tag}</p>
+          </div>
+        ))}
       </section>
     </main>
   );

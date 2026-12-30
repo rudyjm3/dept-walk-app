@@ -13,8 +13,9 @@ export const AISLE_NOTE = "aisle";
 /** Everything a walk can have recorded: today's tags, the aisle note, and questions only the old form asked. */
 export const CHECKS: { key: string; label: string }[] = [
   ...WALK_TAGS.map(({ key, label }) => ({ key, label })),
-  { key: "overhead_tags", label: "Overhead: tags missing" },
-  { key: "stock", label: "In stock / needs filling" },
+  { key: "overhead_tags", label: "Missing inventory tag" },
+  { key: "stock", label: "Needs pack down" },
+  { key: "not_striped", label: "Shelf maintenance" },
   { key: "caps", label: "Side caps and end caps" },
   { key: AISLE_NOTE, label: "Aisle note" },
 ];

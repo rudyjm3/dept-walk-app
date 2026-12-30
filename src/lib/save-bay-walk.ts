@@ -1,7 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AISLE_NOTE, CHECKS } from "./checks";
+import { parseSku } from "./sku";
 import { WALK_TAGS, walkTag } from "./walk-tags";
-import type { SentWalk } from "./bay-walk";
+import { currentTags, type SentWalk } from "./bay-walk";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const words = (list: unknown) => (Array.isArray(list) ? list.map(String) : []);
@@ -13,10 +14,12 @@ export function bayWalkRows(sent: Partial<Record<keyof SentWalk, unknown>>, excl
   const bays = (Array.isArray(sent.bays) ? sent.bays : []).flatMap((b) => {
     const spot = String(b?.spot ?? "");
     if (!UUID.test(spot) || excluded.has(spot)) return [];
-    const tags = (Array.isArray(b.tags) ? b.tags : []).filter((t: { key?: unknown }) => known.has(String(t?.key)) && t.key !== AISLE_NOTE)
-      .map((t: { key: string; issues?: unknown; open?: unknown }) => ({
-        key: t.key, open: t.open === true, issues: words(t.issues).filter((i) => walkTag(t.key)?.issues?.includes(i)),
-      }));
+    // A walk kept on a tablet from before may still send old keys and names.
+    const given = (Array.isArray(b.tags) ? b.tags : []).map((t: { key?: unknown; issues?: unknown; open?: unknown }) => {
+      const [[key, issues]] = Object.entries(currentTags({ [String(t?.key)]: words(t?.issues) }));
+      return { key, open: t?.open === true, issues: issues.filter((i) => walkTag(key)?.issues?.includes(i)) };
+    });
+    const tags = given.filter((t: { key: string }, i: number) => known.has(t.key) && t.key !== AISLE_NOTE && given.findIndex((o: { key: string }) => o.key === t.key) === i);
     return [{ spot, note: String(b.note ?? "").slice(0, 1000), tags }];
   });
   const note = String(sent.note ?? "").trim().slice(0, 1000);
@@ -44,4 +47,15 @@ export async function notOurs(supabase: SupabaseClient, sent: { bays?: unknown }
   if (!spots.length) return new Set();
   const { data } = await supabase.from("spots").select("id").in("id", spots).neq("other_department", "");
   return new Set((data ?? []).map((r) => r.id as string));
+}
+
+/** The SKUs of bays tagged out of stock go on their items, once the walk is saved. */
+export async function saveWalkSkus(supabase: SupabaseClient, bays: unknown) {
+  for (const b of Array.isArray(bays) ? bays : []) {
+    const spot = String(b?.spot ?? "");
+    const sku = parseSku(String(b?.sku ?? ""));
+    if (!UUID.test(spot) || !sku) continue;
+    await supabase.from("flags").update({ sku, skus: [{ sku, description: "" }] })
+      .eq("spot_id", spot).eq("place", "walk:out_of_stock").is("fixed_at", null).eq("sku", "");
+  }
 }

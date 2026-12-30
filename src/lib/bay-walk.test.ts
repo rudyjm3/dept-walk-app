@@ -37,9 +37,9 @@ describe("the order an aisle is walked in", () => {
 describe("tags on offer", () => {
   const names = (x: Spot, strips = true) => tagsFor(x, strips).map((g) => `${g.name}: ${g.tags.length}`);
   it("fits what a bay, a side cap and a bay with no overhead have", () => {
-    expect(names(s("bay", 1))).toEqual(["Overhead: 4", "Shelves: 6", "Posts, floor and safety: 4"]);
-    expect(names(s("side_cap", 1))).toEqual(["Shelves: 6", "Floor and safety: 2"]);
-    expect(names({ ...s("bay", 1), overhead_shelves: 0 }, false)).toEqual(["Shelves: 6", "Posts, floor and safety: 3"]);
+    expect(names(s("bay", 1))).toEqual(["Overhead: 4", "Shelves: 8", "Posts, floor and safety: 4"]);
+    expect(names(s("side_cap", 1))).toEqual(["Shelves: 8", "Floor and safety: 2"]);
+    expect(names({ ...s("bay", 1), overhead_shelves: 0 }, false)).toEqual(["Shelves: 8", "Posts, floor and safety: 3"]);
   });
 });
 
@@ -48,14 +48,14 @@ const stops = [A, B, C].map((id, i) => ({ id, kind: "bay" as const, num: i * 2 +
 const flag = (id: string, place: string, issues: string[], spot = A) =>
   fromFlag({ id, place, issues, note: "n", spots: { id: spot, kind: "bay", num: 1, active: true, aisles: { id: "x", label: "13" } } });
 const open: WalkOpen[] = walkOpen([
-  flag("f1", "shelf:s1:2", ["Out of stock"]), flag("f2", "strip:abc", ["Needs filling"]), flag("f3", "walk:signage", ["Signage"], B),
+  flag("f1", "shelf:s1:2", ["Out of stock"]), flag("f2", "strip:abc", ["Needs pack down"]), flag("f3", "walk:signage", ["Signage"], B),
   { ...flag("f4", "", []), flagId: null, spotId: null, key: "x:clean", tags: ["Clean-up needed"], note: "wet floor" },
 ]);
 const walk = (w: Partial<BayWalk>): BayWalk => ({ ...EMPTY_WALK, ...w });
 
 describe("a walk against what is already open", () => {
   it("drops a drafted tag once the same thing is marked in bay view, and keeps the bay as seen", () => {
-    const got = tidy(walk({ tags: { [A]: { out_of_stock: [], needs_filling: [], clip_strips: ["Needs filling", "Wrong item"] }, gone: { clean: [] } } }), stops, open);
+    const got = tidy(walk({ tags: { [A]: { out_of_stock: [], needs_filling: [], clip_strips: ["Needs pack down", "Wrong item"] }, gone: { clean: [] } } }), stops, open);
     // Shelves that need filling are not the clip strip that needs filling.
     expect(got.tags).toEqual({ [A]: { needs_filling: [], clip_strips: ["Wrong item"] } });
     expect(got.seen).toEqual([A]);
@@ -72,7 +72,7 @@ describe("a walk against what is already open", () => {
 describe("what a walk saves", () => {
   it("records tags, what is still open and what was fixed, only for bays looked at", () => {
     const sent = toSend(walk({ seen: [A], tags: { [A]: { clean: [] } }, notes: { [A]: " wipe shelf " }, fixed: ["f1", "note:clean"], note: "Lights out" }), stops, open);
-    expect(sent.bays).toEqual([{ spot: A, note: "wipe shelf", tags: [{ key: "clean", issues: [] }, { key: "clip_strips", issues: ["Needs filling"], open: true }] }]);
+    expect(sent.bays).toEqual([{ spot: A, note: "wipe shelf", tags: [{ key: "clean", issues: [] }, { key: "clip_strips", issues: ["Needs pack down"], open: true }] }]);
     expect(sent).toMatchObject({ fixed: ["f1"], fixedNotes: ["clean"], openNotes: [], note: "Lights out" });
     const rows = bayWalkRows(sent)!;
     const status = (key: string) => rows.p_checks.find((c) => c.key === key)?.status;
@@ -121,15 +121,23 @@ it("opens a saved walk as it was filled in, and an old form walk by its bays", (
 it("bay view takes over only the same problem from a walk's item", () => {
   expect(leftOver({ place: "walk:out_of_stock", issues: ["Out of stock"] }, "shelf:s1:2", ["Out of stock"])).toEqual([]);
   expect(leftOver({ place: "walk:signage", issues: ["Signage"] }, "shelf:s1:2", ["Out of stock"])).toEqual(["Signage"]);
-  expect(leftOver({ place: "walk:needs_filling", issues: ["Needs filling"] }, "strip:x", ["Needs filling"])).toEqual(["Needs filling"]);
-  expect(leftOver({ place: "walk:clip_strips", issues: ["Needs filling", "Wrong item"] }, "strip:x", ["Needs filling"])).toEqual(["Wrong item"]);
-  expect(leftOver({ place: "walk:clip_strips", issues: ["Needs filling"] }, "shelf:s1:0", ["Needs filling"])).toEqual(["Needs filling"]);
+  expect(leftOver({ place: "walk:needs_filling", issues: ["Needs pack down"] }, "strip:x", ["Needs pack down"])).toEqual(["Needs pack down"]);
+  expect(leftOver({ place: "walk:clip_strips", issues: ["Needs pack down", "Wrong item"] }, "strip:x", ["Needs pack down"])).toEqual(["Wrong item"]);
+  expect(leftOver({ place: "walk:clip_strips", issues: ["Needs pack down"] }, "shelf:s1:0", ["Needs pack down"])).toEqual(["Needs pack down"]);
 });
 
 it("a bay view mark gives back what it no longer covers", () => {
-  const took = { place: "walk:clip_strips", issues: ["Needs filling", "Not located"], note: "", created_at: "2026-12-20" };
+  const took = { place: "walk:clip_strips", issues: ["Needs pack down", "Not located"], note: "", created_at: "2026-12-20" };
   const got = splitAbsorbed([took], ["Not located", "Wrong item"]);
-  expect([got.kept[0].issues, got.given[0].issues]).toEqual([["Not located"], ["Needs filling"]]);
+  expect([got.kept[0].issues, got.given[0].issues]).toEqual([["Not located"], ["Needs pack down"]]);
   expect(splitAbsorbed([took], took.issues).given).toEqual([]);
   expect(splitAbsorbed([{ ...took, issues: ["Clip strip"] }], ["Wrong item"]).given).toEqual([]);
+});
+
+it("takes a walk drafted under the old names", () => {
+  const old = { spot: A, note: "", tags: [{ key: "not_striped" }, { key: "clip_strips", issues: ["Needs filling", "Price sign missing"] }] };
+  expect(bayWalkRows({ bays: [old] })?.p_bays[0].tags).toEqual([
+    { key: "shelf_maintenance", open: false, issues: [] },
+    { key: "clip_strips", open: false, issues: ["Needs pack down", "Sign or price label issue"] },
+  ]);
 });

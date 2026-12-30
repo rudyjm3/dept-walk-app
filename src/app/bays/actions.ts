@@ -33,6 +33,7 @@ export async function saveFlag(form: FormData) {
   })).filter((k) => k.sku !== "" || k.description).slice(0, 20);
   if (!issues.length) fail(path, "Pick at least one problem, or tap Fixed.");
   if (products.some((k) => k.sku === null)) fail(path, "A SKU is 6 or 10 digits.");
+  if (place.startsWith("shelf:") && issues.includes("Out of stock") && !products.some((k) => k.sku)) fail(path, "Add the SKU that is out of stock.");
   const skus = products.map((k) => ({ sku: k.sku ?? "", description: k.description }));
   const row = { issues, sku: skus[0]?.sku ?? "", skus, note: text(form, "note").slice(0, 1000) };
   // A clip strip or wing stack may have been moved since this form opened: flag it where it is now.

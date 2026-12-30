@@ -1,5 +1,5 @@
 import { today } from "@/lib/dates";
-import { bayWalkRows, notOurs } from "@/lib/save-bay-walk";
+import { bayWalkRows, notOurs, saveWalkSkus } from "@/lib/save-bay-walk";
 import { apiAccess, ownPost } from "@/lib/supabase/api";
 import { excludedSpots, walkChecks } from "@/lib/walk-checks";
 
@@ -36,5 +36,7 @@ export async function POST(request: Request) {
   });
   // Bad data or a rule in the database turns it down; anything else is worth another try.
   if (error) return reply(/^(22|23|P0)/.test(error.code ?? "") ? 400 : 503);
+  // The walk is stored by now: a SKU that does not save can still be added from the item.
+  if (rows) await saveWalkSkus(supabase, body.bays);
   return reply(200, { walk: data });
 }

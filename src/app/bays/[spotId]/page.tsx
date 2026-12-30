@@ -137,7 +137,7 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
         <section className="card">
           <h2>Still open here</h2>
           {flags.map((f) => (
-            <ItemCard key={f.id} id={f.id} loaded={loaded} label={describe(f.place)?.where ?? "Removed item"}
+            <ItemCard key={f.id} tags={f.issues.map(issueName)} post={/^(strip|stack):|^walk:(clip_strips|wing_stacks)$/.test(f.place)} id={f.id} loaded={loaded} label={describe(f.place)?.where ?? "Removed item"}
               edit={!f.place.startsWith("walk:") && describe(f.place) ? `/bays/${spot.id}?place=${encodeURIComponent(f.place)}#edit` : undefined}>
               <strong>{describe(f.place)?.where ?? "Removed item"}</strong>
               <span className="mt-1 flex flex-wrap items-center gap-1.5">
