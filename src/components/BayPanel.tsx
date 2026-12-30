@@ -5,6 +5,7 @@ import { CHECKS } from "@/lib/checks";
 import { tagsFor, walkTag, type WalkTag } from "@/lib/walk-tags";
 import { Icon } from "./Icon";
 import { Link } from "./Link";
+import { ScanRow } from "./ScanRow";
 
 type Props = {
   stop: WalkStop; code: string; hasClipStrips: boolean; wingStacks?: boolean; walk: BayWalk; open: WalkOpen[];
@@ -75,11 +76,19 @@ export function BayPanel({ stop, code, hasClipStrips, wingStacks = true, walk, o
       {groups.map((g) => (
         <section key={g.name} className="flex flex-col gap-[7px]">
           <h2 className="!text-xl">{g.name}</h2>
-          <div className="grid grid-cols-2 gap-1.5">{g.tags.map(tagChip)}</div>
+          <div className="grid grid-cols-1 gap-1.5">{g.tags.map(tagChip)}</div>
+          {g.tags.some((t) => t.key === "out_of_stock") && "out_of_stock" in mine && (
+            <div className="flex flex-col gap-2 rounded-lg bg-ground p-3">
+              <ScanRow onSku={(sku) => change({ skus: { ...walk.skus, [stop.id]: sku } })}>
+                <label className="field">SKU that is out<input className="input" data-scan="sku" inputMode="numeric" autoComplete="off" defaultValue={walk.skus?.[stop.id] ?? ""}
+                  onChange={(e) => change({ skus: { ...walk.skus, [stop.id]: e.target.value } })} /></label>
+              </ScanRow>
+            </div>
+          )}
           {g.tags.filter((t) => t.issues && t.key in mine).map((t) => (
             <div key={t.key} className="flex flex-col gap-[7px] rounded-lg bg-ground p-3">
               <h3 className="font-display text-xl font-bold leading-tight">What is wrong with the {t.label.toLowerCase()}?</h3>
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-1 gap-1.5">
                 {t.issues!.map((i) => chip(i, mine[t.key].includes(i), !!alreadyOpen(open, walk, stop.id, t.key, i), false, () => flipIssue(t.key, i)))}
               </div>
             </div>
@@ -89,7 +98,7 @@ export function BayPanel({ stop, code, hasClipStrips, wingStacks = true, walk, o
       {older.length > 0 && (
         <section className="flex flex-col gap-[7px]">
           <h2 className="!text-xl">Also on this walk</h2>
-          <div className="grid grid-cols-2 gap-1.5">
+          <div className="grid grid-cols-1 gap-1.5">
             {older.map((k) => chip(walkTag(k)?.label ?? CHECKS.find((c) => c.key === k)?.label ?? k, true, false, false, () => flip(k)))}
           </div>
         </section>

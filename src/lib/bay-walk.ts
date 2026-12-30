@@ -1,5 +1,7 @@
 import { CHECKS } from "./checks";
+import { parseSku } from "./sku";
 import { inBayOrder, type OpenItem } from "./open-items";
+import { issueName } from "./tags";
 import { spotCode, type SpotKind } from "./spots";
 import { WALK_TAGS, walkTag } from "./walk-tags";
 
@@ -11,6 +13,8 @@ export type BayWalk = {
   tags: Record<string, Record<string, string[]>>;
   /** One note per bay. */
   notes: Record<string, string>;
+  /** The SKU typed or scanned for a bay tagged out of stock. */
+  skus?: Record<string, string>;
   /** Open items found fixed. */
   fixed: string[];
   /** A note for the whole aisle. */
@@ -25,7 +29,7 @@ export type WalkStop = { id: string; kind: SpotKind; num: number; overhead_shelv
 
 /** What the app sends to be saved. Bays not listed were not looked at. */
 export type SentWalk = {
-  bays: { spot: string; note: string; tags: { key: string; issues: string[]; open?: boolean }[] }[];
+  bays: { spot: string; note: string; sku?: string; tags: { key: string; issues: string[]; open?: boolean }[] }[];
   fixed: string[];
   /** Aisle notes from earlier walks, by the check they were left on: now fixed, or still open. */
   fixedNotes: string[];
@@ -62,6 +66,16 @@ export const tagged = (walk: BayWalk, spot: string) => Object.keys(walk.tags[spo
 /** Seen, or tagged or noted without moving on. */
 export const looked = (walk: BayWalk, spot: string) => walk.seen.includes(spot) || tagged(walk, spot).length > 0 || !!walk.notes[spot]?.trim();
 
+/** A bay's tags under today's keys and names, for a walk drafted or saved before they changed. */
+export function currentTags(tags: Record<string, string[]>) {
+  const out: Record<string, string[]> = {};
+  for (const [key, issues] of Object.entries(tags)) {
+    const now = key === "not_striped" ? "shelf_maintenance" : key;
+    out[now] = [...new Set([...(out[now] ?? []), ...issues.map(issueName)])];
+  }
+  return out;
+}
+
 /**
  * Lines a kept draft up with what is there now: bays since removed drop out, and so does a tag that
  * has been marked in bay view meanwhile, since that item says more.
@@ -71,7 +85,7 @@ export function tidy(walk: BayWalk, stops: WalkStop[], open: WalkOpen[]): BayWal
   const fixed = walk.fixed.filter((id) => open.some((o) => o.id === id));
   const kept = { ...walk, fixed };
   const tags = Object.fromEntries(Object.entries(walk.tags).filter(([spot]) => here.has(spot)).flatMap(([spot, mine]) => {
-    const left = Object.entries(mine).flatMap(([key, issues]): [string, string[]][] => {
+    const left = Object.entries(currentTags(mine)).flatMap(([key, issues]): [string, string[]][] => {
       if (!walkTag(key)?.issues) return alreadyOpen(open, kept, spot, key) ? [] : [[key, issues]];
       const still = issues.filter((i) => !alreadyOpen(open, kept, spot, key, i));
       return issues.length && !still.length ? [] : [[key, still]];
@@ -119,6 +133,7 @@ export function toSend(walk: BayWalk, stops: WalkStop[], open: WalkOpen[]): Sent
       const problems = (k: string) => [...new Set(still.filter((o) => o.keys.includes(k)).flatMap((o) => o.subs))].filter((i) => walkTag(k)?.issues?.includes(i));
       return {
         spot: s.id, note: (walk.notes[s.id] ?? "").trim(),
+        ...("out_of_stock" in mine && parseSku(walk.skus?.[s.id] ?? "") && { sku: parseSku(walk.skus![s.id])! }),
         tags: [...Object.entries(mine).map(([k, issues]) => ({ key: k, issues })), ...[...carried].map((k) => ({ key: k, issues: problems(k), open: true }))],
       };
     }),

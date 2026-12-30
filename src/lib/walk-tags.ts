@@ -8,20 +8,31 @@ export type WalkTag = {
 
 const tag = (group: WalkTag["group"], key: string, label: string, issues?: string[]): WalkTag => ({ group, key, label, ...(issues && { issues }) });
 
-/** The issue tags of a walk, top of the bay to the floor. Keys shared with the old twelve questions keep their history. */
+/** What can be wrong with a clip strip, wing stack or stack-out. */
+export const POST_ISSUES = [
+  "Needs pack down", "Out of stock", "Shelf maintenance", "Wrong item", "Sign or price label issue",
+  "Home location needed", "Secondary location needed", "Wrong location", "Not located", "Remove", "Safety issue",
+];
+
+/**
+ * The issue tags of a walk, in the same order in every group: stock, condition, product, signs, location,
+ * safety. A key keeps its history when its label changes.
+ */
 export const WALK_TAGS: WalkTag[] = [
-  tag("Overhead", "inventory_tag", "Missing inventory tag"),
-  tag("Overhead", "pull_forward", "Pull forward to show SKU"),
+  tag("Overhead", "pull_forward", "Pull overstock forward"),
+  tag("Overhead", "overhead_condition", "Overhead maintenance"),
   tag("Overhead", "overhead_mismatch", "Different product behind"),
-  tag("Overhead", "overhead_condition", "Overhead condition"),
+  tag("Overhead", "inventory_tag", "Missing inventory tag"),
+  tag("Shelves", "needs_filling", "Needs pack down"),
   tag("Shelves", "out_of_stock", "Out of stock"),
-  tag("Shelves", "needs_filling", "Needs filling"),
-  tag("Shelves", "not_striped", "Not striped"),
   tag("Shelves", "shelf_maintenance", "Shelf maintenance"),
-  tag("Shelves", "signage", "Signage"),
-  tag("Shelves", "locations", "Wrong or no location"),
-  tag("Posts, floor and safety", "clip_strips", "Clip strip", ["Needs filling", "Needs fixing", "Not located", "Wrong item", "Price sign missing", "Needs to be removed"]),
-  tag("Posts, floor and safety", "wing_stacks", "Wing stack", ["Needs filling", "No location", "Wrong location", "Sign missing", "Needs to be removed"]),
+  tag("Shelves", "signage", "Sign or price label issue"),
+  tag("Shelves", "home_location", "Home location needed"),
+  tag("Shelves", "secondary_location", "Secondary location needed"),
+  tag("Shelves", "locations", "Wrong location"),
+  tag("Shelves", "not_located", "Not located"),
+  tag("Posts, floor and safety", "clip_strips", "Clip strip", POST_ISSUES),
+  tag("Posts, floor and safety", "wing_stacks", "Wing stack", POST_ISSUES),
   tag("Posts, floor and safety", "clean", "Clean-up needed"),
   tag("Posts, floor and safety", "safety", "Safety issue"),
 ];

@@ -1,6 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { coverWalkItems, giveBack, type Absorbed } from "./absorb";
 import { today } from "./dates";
+import { flagSkus, parseSku } from "./sku";
+import { issueName } from "./tags";
 import { dropEmptyWalk } from "./day-walk";
 import { AUDIT_PLACE } from "./open-items";
 import { AUDIT_FIELDS, FLAG_FIELDS, restorable, type Removed } from "./removed";
@@ -90,4 +92,94 @@ export async function reopen(supabase: SupabaseClient, id: string): Promise<stri
   if (error || !data) return "Could not undo it.";
   // The database keeps items closed on a bay that now belongs to another department.
   return data.fixed_at ? "That bay belongs to another department." : null;
+}
+
+/**
+ * No stock to pack down: the item becomes out of stock for a SKU and stays open until on-hands are corrected.
+ * An item a walk made keeps in step with its walk marks.
+ */
+type Mark = { walk_check_id: string; issues: string[]; carried: boolean; walk_checks: { walk_id: string; walks: { created_at: string } } };
+
+/**
+ * The walk marks behind the open item at a bay's walk tag: those made since it was last done. Earlier ones
+ * belong to an item already finished, and stay as they are.
+ */
+async function openMarks(supabase: SupabaseClient, spot: string, key: string): Promise<Mark[] | null> {
+  const last = await supabase.from("flags").select("fixed_at").eq("spot_id", spot).eq("place", `walk:${key}`)
+    .not("fixed_at", "is", null).order("fixed_at", { ascending: false }).limit(1).maybeSingle();
+  const marks = await supabase.from("walk_check_spots").select("walk_check_id, issues, carried, walk_checks!inner(check_key, walk_id, walks!inner(created_at))")
+    .eq("spot_id", spot).eq("walk_checks.check_key", key);
+  if (last.error || marks.error) return null;
+  const since = last.data ? Date.parse(last.data.fixed_at) : 0;
+  return (marks.data as unknown as Mark[]).filter((m) => Date.parse(m.walk_checks.walks.created_at) >= since);
+}
+
+/**
+ * Walks that marked a bay as needing a pack down now mark it out of stock, so that correcting or deleting one
+ * still finds its item.
+ */
+async function moveMarks(supabase: SupabaseClient, spot: string): Promise<boolean> {
+  const marks = await openMarks(supabase, spot, "needs_filling");
+  if (!marks) return false;
+  for (const m of marks) {
+    const found = await supabase.from("walk_checks").select("id, status")
+      .eq("walk_id", m.walk_checks.walk_id).eq("check_key", "out_of_stock").maybeSingle();
+    if (found.error) return false;
+    let check = found.data?.id as string | undefined;
+    if (!check) {
+      const made = await supabase.from("walk_checks")
+        .insert({ walk_id: m.walk_checks.walk_id, check_key: "out_of_stock", status: "needs_work" }).select("id").single();
+      if (made.error) return false;
+      check = made.data.id as string;
+    } else if (found.data!.status !== "needs_work") {
+      if ((await supabase.from("walk_checks").update({ status: "needs_work" }).eq("id", check)).error) return false;
+    }
+    // A walk that already has the bay out of stock keeps its own mark.
+    const added = await supabase.from("walk_check_spots")
+      .upsert({ walk_check_id: check, spot_id: spot, issues: [], carried: m.carried }, { onConflict: "walk_check_id,spot_id", ignoreDuplicates: true });
+    if (added.error) return false;
+    if ((await supabase.from("walk_check_spots").delete().eq("walk_check_id", m.walk_check_id).eq("spot_id", spot)).error) return false;
+    // A check with no bays left has nothing to fix, unless it still carries a note.
+    const left = await supabase.from("walk_check_spots").select("spot_id").eq("walk_check_id", m.walk_check_id).limit(1);
+    if (left.error) return false;
+    if (!left.data.length) {
+      const cleared = await supabase.from("walk_checks").update({ status: "ok" }).eq("id", m.walk_check_id).eq("note", "").eq("note_open", false);
+      if (cleared.error) return false;
+    }
+  }
+  return true;
+}
+
+export async function noStock(supabase: SupabaseClient, id: string, rawSku: unknown): Promise<ItemResult> {
+  const failed = { error: "Could not save it. Try again." };
+  const { data: f } = await supabase.from("flags").select("spot_id, place, issues, sku, skus").eq("id", id).is("fixed_at", null).maybeSingle();
+  if (!f) return { error: "That item is no longer open." };
+  const sku = parseSku(String(rawSku ?? ""));
+  if (sku === null) return { error: "A SKU is 6 or 10 digits." };
+  // A clip strip or wing stack already says what it holds.
+  if (!sku && !/^(strip|stack):|^walk:(clip_strips|wing_stacks)$/.test(f.place)) return { error: "Type or scan the SKU." };
+  const issues = [...new Set([...(f.issues as string[]).map(issueName).filter((i) => i !== "Needs pack down"), "Out of stock"])];
+  const had = flagSkus(f);
+  const skus = !sku || had.some((k) => k.sku === sku) ? had : [...had, { sku, description: "" }].slice(0, 20);
+  const row = { issues, skus, sku: skus[0]?.sku ?? "" };
+
+  if (f.place === "walk:needs_filling") {
+    if (!(await moveMarks(supabase, f.spot_id))) return failed;
+    const { data: other } = await supabase.from("flags").select("id, sku, skus")
+      .eq("spot_id", f.spot_id).eq("place", "walk:out_of_stock").is("fixed_at", null).maybeSingle();
+    if (other) {
+      const both = [...flagSkus(other), ...skus.filter((k) => !flagSkus(other).some((o) => o.sku === k.sku))].slice(0, 20);
+      if ((await supabase.from("flags").update({ skus: both, sku: both[0]?.sku ?? "" }).eq("id", other.id)).error) return failed;
+      return (await supabase.from("flags").delete().eq("id", id)).error ? failed : done();
+    }
+    return (await supabase.from("flags").update({ ...row, place: "walk:out_of_stock" }).eq("id", id)).error ? failed : done();
+  }
+  if ((await supabase.from("flags").update(row).eq("id", id)).error) return failed;
+  if (f.place === "walk:clip_strips" || f.place === "walk:wing_stacks") {
+    for (const m of (await openMarks(supabase, f.spot_id, f.place.slice(5))) ?? []) {
+      const next = [...new Set(m.issues.map((i) => (issueName(i) === "Needs pack down" ? "Out of stock" : i)))];
+      await supabase.from("walk_check_spots").update({ issues: next }).eq("walk_check_id", m.walk_check_id).eq("spot_id", f.spot_id);
+    }
+  }
+  return done();
 }

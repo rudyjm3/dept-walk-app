@@ -1,4 +1,4 @@
-import type { BayWalk } from "./bay-walk";
+import { currentTags, type BayWalk } from "./bay-walk";
 import { AISLE_NOTE, type Status } from "./checks";
 
 export const WALK_COLUMNS = "walked_on, created_at, walk_spots(spot_id, note), walk_checks(check_key, status, note, walk_check_spots(spot_id, issues, carried))";
@@ -23,6 +23,7 @@ export function savedWalk(row: WalkRow): BayWalk {
       if (!byBay && c.note) notes[s.spot_id] = [notes[s.spot_id], c.note].filter((n, i, all) => n && all.indexOf(n) === i).join("; ");
     }
   }
+  for (const spot in tags) tags[spot] = currentTags(tags[spot]);
   return {
     seen: row.walk_spots.map((s) => s.spot_id), tags, notes, fixed: [],
     note: row.walk_checks.find((c) => c.check_key === AISLE_NOTE && c.status === "needs_work")?.note ?? "",

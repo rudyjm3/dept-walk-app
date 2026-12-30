@@ -1,14 +1,11 @@
-import { WALK_TAGS, walkTag } from "./walk-tags";
+import { POST_ISSUES, WALK_TAGS } from "./walk-tags";
 
 const group = (name: string) => WALK_TAGS.filter((t) => t.group === name).map((t) => t.label);
 /** The same tags as on a walk, so a mark in bay view adds the exact spot to what a walk found. */
 export const OVERHEAD_ISSUES = [...group("Overhead"), "Safety issue"];
 export const SHELF_ISSUES = [...group("Shelves"), "Clean-up needed", "Safety issue"];
-export const STRIP_ISSUES = walkTag("clip_strips")!.issues!;
-export const STACK_ISSUES = [
-  "No location", "Needs filling", "Needs to be removed", "Wrong location",
-  "Old secondary location", "Not where mapped", "Sign missing", "Not found on floor",
-];
+export const STRIP_ISSUES = POST_ISSUES;
+export const STACK_ISSUES = POST_ISSUES;
 
 export function issuesFor(place: string): string[] {
   if (place.startsWith("strip:")) return STRIP_ISSUES;

@@ -7,7 +7,7 @@ import { fail, text } from "@/lib/form";
 import { flash } from "@/lib/flash";
 import { requireUser } from "@/lib/supabase/server";
 import type { SentWalk } from "@/lib/bay-walk";
-import { bayWalkRows, notOurs } from "@/lib/save-bay-walk";
+import { bayWalkRows, notOurs, saveWalkSkus } from "@/lib/save-bay-walk";
 
 /** Corrects a saved walk. New walks go through /api/walks so they can wait out a dead spot. */
 export async function saveWalk(form: FormData) {
@@ -23,6 +23,7 @@ export async function saveWalk(form: FormData) {
   const rows = bayWalkRows(sent, await notOurs(supabase, sent)) ?? { p_checks: [], p_bays: [], p_fixed: [] };
   const { error } = await supabase.rpc("save_bay_walk", { p_client: null, p_walk: walk, p_aisle: null, p_on: null, p_at: null, ...rows });
   if (error) fail(path, "The changes did not save. Try again.");
+  await saveWalkSkus(supabase, sent.bays);
   await flash("Walk updated.");
   redirect(`/walks/${walk}?updated=1`);
 }

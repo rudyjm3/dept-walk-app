@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { findBarcode, findDescription } from "@/app/bays/barcode-actions";
 import { BarcodeScanner } from "@/components/BarcodeScanner";
@@ -20,7 +20,7 @@ const TONE: Record<Status["tone"], string> = {
  * stay ordinary form fields marked data-scan="sku" and data-scan="description"; a scan fills them in.
  * A handheld scanner that types the barcode into the SKU box and presses Enter works the same way.
  */
-export function ScanRow({ children, keep = false }: { children: ReactNode; /** Sending the form may not save it, so the scan stays until this row is replaced. */ keep?: boolean }) {
+export function ScanRow({ children, keep = false, onSku }: { children: ReactNode; /** Told the SKU a scan filled in. */ onSku?: (sku: string) => void; /** Sending the form may not save it, so the scan stays until this row is replaced. */ keep?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   // The description this row filled in from a typed SKU, so it can be replaced if the SKU changes.
   const filled = useRef("");
@@ -56,6 +56,7 @@ export function ScanRow({ children, keep = false }: { children: ReactNode; /** S
     if (known?.sku) {
       sku.value = formatSku(known.sku);
       if (description) description.value = known.description;
+      onSku?.(sku.value);
       setStatus({ tone: "found", text: "Found it. SKU and description are filled in. Change them if the item is different now." });
     } else if (known && sku.value) {
       setStatus({ tone: "new", text: "New barcode. If the SKU above is this item, just save. If not, change the SKU and description first. Next time a scan fills them in." });
@@ -98,6 +99,28 @@ export function ScanRow({ children, keep = false }: { children: ReactNode; /** S
     if (e.target instanceof HTMLInputElement && e.target.dataset.scan === "sku" && e.target.value !== e.target.defaultValue) describe(e.target);
   };
 
+  // A handheld trigger pulled with no box selected types into the page: a fast run of digits ending in Enter.
+  const scan = useRef(apply);
+  useEffect(() => { scan.current = apply; });
+  useEffect(() => {
+    let typedSoFar = "", last = 0;
+    const key = (e: globalThis.KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (el.closest("input, textarea, select, [contenteditable]")) return void (typedSoFar = "");
+      // With several rows, the first one still empty takes the scan.
+      const rows = [...document.querySelectorAll<HTMLElement>("[data-scanrow]")].filter((r) => r.offsetParent);
+      const mine = rows.find((r) => !r.querySelector<HTMLInputElement>('[data-scan="sku"]')?.value) ?? rows[0];
+      if (mine !== box.current) return;
+      if (e.timeStamp - last > 80) typedSoFar = "";
+      last = e.timeStamp;
+      if (/^\d$/.test(e.key)) typedSoFar += e.key;
+      else if (e.key === "Enter" && parseBarcode(typedSoFar)) { e.preventDefault(); scan.current(typedSoFar); typedSoFar = ""; }
+      else if (e.key !== "Shift") typedSoFar = "";
+    };
+    document.addEventListener("keydown", key, true);
+    return () => document.removeEventListener("keydown", key, true);
+  }, []);
+
   const button = (
     <button type="button" className="btn-light gap-2" onClick={() => { setStatus(null); setScanning(true); }}>
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -108,7 +131,7 @@ export function ScanRow({ children, keep = false }: { children: ReactNode; /** S
   );
 
   return (
-    <div ref={box} className="flex flex-col gap-1.5" onKeyDown={onKeyDown} onBlur={onBlur}>
+    <div ref={box} data-scanrow className="flex flex-col gap-1.5" onKeyDown={onKeyDown} onBlur={onBlur}>
       <input type="hidden" name="barcode" value={barcode} />
       {children}
       {button}
