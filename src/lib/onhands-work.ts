@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { moveMarks, openMarks } from "./item-work";
+import { finishItem, moveMarks, openMarks, type ItemResult } from "./item-work";
 import { allCorrected, ONHANDS_COLUMNS, waiting, withWaiting, type OnHandsChange } from "./onhands";
 import { hasOwnStock, readStock, skuStock, stockRow, stockSkus, withOwnStock } from "./stock-info";
 import { issueName } from "./tags";
@@ -47,7 +47,8 @@ async function settle(supabase: SupabaseClient, id: string): Promise<string | nu
   // Out of stock again later, each SKU needs correcting afresh. Only once the item has stopped being so.
   const past = async () => (await supabase.from("onhands_changes").update({ status: "past" }).eq("flag_id", id).eq("status", "ok")).error ? FAILED : null;
   const issues = f.issues.filter((i) => issueName(i) !== "Out of stock");
-  const row = { issues, ...stockRow(NOTHING) };
+  // The SKUs corrected are finished with. A product known only by its description stays.
+  const row = { issues, ...stockRow(NOTHING), sku: "", skus: (f.skus ?? []).filter((k) => !k.sku) };
   if (f.place === "walk:out_of_stock") {
     if (!(await moveMarks(supabase, f.spot_id, "out_of_stock", "needs_filling"))) return FAILED;
     const other = await supabase.from("flags").select("id").eq("spot_id", f.spot_id).eq("place", "walk:needs_filling").is("fixed_at", null).maybeSingle();
@@ -108,5 +109,22 @@ export async function changeBack(supabase: SupabaseClient, id: string, change: s
   });
   if (error) return FAILED;
   if (!data) return CHANGED;
+  if (packDown && (await supabase.from("onhands_changes").update({ pack_down: true }).eq("id", change)).error) return FAILED;
   return settle(supabase, id);
+}
+
+/** The supervisor packed down a found SKU. The last one finishes the pack down, and the item with nothing else out. */
+export async function packed(supabase: SupabaseClient, id: string, change: string): Promise<ItemResult> {
+  const failed = { error: FAILED };
+  const { data: f, error } = await supabase.from("flags").select(`issues, ${ONHANDS_COLUMNS}`).eq("id", id).is("fixed_at", null).maybeSingle();
+  if (error) return failed;
+  const { issues, onhands_changes: changes } = (f ?? { issues: [], onhands_changes: [] }) as unknown as Pick<Flag, "issues" | "onhands_changes">;
+  if (!changes.some((c) => c.id === change && c.pack_down)) return { error: CHANGED };
+  const more = changes.some((c) => c.id !== change && c.pack_down);
+  const out = issues.map(issueName).includes("Out of stock");
+  // Left marked, so Undo brings the pack down back.
+  if (!more && !out) return finishItem(supabase, id, "me");
+  if ((await supabase.from("onhands_changes").update({ pack_down: false }).eq("id", change)).error) return failed;
+  if (!more && (await supabase.from("flags").update({ issues: issues.filter((i) => issueName(i) !== "Needs pack down") }).eq("id", id)).error) return failed;
+  return { at: Date.now() };
 }

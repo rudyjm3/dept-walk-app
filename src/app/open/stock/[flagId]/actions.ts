@@ -6,7 +6,7 @@ import { parseBarcode } from "@/lib/barcode";
 import { flash } from "@/lib/flash";
 import { fail, text } from "@/lib/form";
 import { noStock } from "@/lib/item-work";
-import { approve, changeBack, corrected } from "@/lib/onhands-work";
+import { approve, changeBack, corrected, packed } from "@/lib/onhands-work";
 import { parseCount } from "@/lib/onhands";
 import { parseSku } from "@/lib/sku";
 import { readStock, stockRow, stockSaid, stockSkus, withOwnStock } from "@/lib/stock-info";
@@ -39,6 +39,12 @@ export async function iChangedItBack(form: FormData) {
   const to = parseCount(form.get("to"));
   if (to === null) fail(`${here(id)}?back=${change}`, "Enter the on-hands count now.");
   await after(id, await changeBack(await pageUser(), id, change, text(form, "seen"), to, text(form, "note"), text(form, "shelf") !== "filled"), "Saved.");
+}
+
+export async function iPackedIt(form: FormData) {
+  const id = text(form, "id");
+  const result = await packed(await pageUser(), id, text(form, "change"));
+  await after(id, "error" in result ? result.error : null, "Marked done.");
 }
 
 export async function saveSku(form: FormData) {

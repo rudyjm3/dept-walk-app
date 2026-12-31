@@ -64,6 +64,12 @@ export async function doneItem(form: FormData) {
   await change("associate_done", form, "Marked done.");
 }
 
+export async function packFound(form: FormData) {
+  const result = await mine<string>("associate_pack", { p_change: text(form, "change") });
+  await flash(result === "ok" ? "Marked done." : WHY[result] ?? "Could not save it. Try again.");
+  refresh();
+}
+
 export async function undoDone(form: FormData) {
   await change("associate_undo", form, "Back on the list.");
 }
