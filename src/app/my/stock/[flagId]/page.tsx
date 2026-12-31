@@ -7,7 +7,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { Back } from "@/components/Back";
 import { Link } from "@/components/Link";
 import { loadMine } from "@/lib/associate/data";
-import { returnTo } from "@/lib/associate/return";
+import { keptFlag, returnTo } from "@/lib/associate/return";
 import { formatSku } from "@/lib/sku";
 import { counts, openSkus, skuChange, toPack } from "@/lib/onhands";
 import { skuStock, stockSkus } from "@/lib/stock-info";
@@ -33,6 +33,8 @@ export default async function NoStock({ params, searchParams }: PageProps<"/my/s
   const found = item.stock ? toPack(changes, stockSkus(item.stock)) : [];
   const support = aisle.role === "support";
   const list = returnTo(flagId, { fromBay, spotId: item.spotId, support });
+  const kept = keptFlag(item, aisles.flatMap((a) => a.items)) ?? flagId;
+  const afterSave = returnTo(kept, { fromBay, spotId: item.spotId, support });
   const here = `/my/stock/${flagId}`;
   const at = (sku: string) => `${here}?sku=${sku}${fromBay ? "&from=bay" : ""}`;
   // With several, Cancel goes back to choosing one.
@@ -97,7 +99,7 @@ export default async function NoStock({ params, searchParams }: PageProps<"/my/s
       ))}
       {(edit || picked === "new") && (
         // Starts over whenever which SKU, or what is saved for it, changes.
-        <StockForm key={JSON.stringify([item.key, picked, edit, item.stock])} id={item.key} back={list} needsSku={needsSku} adding={skus.length > 0} cancel={cancel}
+        <StockForm key={JSON.stringify([item.key, picked, edit, item.stock])} id={item.key} back={afterSave} needsSku={needsSku} adding={skus.length > 0} cancel={cancel}
           edit={edit} stock={edit ? skuStock(item.stock!, edit.sku) : !item.out || skus.length || !item.stock ? undefined : skuStock(item.stock)} />
       )}
       {!edit && !counting && picked !== "new" && <Link href={list} className="btn-light">Cancel</Link>}

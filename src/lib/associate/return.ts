@@ -7,6 +7,19 @@ export function returnTo(flagId: string, { fromBay, spotId, support }: { fromBay
   return `${page}#${flagId}`;
 }
 
+type Listed = { flagId?: string | null; spotId?: string | null; flagPlace?: string | null; done?: unknown };
+
+/**
+ * The item left once one is saved as out of stock. A bay's "needs filling" joins the out of stock it already
+ * has, and is gone, so the way back has to point at that one.
+ */
+export function keptFlag<T extends Listed>(item: T, items: T[]) {
+  const other = item.flagPlace === "walk:needs_filling"
+    ? items.find((i) => i.spotId === item.spotId && i.flagPlace === "walk:out_of_stock" && !i.done)
+    : undefined;
+  return other?.flagId ?? item.flagId;
+}
+
 const ID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const OURS = new RegExp(`^/my/(list(\\?help=1)?|bay/${ID})(#${ID})?$`, "i");
 
