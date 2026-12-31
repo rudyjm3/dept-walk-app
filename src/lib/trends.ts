@@ -1,4 +1,4 @@
-import { skuChange, type OnHandsChange } from "./onhands";
+import { counts, skuChange, withWaiting, type OnHandsChange } from "./onhands";
 import { hasOwnStock, ownStock, stockWords } from "./stock-info";
 import { CHECKS } from "./checks";
 import { addDays, today, workWeek } from "./dates";
@@ -64,7 +64,7 @@ export const safetyBays = (flags: TrendFlag[]) =>
  * have it. Places are in aisle then bay order, and SKUs in the order of their first place.
  */
 export function onHands(flags: TrendFlag[]) {
-  const skus = new Map<string, { sku: string; description: string; places: Set<string>; notes: Set<string> }>();
+  const skus = new Map<string, { sku: string; description: string; places: Set<string>; notes: Set<string>; checks: { id: string; place: string; said: string }[] }>();
   const unnamed = new Set<string>();
   const out = flags.filter((f) => !f.fixed_at && f.issues.map(issueName).includes("Out of stock"))
     .map((f) => ({ f, code: spotCode(f.spots.aisles.label, f.spots.kind, f.spots.num) }))
@@ -72,14 +72,17 @@ export function onHands(flags: TrendFlag[]) {
   for (const { f, code } of out) {
     // With no SKU picked out on a clip strip or wing stack, everything it holds is out.
     const own = flagSkus(f).filter((k) => k.sku);
-    const named = own.length ? own : f.holds ?? [];
+    const named = withWaiting(own.length ? own : f.holds ?? [], f.onhands_changes);
     if (!named.length) unnamed.add(code);
     for (const k of named) {
       // Already corrected, while the item waits on another.
-      if (skuChange(f.onhands_changes, k.sku)?.status === "ok") continue;
+      const change = skuChange(f.onhands_changes, k.sku);
+      if (change?.status === "ok") continue;
       // 000-123 and the 0000-000-123 of its shelf label are one item.
       const key = k.sku.length === 10 && k.sku.startsWith("0000") ? k.sku.slice(4) : k.sku;
-      const it = skus.get(key) ?? { sku: key, description: "", places: new Set<string>(), notes: new Set<string>() };
+      const it = skus.get(key) ?? { sku: key, description: "", places: new Set<string>(), notes: new Set<string>(), checks: [] };
+      // An associate's change waiting to be checked, as the open items list words it.
+      if (change?.status === "pending") it.checks.push({ id: change.id, place: code, said: `${change.associates?.name ?? "An associate"} changed on-hands ${counts(change)}. Check it.` });
       // A SKU with its own date and comment says those, not what goes for the whole item.
       const said = "comment" in k && hasOwnStock(k as FlagSku) ? stockWords(ownStock(k as FlagSku)) : f.stock;
       if (said) it.notes.add(`${code}: ${said}`);
@@ -88,7 +91,7 @@ export function onHands(flags: TrendFlag[]) {
       skus.set(key, it);
     }
   }
-  return { skus: [...skus.values()].map(({ notes, places, ...k }) => ({ ...k, places: [...places], ...(notes.size && { notes: [...notes] }) })), unnamed: [...unnamed] };
+  return { skus: [...skus.values()].map(({ notes, places, checks, ...k }) => ({ ...k, places: [...places], ...(notes.size && { notes: [...notes] }), ...(checks.length && { checks }) })), unnamed: [...unnamed] };
 }
 
 /** Bays tagged afresh in more than one of the eight weeks up to a day. What is only still open does not count. */

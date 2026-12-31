@@ -19,6 +19,7 @@ export function OnHandsCard({ stock }: { stock: ReturnType<typeof onHands> }) {
                   <p className="font-bold">{k.places.join(", ")}</p>
                   <p>SKU {formatSku(k.sku)} {k.description}</p>
                   {k.notes?.map((n) => <p key={n} className="muted">{n}</p>)}
+                  {k.checks?.map((c) => <p key={c.id} className="mt-2 rounded-lg bg-amber-soft p-2 font-semibold">{k.places.length > 1 && `${c.place}: `}{c.said}</p>)}
                 </div>
               ))}
             </details>
