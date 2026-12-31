@@ -1,4 +1,5 @@
 import { hasOwnStock, ownStock, stockWords } from "./stock-info";
+import { bySku, changedBack, counts, ONHANDS_COLUMNS, waiting, type OnHandsChange } from "./onhands";
 import { onHands, type TrendFlag } from "./trends";
 import { aisleName } from "./desk";
 import { stripSkus, type StackSku, type Strip } from "./fixtures";
@@ -36,7 +37,9 @@ export type OpenItem = {
   /** The spot on the bay, for a bay view mark that can be opened and changed. */
   edit?: string;
   /** What was said about something out of stock, to start its form from. */
-  stock?: Pick<FlagRow, "sku" | "skus" | "stock_due" | "stock_no_due" | "stock_comment">;
+  stock?: Pick<FlagRow, "sku" | "skus" | "stock_due" | "stock_no_due" | "stock_comment" | "onhands_changes">;
+  /** The note without what its SKU cards already show. */
+  brief?: string;
   /** Which bay or cap, for putting items in bay order. Missing for a walk note with no bay. */
   kind?: SpotKind;
   num?: number;
@@ -46,6 +49,7 @@ export type FlagRow = {
   id: string; place: string; issues: string[]; note: string; sku?: string; skus?: FlagSku[]; created_at?: string; open_since?: string | null;
   spots: { id: string; kind: SpotKind; num: number; active: boolean; aisles: { id: string; label: string } };
   stock_due?: string | null; stock_no_due?: boolean; stock_comment?: string;
+  onhands_changes?: OnHandsChange[];
 };
 
 /** What was said about the whole item being out of stock. Nothing once each SKU has its own, shown with it. */
@@ -56,6 +60,9 @@ export const stockText = (f: Pick<FlagRow, "issues" | "skus" | "stock_due" | "st
 
 /** A SKU with what was said about it being out. */
 export const skuLine = (k: FlagSku) => [skuText(k), hasOwnStock(k) ? stockWords(ownStock(k)) : ""].filter(Boolean).join(" · ");
+/** What a flag says, leaving out what its SKU cards show. */
+export const said = (f: Pick<FlagRow, "issues" | "note" | "sku" | "skus" | "stock_due" | "stock_no_due" | "stock_comment" | "onhands_changes">) =>
+  (bySku(f.issues.map(issueName), flagSkus(f), f.onhands_changes) ? [f.note] : [...flagSkus(f).map(skuLine), f.note, stockText(f)]).filter(Boolean);
 type CheckRow = { check_key: string; status: string; note: string; note_open?: boolean; walk_check_spots: { spot_id: string }[] };
 export type AisleWalks = { id: string; label: string; walks: { walked_on?: string; walk_checks: CheckRow[] }[] };
 
@@ -112,7 +119,7 @@ export function productMap(strips: unknown[], stacks: unknown[]) {
 /** A department's open out of stock items, counted by SKU for correcting on-hands. */
 export async function loadOnHands(supabase: SupabaseClient, department: string) {
   const rows = await allRows((from, to) => supabase.from("flags")
-    .select("spot_id, place, issues, sku, skus, created_at, open_since, fixed_at, stock_due, stock_no_due, stock_comment, spots!inner(kind, num, active, aisles!inner(label, department_id))")
+    .select(`spot_id, place, issues, sku, skus, created_at, open_since, fixed_at, stock_due, stock_no_due, stock_comment, ${ONHANDS_COLUMNS}, spots!inner(kind, num, active, aisles!inner(label, department_id))`)
     .eq("spots.aisles.department_id", department).eq("spots.active", true).neq("place", AUDIT_PLACE)
     .is("fixed_at", null).contains("issues", ["Out of stock"]).order("id").range(from, to));
   const out = rows as unknown as (TrendFlag & { place: string })[];
@@ -140,16 +147,20 @@ export function fromFlag(f: FlagRow, product: Product = { text: "", skus: [] }):
   // From a walk only a clip strip or wing stack says what it is about, unless its tag already does.
   const thing = f.place === "walk:clip_strips" ? "Clip strip" : f.place === "walk:wing_stacks" ? "Wing stack" : "";
   const place = f.place.startsWith("walk:") ? (tags.includes(thing) ? "" : thing.toLowerCase()) : (product.kind ?? placeName(f.place)).toLowerCase();
+  const back = changedBack(f.onhands_changes).map((c) => `SKU ${formatSku(c.sku)} on-hands changed back to ${c.back_to}${c.back_note ? `: “${c.back_note}”` : ""}`);
   return {
     tags, place,
+    ...(bySku(tags, flagSkus(f), f.onhands_changes) && { brief: [product.text, f.note, ...back].filter(Boolean).join(" · ") }),
     key: f.id, flagId: f.id, flagPlace: f.place, aisleId: aisles.id, aisle: aisles.label, spotId: f.spots.id,
     kind: f.spots.kind, num: f.spots.num,
     where: spotCode(aisles.label, f.spots.kind, f.spots.num),
     what: place ? `${tags.join(", ")} (${place})` : tags.join(", "),
-    note: [product.text, ...flagSkus(f).filter((k) => !product.skus.includes(k.sku) || hasOwnStock(k)).map(skuLine), f.note, stockText(f)].filter(Boolean).join(" · "),
+    note: [product.text, ...flagSkus(f).filter((k) => !product.skus.includes(k.sku) || hasOwnStock(k)).map(skuLine), f.note, stockText(f),
+      ...back,
+      ...waiting(f.onhands_changes).map((c) => `SKU ${formatSku(c.sku)} on-hands ${counts(c)}, not checked yet`)].filter(Boolean).join(" · "),
     ...(/^(shelf|strip|stack):/.test(f.place) && { edit: f.place }),
     ...(f.place === AUDIT_PLACE && { href: `/audit?aisle=${aisles.id}&spot=${f.spots.id}` }),
-    ...(tags.includes("Out of stock") && { stock: { sku: f.sku, skus: f.skus, stock_due: f.stock_due, stock_no_due: f.stock_no_due, stock_comment: f.stock_comment } }),
+    ...(tags.includes("Out of stock") && { stock: { sku: f.sku, skus: f.skus, stock_due: f.stock_due, stock_no_due: f.stock_no_due, stock_comment: f.stock_comment, onhands_changes: f.onhands_changes } }),
     safety: isSafety(f),
   };
 }
@@ -252,7 +263,7 @@ const flagQuery = (supabase: SupabaseClient, where: { department: string } | { a
   const column = "aisle" in where ? "id" : "department_id";
   const value = "aisle" in where ? where.aisle : where.department;
   return supabase.from("flags")
-    .select("id, place, issues, note, sku, skus, created_at, open_since, stock_due, stock_no_due, stock_comment, spots!inner(id, kind, num, active, aisles!inner(id, label, department_id))")
+    .select(`id, place, issues, note, sku, skus, created_at, open_since, stock_due, stock_no_due, stock_comment, ${ONHANDS_COLUMNS}, spots!inner(id, kind, num, active, aisles!inner(id, label, department_id))`)
     .is("fixed_at", null).eq("spots.active", true).eq(`spots.aisles.${column}`, value).order("created_at");
 };
 

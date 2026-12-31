@@ -1,3 +1,4 @@
+import { ONHANDS_COLUMNS } from "./onhands";
 import type { FlagSku } from "./sku";
 
 export type WingType = { id: string; name: string; color: string };
@@ -27,7 +28,7 @@ export const DEFAULT_TYPES = [
 
 export const STRIP_COLUMNS = "id, spot_id, post, type_id, mapped, cs_number, location, start_date, end_date, sku, item, other_department, more_skus";
 export const STACK_COLUMNS = "id, spot_id, type_id, map_code, side, stand, line_no, location, start_date, end_date, wing_stack_skus(sku, description, other_department)";
-export const FLAG_COLUMNS = "id, spot_id, place, issues, sku, skus, note, created_at, open_since, stock_due, stock_no_due, stock_comment";
+export const FLAG_COLUMNS = `id, spot_id, place, issues, sku, skus, note, created_at, open_since, stock_due, stock_no_due, stock_comment, ${ONHANDS_COLUMNS}`;
 
 /** Everything on a clip strip. It normally holds one product. */
 export const stripSkus = (s: Pick<Strip, "sku" | "item" | "other_department" | "more_skus">): StackSku[] =>

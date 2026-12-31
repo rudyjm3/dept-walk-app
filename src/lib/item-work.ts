@@ -6,7 +6,7 @@ import { hasOwnStock, readStock, stockRow, stockSaid, stockSkus, withOwnStock, t
 import { issueName } from "./tags";
 import { dropEmptyWalk } from "./day-walk";
 import { AUDIT_PLACE } from "./open-items";
-import { AUDIT_FIELDS, FLAG_FIELDS, restorable, type Removed } from "./removed";
+import { AUDIT_FIELDS, FLAG_FIELDS, ONHANDS_FIELDS, restorable, type Removed } from "./removed";
 
 /** What a button on an open item gets back: when it was done, by the server's clock, or what went wrong. */
 export type ItemResult = { error: string } | { at: number; removed?: Removed };
@@ -43,18 +43,21 @@ export async function deleteItem(supabase: SupabaseClient, id: string): Promise<
       if ((await supabase.from("tag_audits").delete().eq("spot_id", flag.spot_id).eq("week_start", audit.week_start as string)).error) return failed;
     }
   }
-  if ((await supabase.from("flags").delete().eq("id", id)).error) {
+  // Its on-hands history goes with the item, so Undo needs it back.
+  const changes = await supabase.from("onhands_changes").select(ONHANDS_FIELDS).eq("flag_id", id);
+  if ((changes.error) || (await supabase.from("flags").delete().eq("id", id)).error) {
     if (audit) await supabase.from("tag_audits").insert(audit);
     return failed;
   }
   if (/^(shelf|strip|stack):/.test(flag.place)) await dropEmptyWalk(supabase, flag.spot_id, flag.created_at);
   // What the mark had taken over from a walk was no mistake: it goes back to being that walk's item.
   if (flag.absorbed?.length) await giveBack(supabase, flag.spot_id, flag.absorbed);
-  return done({ flag: data as unknown as Record<string, unknown>, ...(audit && { audit }) });
+  const onhands = changes.data as unknown as Record<string, unknown>[];
+  return done({ flag: data as unknown as Record<string, unknown>, ...(audit && { audit }), ...(onhands.length && { onhands }) });
 }
 
 export async function restoreItem(supabase: SupabaseClient, removed: Removed): Promise<ItemResult> {
-  const { flag, audit } = restorable(removed);
+  const { flag, audit, onhands } = restorable(removed);
   const spot = await spotNow(supabase, String(flag.place), String(flag.spot_id));
   if (!spot) return { error: REMOVED };
   flag.spot_id = spot;
@@ -62,6 +65,7 @@ export async function restoreItem(supabase: SupabaseClient, removed: Removed): P
   const again = { error: "It is not all back yet. Tap Undo again." };
   const { error } = await supabase.from("flags").upsert(flag, { onConflict: "id", ignoreDuplicates: true });
   if (error) return { error: error.code === "23505" ? "The same thing is already open there." : "Could not bring it back. Tap Undo again." };
+  if (onhands && (await supabase.from("onhands_changes").upsert(onhands, { onConflict: "id", ignoreDuplicates: true })).error) return again;
   if (audit && (await supabase.from("tag_audits").upsert(audit, { onConflict: "spot_id,week_start", ignoreDuplicates: true })).error) return again;
   if ((flag.absorbed as Absorbed[] | undefined)?.length) await coverWalkItems(supabase, String(flag.spot_id), String(flag.place), flag.issues as string[]);
   // A mark in bay view belongs to that day's walk, which went too if this was all it held.
@@ -105,7 +109,7 @@ type Mark = { walk_check_id: string; issues: string[]; carried: boolean; walk_ch
  * The walk marks behind the open item at a bay's walk tag: those made since it was last done. Earlier ones
  * belong to an item already finished, and stay as they are.
  */
-async function openMarks(supabase: SupabaseClient, spot: string, key: string): Promise<Mark[] | null> {
+export async function openMarks(supabase: SupabaseClient, spot: string, key: string): Promise<Mark[] | null> {
   const last = await supabase.from("flags").select("fixed_at").eq("spot_id", spot).eq("place", `walk:${key}`)
     .not("fixed_at", "is", null).order("fixed_at", { ascending: false }).limit(1).maybeSingle();
   const marks = await supabase.from("walk_check_spots").select("walk_check_id, issues, carried, walk_checks!inner(check_key, walk_id, walks!inner(created_at))")
@@ -119,17 +123,17 @@ async function openMarks(supabase: SupabaseClient, spot: string, key: string): P
  * Walks that marked a bay as needing a pack down now mark it out of stock, so that correcting or deleting one
  * still finds its item.
  */
-async function moveMarks(supabase: SupabaseClient, spot: string): Promise<boolean> {
-  const marks = await openMarks(supabase, spot, "needs_filling");
+export async function moveMarks(supabase: SupabaseClient, spot: string, from = "needs_filling", to = "out_of_stock"): Promise<boolean> {
+  const marks = await openMarks(supabase, spot, from);
   if (!marks) return false;
   for (const m of marks) {
     const found = await supabase.from("walk_checks").select("id, status")
-      .eq("walk_id", m.walk_checks.walk_id).eq("check_key", "out_of_stock").maybeSingle();
+      .eq("walk_id", m.walk_checks.walk_id).eq("check_key", to).maybeSingle();
     if (found.error) return false;
     let check = found.data?.id as string | undefined;
     if (!check) {
       const made = await supabase.from("walk_checks")
-        .insert({ walk_id: m.walk_checks.walk_id, check_key: "out_of_stock", status: "needs_work" }).select("id").single();
+        .insert({ walk_id: m.walk_checks.walk_id, check_key: to, status: "needs_work" }).select("id").single();
       if (made.error) return false;
       check = made.data.id as string;
     } else if (found.data!.status !== "needs_work") {
@@ -169,8 +173,11 @@ export async function saveStock(supabase: SupabaseClient, id: string, rows: { sk
   if (list.length && (rows.length !== list.length || list.some((k, i) => rows[i].sku !== k.sku))) return changed;
   const skus = list.map((k, i) => withOwnStock(k, rows[i].info));
   const whole = (rows.find((r) => stockSaid(r.info)) ?? rows[0]).info;
-  const saved = await supabase.from("flags").update({ skus, sku: skus[0]?.sku ?? "", ...stockRow(whole) }).eq("id", id);
-  return saved.error ? failed : done();
+  // Only over the list that was read, so a change made meanwhile is not undone.
+  const saved = await supabase.from("flags").update({ skus, sku: skus[0]?.sku ?? "", ...stockRow(whole) }).eq("id", id)
+    .eq("skus", JSON.stringify(f.skus ?? [])).select("id");
+  if (saved.error) return failed;
+  return saved.data?.length ? done() : changed;
 }
 
 export async function noStock(supabase: SupabaseClient, id: string, rawSku: unknown, info: StockInfo = readStock("", false, "")): Promise<ItemResult> {
@@ -181,7 +188,9 @@ export async function noStock(supabase: SupabaseClient, id: string, rawSku: unkn
   if (sku === null) return { error: "A SKU is 6 or 10 digits." };
   // A clip strip or wing stack already says what it holds.
   if (!sku && !/^(strip|stack):|^walk:(clip_strips|wing_stacks)$/.test(f.place)) return { error: "Type or scan the SKU." };
-  const issues = [...new Set([...(f.issues as string[]).map(issueName).filter((i) => i !== "Needs pack down"), "Out of stock"])];
+  // Naming the SKU turns a pack down into out of stock. One already out keeps a pack down it also has.
+  const named = (f.issues as string[]).map(issueName);
+  const issues = [...new Set([...named.filter((i) => i !== "Needs pack down" || named.includes("Out of stock")), "Out of stock"])];
   const had = stockSkus(f);
   const added = !sku || had.some((k) => k.sku === sku) ? had : [...had, { sku, description: "" }].slice(0, 20);
   // What was said goes with the SKU typed, or with all of them when none was.
@@ -201,11 +210,15 @@ export async function noStock(supabase: SupabaseClient, id: string, rawSku: unkn
         ...skus.filter((k) => !kept.some((o) => o.sku === k.sku)),
       ].slice(0, 20);
       if ((await supabase.from("flags").update({ skus: both, sku: both[0]?.sku ?? "", ...said }).eq("id", other.id)).error) return failed;
+      // Its on-hands history goes with it.
+      if ((await supabase.from("onhands_changes").update({ flag_id: other.id }).eq("flag_id", id)).error) return failed;
       return (await supabase.from("flags").delete().eq("id", id)).error ? failed : done();
     }
     return (await supabase.from("flags").update({ ...row, place: "walk:out_of_stock" }).eq("id", id)).error ? failed : done();
   }
-  if ((await supabase.from("flags").update(row).eq("id", id)).error) return failed;
+  const updated = await supabase.from("flags").update(row).eq("id", id).eq("skus", JSON.stringify(f.skus ?? [])).select("id");
+  if (updated.error) return failed;
+  if (!updated.data?.length) return { error: "That item changed. Reopen the list and try again." };
   if (f.place === "walk:clip_strips" || f.place === "walk:wing_stacks") {
     for (const m of (await openMarks(supabase, f.spot_id, f.place.slice(5))) ?? []) {
       const next = [...new Set(m.issues.map((i) => (issueName(i) === "Needs pack down" ? "Out of stock" : i)))];

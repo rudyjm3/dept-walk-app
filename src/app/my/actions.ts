@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { anonClient, endAssociate, mine, setAssociate } from "@/lib/associate/session";
+import { parseCount } from "@/lib/onhands";
 import { parseBarcode } from "@/lib/barcode";
 import { AWAKE_COOKIE } from "@/lib/env";
 import { flash } from "@/lib/flash";
@@ -81,6 +82,19 @@ export async function saveNoStock(_: { error: string }, form: FormData) {
   });
   if (result === "sku") return { error: "Type or scan the SKU." };
   await flash(result === "ok" ? "Saved as out of stock." : WHY.gone);
+  redirect(text(form, "back") === "help" ? "/my/list?help=1" : "/my/list");
+}
+
+/** What an associate changed a SKU's on-hands from and to, for the supervisor to check. */
+export async function saveOnHands(form: FormData) {
+  const id = text(form, "id");
+  const sku = text(form, "sku");
+  const was = parseCount(form.get("was"));
+  const became = parseCount(form.get("became"));
+  const here = `/my/stock/${id}?sku=${encodeURIComponent(sku)}${text(form, "back") === "help" ? "&help=1" : ""}`;
+  if (was === null || became === null) fail(`${here}&onhands=1`, "Enter both counts as whole numbers.");
+  const result = await mine<string>("associate_onhands", { p_flag: id, p_sku: sku, p_was: was, p_became: became, p_note: text(form, "note") });
+  await flash(result === "ok" ? "Sent to your supervisor to check." : WHY.gone);
   redirect(text(form, "back") === "help" ? "/my/list?help=1" : "/my/list");
 }
 

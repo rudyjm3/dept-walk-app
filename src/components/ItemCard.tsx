@@ -10,6 +10,8 @@ import { Link } from "./Link";
 import { ScanRow } from "./ScanRow";
 import { StockFields } from "./StockFields";
 import { ownStock, skuStock, stockSkus } from "@/lib/stock-info";
+import { bySku, waiting, type OnHandsChange } from "@/lib/onhands";
+import { StockSkuList } from "./StockSkuList";
 import { formatSku, type FlagSku } from "@/lib/sku";
 import { SAVED_EVENT } from "./Toast";
 
@@ -35,7 +37,7 @@ async function ask(body: { do: "finish" | "undo" | "delete" | "restore" | "nosto
  */
 export function ItemCard({ id, loaded, edit, label, tags = [], post = false, stock, children }: {
   /** What was said about something out of stock. */
-  stock?: { sku?: string; skus?: FlagSku[]; stock_due?: string | null; stock_no_due?: boolean; stock_comment?: string };
+  stock?: { sku?: string; skus?: FlagSku[]; stock_due?: string | null; stock_no_due?: boolean; stock_comment?: string; onhands_changes?: OnHandsChange[] };
   /** The issue names, which say whether there is stock to deal with. */
   tags?: string[];
   /** A clip strip or wing stack, which already says what it holds. */
@@ -60,7 +62,11 @@ export function ItemCard({ id, loaded, edit, label, tags = [], post = false, sto
     const field = (name: string) => panel.current?.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[name="${name}${suffix}"]`);
     return { due: field("due")?.value ?? "", noDue: !!(field("no_due") as HTMLInputElement | null)?.checked, comment: field("comment")?.value ?? "" };
   };
-  const skus = stock ? stockSkus(stock) : [];
+  // SKUs are each corrected on the item's own page. Without one there is only the item to close.
+  const listed = stock ? stockSkus(stock) : [];
+  const skus = listed.filter((k) => k.sku);
+  const changes = stock?.onhands_changes ?? [];
+  const cards = bySku(tags, skus, changes);
 
   const outOfStock = () => start(async () => {
     setError("");
@@ -73,7 +79,8 @@ export function ItemCard({ id, loaded, edit, label, tags = [], post = false, sto
 
   const change = () => start(async () => {
     setError("");
-    const rows = skus.length ? skus.map((k, i) => ({ sku: k.sku, ...said(`_${i}`) })) : [{ sku: "", ...said() }];
+    // Saved row for row, including products known only by their description.
+    const rows = listed.length ? listed.map((k, i) => ({ sku: k.sku, ...said(`_${i}`) })) : [{ sku: "", ...said() }];
     const result = await ask({ do: "stock", id: id!, rows });
     if ("error" in result) return setError(result.error);
     setAsking(false);
@@ -111,7 +118,12 @@ export function ItemCard({ id, loaded, edit, label, tags = [], post = false, sto
         <div className="min-w-0 flex-1">{children}</div>
         {(edit || id) && <Menu edit={edit} label={label} onDelete={id ? () => run({ do: "delete" }, "Deleted") : undefined} />}
       </div>
-      {id ? (
+      {id && cards ? (
+        <>
+          <StockSkuList stock={stock!} />
+          <Link href={`/open/stock/${id}`} className="btn">{waiting(changes).length ? "Review on-hands" : "Open"}</Link>
+        </>
+      ) : id ? (
         <>
           {out && <p className="text-[15px] font-semibold">On-hands corrected?</p>}
           <div className="grid grid-cols-[1.5fr_1fr] gap-2">
@@ -132,7 +144,7 @@ export function ItemCard({ id, loaded, edit, label, tags = [], post = false, sto
           ) : <button type="button" className={button} disabled={busy} onClick={() => setAsking(true)}>No stock</button>)}
           {out && (asking ? (
             <div ref={panel} className="flex flex-col gap-2 rounded-lg bg-ground p-3">
-              {skus.length === 0 ? <StockFields stock={stock && skuStock(stock)} /> : skus.map((k, i) => (
+              {listed.length === 0 ? <StockFields stock={stock && skuStock(stock)} /> : listed.map((k, i) => (
                 <fieldset key={i} className="flex min-w-0 flex-col gap-2 border-t border-line pt-3 first:border-t-0 first:pt-0">
                   <legend className="sr-only">{k.sku ? `SKU ${formatSku(k.sku)}` : k.description}</legend>
                   <p aria-hidden className="font-bold">{k.sku && `SKU ${formatSku(k.sku)}`} {k.description}</p>

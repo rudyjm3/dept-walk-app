@@ -36,7 +36,7 @@ function item(f: Flag, products: ReturnType<typeof productMap>, me: string): MyI
     out: f.issues.map(issueName).includes("Out of stock"),
     ...(carried && { carried }),
     // Kept even when not out yet, to start the form from.
-    stock: { sku: f.sku, skus: f.skus, stock_due: f.stock_due, stock_no_due: f.stock_no_due, stock_comment: f.stock_comment },
+    stock: { sku: f.sku, skus: f.skus, stock_due: f.stock_due, stock_no_due: f.stock_no_due, stock_comment: f.stock_comment, onhands_changes: f.onhands_changes },
     ...(f.fixed_at && { done: { by, at: f.fixed_at, mine: f.fixed_by_associate === me } }),
   };
 }
