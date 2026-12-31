@@ -1,3 +1,5 @@
+"use client";
+
 import type { ChangeEvent } from "react";
 import { NO_STOCK_INFO, type StockInfo } from "@/lib/stock-info";
 
