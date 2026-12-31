@@ -30,7 +30,7 @@ export async function iCorrected(form: FormData) {
 
 export async function changeIsOk(form: FormData) {
   const id = text(form, "id");
-  await after(id, await approve(await pageUser(), id, text(form, "change")), "Change checked.");
+  await after(id, await approve(await pageUser(), id, text(form, "change"), text(form, "seen")), "Change checked.");
 }
 
 export async function iChangedItBack(form: FormData) {
@@ -38,7 +38,7 @@ export async function iChangedItBack(form: FormData) {
   const change = text(form, "change");
   const to = parseCount(form.get("to"));
   if (to === null) fail(`${here(id)}?back=${change}`, "Enter the on-hands count now.");
-  await after(id, await changeBack(await pageUser(), id, change, to, text(form, "note"), text(form, "shelf") !== "filled"), "Saved.");
+  await after(id, await changeBack(await pageUser(), id, change, text(form, "seen"), to, text(form, "note"), text(form, "shelf") !== "filled"), "Saved.");
 }
 
 export async function saveSku(form: FormData) {

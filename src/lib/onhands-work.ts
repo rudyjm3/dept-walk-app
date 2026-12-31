@@ -71,24 +71,25 @@ export async function corrected(supabase: SupabaseClient, id: string, sku: strin
   const f = await openFlag(supabase, id);
   if (!f || !withWaiting(stockSkus(f), f.onhands_changes).some((k) => k.sku === sku)) return CHANGED;
   const waitingNow = f.onhands_changes.find((c) => c.sku === sku && c.status === "pending");
-  if (waitingNow) return approve(supabase, id, waitingNow.id);
+  if (waitingNow) return approve(supabase, id, waitingNow.id, waitingNow.created_at);
   const { error } = await supabase.from("onhands_changes")
     .insert({ flag_id: id, sku, status: "ok", reviewed_at: new Date().toISOString() });
   return error ? FAILED : settle(supabase, id);
 }
 
-export async function approve(supabase: SupabaseClient, id: string, change: string) {
+/** `seen` is when the counts on screen were sent. An associate sending new ones needs looking at again. */
+export async function approve(supabase: SupabaseClient, id: string, change: string, seen: string) {
   const { data, error } = await supabase.from("onhands_changes")
     .update({ status: "ok", reviewed_at: new Date().toISOString() })
-    .eq("id", change).eq("flag_id", id).eq("status", "pending").select("id");
+    .eq("id", change).eq("flag_id", id).eq("status", "pending").eq("created_at", seen).select("id");
   if (error) return FAILED;
   return data?.length ? settle(supabase, id) : CHANGED;
 }
 
 /** The product turned up: the count went back, so the SKU is not out after all. */
-export async function changeBack(supabase: SupabaseClient, id: string, change: string, to: number, note: string, packDown: boolean) {
+export async function changeBack(supabase: SupabaseClient, id: string, change: string, seen: string, to: number, note: string, packDown: boolean) {
   const f = await openFlag(supabase, id);
-  const was = f?.onhands_changes.find((c) => c.id === change && c.status === "pending");
+  const was = f?.onhands_changes.find((c) => c.id === change && c.status === "pending" && c.created_at === seen);
   if (!f || !was) return CHANGED;
   // Each one left keeps what it showed, which may have come from the one going.
   const skus = stockSkus(f).filter((k) => k.sku !== was.sku).map((k) => withOwnStock(k, skuStock(f, k.sku)));

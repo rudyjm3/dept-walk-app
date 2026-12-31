@@ -66,12 +66,14 @@ export default async function OutOfStock({ params, searchParams }: PageProps<"/o
                   <form action={changeIsOk} className="grid">
                     <input type="hidden" name="id" value={flagId} />
                     <input type="hidden" name="change" value={change.id} />
+                    <input type="hidden" name="seen" value={change.created_at} />
                     <SubmitButton className="btn">Change is OK</SubmitButton>
                   </form>
                   {back?.id === change.id ? (
                     <form action={iChangedItBack} className="flex flex-col gap-2.5">
                       <input type="hidden" name="id" value={flagId} />
                       <input type="hidden" name="change" value={change.id} />
+                    <input type="hidden" name="seen" value={change.created_at} />
                       <label className="field">On-hands now
                         <input className="input" name="to" inputMode="numeric" required pattern="-?[0-9]{1,5}" defaultValue={change.was ?? ""} />
                       </label>
