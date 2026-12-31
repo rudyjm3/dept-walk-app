@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allCorrected, parseCount, skuChange, type OnHandsChange } from "./onhands";
+import { allCorrected, bySku, parseCount, skuChange, withWaiting, type OnHandsChange } from "./onhands";
 
 const change = (sku: string, status: OnHandsChange["status"], at = "2026-12-31T10:00:00Z"): OnHandsChange =>
   ({ id: sku + status + at, sku, status, was: 6, became: 0, note: "", back_to: null, back_note: "", created_at: at });
@@ -16,6 +16,11 @@ describe("on-hands", () => {
   it("puts a waiting change ahead of an earlier correction, and passes over one changed back", () => {
     expect(skuChange([change("123456", "ok"), change("123456", "pending")], "123456")?.status).toBe("pending");
     expect(skuChange([change("123456", "changed_back")], "123456")).toBeUndefined();
+  });
+  it("keeps a waiting change in sight after its SKU is edited off", () => {
+    const changes = [change("999999", "pending")];
+    expect(withWaiting(skus, changes).map((k) => k.sku)).toEqual(["123456", "654321", "999999"]);
+    expect(bySku(["Out of stock"], [], changes)).toBe(true);
   });
   it("reads whole counts only", () => {
     expect([parseCount("6"), parseCount(" 0 "), parseCount("-2"), parseCount(""), parseCount("1.5")]).toEqual([6, 0, -2, null, null]);

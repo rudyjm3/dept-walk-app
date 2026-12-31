@@ -7,7 +7,7 @@ import { StockFields } from "@/components/StockFields";
 import { SkuFacts } from "@/components/StockSkuList";
 import { SubmitButton } from "@/components/SubmitButton";
 import { stamp } from "@/lib/dates";
-import { changedBack, counts, skuChange } from "@/lib/onhands";
+import { changedBack, counts, skuChange, withWaiting } from "@/lib/onhands";
 import { flagItems, type FlagRow } from "@/lib/open-items";
 import { FLAG_COLUMNS } from "@/lib/fixtures";
 import { formatSku } from "@/lib/sku";
@@ -26,10 +26,11 @@ export default async function OutOfStock({ params, searchParams }: PageProps<"/o
   if (!data) redirect("/open");
   const flag = data as unknown as FlagRow;
   const [item] = await flagItems(supabase, [flag]);
-  const skus = stockSkus(flag).filter((k) => k.sku);
   const changes = flag.onhands_changes ?? [];
+  const listed = stockSkus(flag).filter((k) => k.sku);
+  const skus = withWaiting(listed, changes);
   const picked = typeof query.sku === "string" ? query.sku : skus.length ? "" : "new";
-  const edit = skus.find((k) => k.sku === picked);
+  const edit = listed.find((k) => k.sku === picked);
   const back = changes.find((c) => c.id === query.back && c.status === "pending");
   const at = `/open/stock/${flagId}`;
   const history = changedBack(changes);
@@ -53,7 +54,7 @@ export default async function OutOfStock({ params, searchParams }: PageProps<"/o
             <div key={k.sku} className={`flex flex-col gap-2.5 rounded-lg border-[1.5px] p-3 ${k.sku === picked ? "border-ink bg-ground" : "border-line"}`}>
               <div className="flex items-start gap-3">
                 <div className="min-w-0 flex-1 break-words"><SkuFacts stock={flag} sku={k} /></div>
-                {k.sku !== picked && <Link href={`${at}?sku=${k.sku}`} className="chip flex-none">Edit</Link>}
+                {k.sku !== picked && listed.includes(k) && <Link href={`${at}?sku=${k.sku}`} className="chip flex-none">Edit</Link>}
               </div>
               {change?.status === "pending" ? (
                 <>

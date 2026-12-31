@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { moveMarks, openMarks } from "./item-work";
-import { allCorrected, ONHANDS_COLUMNS, type OnHandsChange } from "./onhands";
+import { allCorrected, ONHANDS_COLUMNS, waiting, withWaiting, type OnHandsChange } from "./onhands";
 import { readStock, skuStock, stockRow, stockSkus, withOwnStock } from "./stock-info";
 import { issueName } from "./tags";
 import type { FlagSku } from "./sku";
@@ -29,7 +29,8 @@ async function openFlag(supabase: SupabaseClient, id: string): Promise<Flag | nu
  */
 async function settle(supabase: SupabaseClient, id: string): Promise<string | null> {
   const f = await openFlag(supabase, id);
-  if (!f) return null;
+  // Never closed over a change nobody has checked.
+  if (!f || waiting(f.onhands_changes).length) return null;
   const skus = stockSkus(f).filter((k) => k.sku);
   const packDown = f.issues.map(issueName).includes("Needs pack down");
   // Every SKU changed back leaves none listed, which is nothing left to correct.
@@ -68,7 +69,7 @@ async function settle(supabase: SupabaseClient, id: string): Promise<string | nu
 /** The supervisor corrected a SKU's on-hands themselves. A change still waiting is taken as right. */
 export async function corrected(supabase: SupabaseClient, id: string, sku: string) {
   const f = await openFlag(supabase, id);
-  if (!f || !stockSkus(f).some((k) => k.sku === sku)) return CHANGED;
+  if (!f || !withWaiting(stockSkus(f), f.onhands_changes).some((k) => k.sku === sku)) return CHANGED;
   const waitingNow = f.onhands_changes.find((c) => c.sku === sku && c.status === "pending");
   if (waitingNow) return approve(supabase, id, waitingNow.id);
   const { error } = await supabase.from("onhands_changes")

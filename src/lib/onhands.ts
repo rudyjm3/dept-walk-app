@@ -20,6 +20,12 @@ export function skuChange(changes: OnHandsChange[] = [], sku: string) {
 }
 
 export const waiting = (changes: OnHandsChange[] = []) => changes.filter((c) => c.status === "pending");
+/** The SKUs to show: those on the item, and any with a change still to check that an edit has since taken off. */
+export function withWaiting(skus: FlagSku[], changes: OnHandsChange[] = []): FlagSku[] {
+  const gone = waiting(changes).filter((c) => !skus.some((k) => k.sku === c.sku));
+  return [...skus, ...gone.map((c) => ({ sku: c.sku, description: "" }))];
+}
+
 export const changedBack = (changes: OnHandsChange[] = []) => changes.filter((c) => c.status === "changed_back").sort(newestFirst);
 
 export const counts = (c: Pick<OnHandsChange, "was" | "became">) => `${c.was} → ${c.became}`;
@@ -32,7 +38,7 @@ export const allCorrected = (skus: FlagSku[], changes: OnHandsChange[]) => {
 
 /** An out of stock item whose SKUs are shown as cards, each to be corrected. */
 export const bySku = (issues: string[], skus: FlagSku[] = [], changes: OnHandsChange[] = []) =>
-  issues.includes("Out of stock") && skus.some((k) => k.sku) && !allCorrected(skus, changes);
+  issues.includes("Out of stock") && (waiting(changes).length > 0 || (skus.some((k) => k.sku) && !allCorrected(skus, changes)));
 
 /** A count as typed. Null when it is not a whole number. */
 export function parseCount(value: unknown): number | null {
