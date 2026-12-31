@@ -22,7 +22,8 @@ export default async function NoStock({ params, searchParams }: PageProps<"/my/s
         </div>
       </header>
       {item.note && <p className="card">{item.note}</p>}
-      <StockForm id={item.key} help={help} needsSku={needsSku} due={item.stock?.due ?? ""} noDue={!!item.stock?.noDue} comment={item.stock?.comment ?? ""} />
+      {/* Starts over whenever what is saved changes, so a form kept from before cannot show old or empty boxes. */}
+      <StockForm key={JSON.stringify([item.key, item.stock])} id={item.key} help={help} needsSku={needsSku} due={item.stock?.due ?? ""} noDue={!!item.stock?.noDue} comment={item.stock?.comment ?? ""} />
       <p className="muted">The item stays on the list as out of stock until your supervisor corrects the on-hands.</p>
     </main>
   );
