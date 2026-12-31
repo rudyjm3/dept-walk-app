@@ -8,10 +8,12 @@ import type { Removed } from "@/lib/removed";
 import { Icon } from "./Icon";
 import { Link } from "./Link";
 import { ScanRow } from "./ScanRow";
+import { StockFields } from "./StockFields";
+import type { StockInfo } from "@/lib/stock-info";
 import { SAVED_EVENT } from "./Toast";
 
 /** Asked of the server directly rather than as a form action, which would redraw the list and take the item away. */
-async function ask(body: { do: "finish" | "undo" | "delete" | "restore" | "nostock"; id: string; sku?: string; by?: "associate" | "me"; removed?: Removed }): Promise<ItemResult> {
+async function ask(body: { do: "finish" | "undo" | "delete" | "restore" | "nostock" | "stock"; id: string; sku?: string; due?: string; noDue?: boolean; comment?: string; by?: "associate" | "me"; removed?: Removed }): Promise<ItemResult> {
   try {
     const response = await fetch("/api/items", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(12_000),
@@ -30,7 +32,9 @@ async function ask(body: { do: "finish" | "undo" | "delete" | "restore" | "nosto
  * An open item with its two "did it" buttons, and Edit and Delete behind three dots. Once done or deleted
  * it stays in its place as a navy bar with Undo, until the list is opened again.
  */
-export function ItemCard({ id, loaded, edit, label, tags = [], post = false, children }: {
+export function ItemCard({ id, loaded, edit, label, tags = [], post = false, stock, children }: {
+  /** What was said about something out of stock. */
+  stock?: StockInfo;
   /** The issue names, which say whether there is stock to deal with. */
   tags?: string[];
   /** A clip strip or wing stack, which already says what it holds. */
@@ -50,10 +54,24 @@ export function ItemCard({ id, loaded, edit, label, tags = [], post = false, chi
   const [asking, setAsking] = useState(false);
   const sku = useRef<HTMLInputElement>(null);
   const out = tags.includes("Out of stock");
+  const panel = useRef<HTMLDivElement>(null);
+  const said = () => {
+    const field = (name: string) => panel.current?.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[name=${name}]`);
+    return { due: field("due")?.value ?? "", noDue: !!(field("no_due") as HTMLInputElement | null)?.checked, comment: field("comment")?.value ?? "" };
+  };
 
   const outOfStock = () => start(async () => {
     setError("");
-    const result = await ask({ do: "nostock", id: id!, sku: sku.current?.value ?? "" });
+    const result = await ask({ do: "nostock", id: id!, sku: sku.current?.value ?? "", ...said() });
+    if ("error" in result) return setError(result.error);
+    setAsking(false);
+    window.dispatchEvent(new Event(SAVED_EVENT));
+    router.refresh();
+  });
+
+  const change = () => start(async () => {
+    setError("");
+    const result = await ask({ do: "stock", id: id!, ...said() });
     if ("error" in result) return setError(result.error);
     setAsking(false);
     window.dispatchEvent(new Event(SAVED_EVENT));
@@ -98,16 +116,26 @@ export function ItemCard({ id, loaded, edit, label, tags = [], post = false, chi
             <button type="button" className={button} disabled={busy} onClick={() => run({ do: "finish", by: "me" }, "You did it")}>{out ? "Yes, by me" : "I did it"}</button>
           </div>
           {!out && tags.includes("Needs pack down") && (asking ? (
-            <div className="flex flex-col gap-2 rounded-lg bg-ground p-3">
+            <div ref={panel} className="flex flex-col gap-2 rounded-lg bg-ground p-3">
               <ScanRow>
                 <label className="field">{post ? "SKU, if only one item is out" : "SKU"}<input ref={sku} className="input" data-scan="sku" inputMode="numeric" autoComplete="off" /></label>
               </ScanRow>
+              <StockFields />
               <div className="grid grid-cols-[1.5fr_1fr] gap-2">
                 <button type="button" className="btn" disabled={busy} onClick={outOfStock}>{busy ? "Saving…" : "Save as out of stock"}</button>
                 <button type="button" className={button} onClick={() => setAsking(false)}>Cancel</button>
               </div>
             </div>
           ) : <button type="button" className={button} disabled={busy} onClick={() => setAsking(true)}>No stock</button>)}
+          {out && (asking ? (
+            <div ref={panel} className="flex flex-col gap-2 rounded-lg bg-ground p-3">
+              <StockFields stock={stock} />
+              <div className="grid grid-cols-[1.5fr_1fr] gap-2">
+                <button type="button" className="btn" disabled={busy} onClick={change}>{busy ? "Saving…" : "Save"}</button>
+                <button type="button" className={button} onClick={() => setAsking(false)}>Cancel</button>
+              </div>
+            </div>
+          ) : <button type="button" className={button} disabled={busy} onClick={() => setAsking(true)}>Change date or comment</button>)}
         </>
       ) : <p className="muted">Closes when a walk marks it fixed.</p>}
       {error && <p role="alert" className="error">{error}</p>}

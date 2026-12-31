@@ -1,3 +1,4 @@
+import type { StockInfo } from "./stock-info";
 import { onHands, type TrendFlag } from "./trends";
 import { aisleName } from "./desk";
 import { stripSkus, type StackSku, type Strip } from "./fixtures";
@@ -34,6 +35,8 @@ export type OpenItem = {
   flagPlace?: string;
   /** The spot on the bay, for a bay view mark that can be opened and changed. */
   edit?: string;
+  /** What was said about something out of stock, to start its form from. */
+  stock?: StockInfo;
   /** Which bay or cap, for putting items in bay order. Missing for a walk note with no bay. */
   kind?: SpotKind;
   num?: number;
@@ -44,6 +47,9 @@ export type FlagRow = {
   spots: { id: string; kind: SpotKind; num: number; active: boolean; aisles: { id: string; label: string } };
   stock_due?: string | null; stock_no_due?: boolean; stock_comment?: string;
 };
+
+export const stockOf = (f: Pick<FlagRow, "stock_due" | "stock_no_due" | "stock_comment">): StockInfo =>
+  ({ due: f.stock_due ?? "", noDue: !!f.stock_no_due, comment: f.stock_comment ?? "" });
 
 /** What was said about something out of stock: when more is due, and any comment. */
 export const stockText = (f: Pick<FlagRow, "issues" | "stock_due" | "stock_no_due" | "stock_comment">) =>
@@ -143,6 +149,7 @@ export function fromFlag(f: FlagRow, product: Product = { text: "", skus: [] }):
     note: [product.text, ...flagSkus(f).filter((k) => !product.skus.includes(k.sku)).map(skuText), f.note, stockText(f)].filter(Boolean).join(" · "),
     ...(/^(shelf|strip|stack):/.test(f.place) && { edit: f.place }),
     ...(f.place === AUDIT_PLACE && { href: `/audit?aisle=${aisles.id}&spot=${f.spots.id}` }),
+    ...(tags.includes("Out of stock") && { stock: stockOf(f) }),
     safety: isSafety(f),
   };
 }

@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { coverWalkItems, giveBack, type Absorbed } from "./absorb";
 import { today } from "./dates";
 import { flagSkus, parseSku } from "./sku";
+import { readStock, stockRow, stockSaid, type StockInfo } from "./stock-info";
 import { issueName } from "./tags";
 import { dropEmptyWalk } from "./day-walk";
 import { AUDIT_PLACE } from "./open-items";
@@ -150,7 +151,15 @@ async function moveMarks(supabase: SupabaseClient, spot: string): Promise<boolea
   return true;
 }
 
-export async function noStock(supabase: SupabaseClient, id: string, rawSku: unknown): Promise<ItemResult> {
+/** Changes when more is due, or the comment, on something already out of stock. */
+export async function saveStock(supabase: SupabaseClient, id: string, info: StockInfo): Promise<ItemResult> {
+  const { data, error } = await supabase.from("flags").update(stockRow(info)).eq("id", id).is("fixed_at", null)
+    .contains("issues", ["Out of stock"]).select("id").maybeSingle();
+  if (error) return { error: "Could not save it. Try again." };
+  return data ? done() : { error: "That item changed. Reopen the list and try again." };
+}
+
+export async function noStock(supabase: SupabaseClient, id: string, rawSku: unknown, info: StockInfo = readStock("", false, "")): Promise<ItemResult> {
   const failed = { error: "Could not save it. Try again." };
   const { data: f } = await supabase.from("flags").select("spot_id, place, issues, sku, skus").eq("id", id).is("fixed_at", null).maybeSingle();
   if (!f) return { error: "That item is no longer open." };
@@ -161,7 +170,9 @@ export async function noStock(supabase: SupabaseClient, id: string, rawSku: unkn
   const issues = [...new Set([...(f.issues as string[]).map(issueName).filter((i) => i !== "Needs pack down"), "Out of stock"])];
   const had = flagSkus(f);
   const skus = !sku || had.some((k) => k.sku === sku) ? had : [...had, { sku, description: "" }].slice(0, 20);
-  const row = { issues, skus, sku: skus[0]?.sku ?? "" };
+  // Left alone when nothing was said, so what is already saved stays.
+  const said = stockSaid(info) ? stockRow(info) : {};
+  const row = { issues, skus, sku: skus[0]?.sku ?? "", ...said };
 
   if (f.place === "walk:needs_filling") {
     if (!(await moveMarks(supabase, f.spot_id))) return failed;
@@ -169,7 +180,7 @@ export async function noStock(supabase: SupabaseClient, id: string, rawSku: unkn
       .eq("spot_id", f.spot_id).eq("place", "walk:out_of_stock").is("fixed_at", null).maybeSingle();
     if (other) {
       const both = [...flagSkus(other), ...skus.filter((k) => !flagSkus(other).some((o) => o.sku === k.sku))].slice(0, 20);
-      if ((await supabase.from("flags").update({ skus: both, sku: both[0]?.sku ?? "" }).eq("id", other.id)).error) return failed;
+      if ((await supabase.from("flags").update({ skus: both, sku: both[0]?.sku ?? "", ...said }).eq("id", other.id)).error) return failed;
       return (await supabase.from("flags").delete().eq("id", id)).error ? failed : done();
     }
     return (await supabase.from("flags").update({ ...row, place: "walk:out_of_stock" }).eq("id", id)).error ? failed : done();

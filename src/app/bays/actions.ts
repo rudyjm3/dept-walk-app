@@ -1,5 +1,6 @@
 "use server";
 
+import { readStock, stockRow, stockSaid } from "@/lib/stock-info";
 import { redirect } from "next/navigation";
 import { today } from "@/lib/dates";
 import { startDayWalk } from "@/lib/day-walk";
@@ -36,7 +37,10 @@ export async function saveFlag(form: FormData) {
   if (products.some((k) => k.sku === null)) fail(path, "A SKU is 6 or 10 digits.");
   if (place.startsWith("shelf:") && issues.includes("Out of stock") && !products.some((k) => k.sku)) fail(path, "Add the SKU that is out of stock.");
   const skus = products.map((k) => ({ sku: k.sku ?? "", description: k.description }));
-  const row = { issues, sku: skus[0]?.sku ?? "", skus, note: text(form, "note").slice(0, 1000) };
+  const stock = readStock(form.get("due"), form.get("no_due"), form.get("comment"));
+  // Nothing about stock is kept on something that is not out of it.
+  const said = stockRow(issues.includes("Out of stock") ? stock : readStock("", false, ""));
+  const row = { issues, sku: skus[0]?.sku ?? "", skus, note: text(form, "note").slice(0, 1000), ...said };
   // A clip strip or wing stack may have been moved since this form opened: flag it where it is now.
   let flagSpot = spot;
   const [kind, fixtureId] = place.split(":");
@@ -83,6 +87,7 @@ export async function saveSpots(form: FormData) {
   const skus = products.map((k) => ({ sku: k.sku ?? "", description: k.description }));
   const note = text(form, "note").slice(0, 1000);
   const replace = places.length === 1;
+  const stock = readStock(form.get("due"), form.get("no_due"), form.get("comment"));
 
   const marks = places.map((place) => {
     const was = open.get(place);
@@ -110,7 +115,10 @@ export async function saveSpots(form: FormData) {
   let done = 0;
   // One at a time: each may take over part of the same walk item.
   for (const { place, was, next } of writes) {
-    const row = { issues: next.issues, sku: next.skus[0]?.sku ?? "", skus: next.skus, note: next.note };
+    // With several spots, one already flagged keeps what was said unless something new was.
+    const out = next.issues.includes("Out of stock");
+    const said = out && (replace || stockSaid(stock)) ? stockRow(stock) : replace ? stockRow(readStock("", false, "")) : {};
+    const row = { issues: next.issues, sku: next.skus[0]?.sku ?? "", skus: next.skus, note: next.note, ...said };
     const { data: saved, error } = await (was
       ? supabase.from("flags").update(row).eq("id", was.id)
       : supabase.from("flags").insert({ ...row, spot_id: spot, place })).select("id, spot_id").maybeSingle();
