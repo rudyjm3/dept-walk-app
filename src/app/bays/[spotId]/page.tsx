@@ -9,7 +9,7 @@ import { aisleName, DESK_SIDES, DESK_SPOTS, DESK_STACKS, inLine, isDesk } from "
 import { StackMark } from "@/components/Marks";
 import { bayNeighbors } from "@/lib/bay-neighbors";
 import { DoneList } from "@/components/DoneList";
-import { BayDiagram } from "@/components/BayDiagram";
+import { BaySpots } from "@/components/BaySpots";
 import { Tags } from "@/components/Tags";
 import { Notice } from "@/components/Notice";
 import { loadBay } from "@/lib/bay-data";
@@ -35,7 +35,7 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
   if (loadError) throw new Error(loadError.message);
   const flags = (data ?? []) as Flag[];
   const loaded = serverNow();
-  const { place: raw, error } = await searchParams;
+  const { place: raw, error, saved } = await searchParams;
   const place = typeof raw === "string" ? raw : "";
 
   const desk = isDesk(spot.aisles);
@@ -62,6 +62,29 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
   // Bay 001 is at the front: facing an even (left side) bay it is on your left, otherwise on your right.
   const front = spot.aisles.layout !== "one_run" && spot.num % 2 === 0 ? "left" : "right";
 
+  // Clip strips and wing stacks are flagged one at a time. Shelf spots have their own form.
+  const editor = selected && /^(strip|stack):/.test(place) ? (
+        <form id="edit" key={`${place}:${current?.id}`} action={saveFlag} className="card scroll-mt-2 !border-2 !border-ink">
+          <h2>{selected.where}</h2>
+          {selected.info && <p className="muted">{selected.info}</p>}
+          <Link href={`/fixtures/${place.replace(":", "/")}`} className="btn-light">Edit details or remove</Link>
+          <input type="hidden" name="spot" value={spot.id} />
+          <input type="hidden" name="place" value={place} />
+          <input type="hidden" name="id" value={current?.id ?? ""} />
+          <div className="grid grid-cols-2 gap-1">
+            {[...new Set([...issuesFor(place), ...(current?.issues ?? []).map(issueName)])].map((issue) => (
+              <label key={issue} className="chip pick text-center">
+                <input type="checkbox" name="issue" value={issue} defaultChecked={current?.issues.map(issueName).includes(issue)} />{issue}
+              </label>
+            ))}
+          </div>
+          <FlagSkus initial={flagSkus(current ?? {})} />
+          <label className="field">Note<textarea className="input py-2" name="note" rows={2} maxLength={1000} defaultValue={current?.note} /></label>
+          <SubmitButton className="btn">Save flag</SubmitButton>
+          {current && <SubmitButton className="btn-light" formAction={fixFlag}>Fixed</SubmitButton>}
+        </form>
+  ) : null;
+
   return (
     <main className="page">
       <header className="band">
@@ -74,7 +97,7 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
             <h1>{code}</h1>
             <BayLinks prev={prev} next={next} />
           </div>
-          <p className="muted">{desk ? DESK_SPOTS[spot.num]?.where : "Tap a shelf spot, clip strip or wing stack."}</p>
+          <p className="muted">{desk ? DESK_SPOTS[spot.num]?.where : "Tap one or more shelf spots, or a clip strip or wing stack."}</p>
         </div>
         <BackToWalk aisleId={spot.aisles.id} />
       </header>
@@ -108,30 +131,13 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
             );
           })}
         </section>
-      ) : <BayDiagram spot={spot} strips={strips} stacks={stacks} types={types} flags={flags} selected={place} front={front} />}
-      {DESK_SPOTS[spot.num]?.shelves && desk && <p className="muted">{DESK_SPOTS[spot.num].shelves}</p>}
-
-      {selected && (
-        <form id="edit" key={`${place}:${current?.id}`} action={saveFlag} className="card scroll-mt-2 !border-2 !border-ink">
-          <h2>{selected.where}</h2>
-          {selected.info && <p className="muted">{selected.info}</p>}
-          {/^(strip|stack):/.test(place) && <Link href={`/fixtures/${place.replace(":", "/")}`} className="btn-light">Edit details or remove</Link>}
-          <input type="hidden" name="spot" value={spot.id} />
-          <input type="hidden" name="place" value={place} />
-          <input type="hidden" name="id" value={current?.id ?? ""} />
-          <div className="grid grid-cols-2 gap-1">
-            {[...new Set([...issuesFor(place), ...(current?.issues ?? []).map(issueName)])].map((issue) => (
-              <label key={issue} className="chip pick text-center">
-                <input type="checkbox" name="issue" value={issue} defaultChecked={current?.issues.map(issueName).includes(issue)} />{issue}
-              </label>
-            ))}
-          </div>
-          <FlagSkus initial={flagSkus(current ?? {})} />
-          <label className="field">Note<textarea className="input py-2" name="note" rows={2} maxLength={1000} defaultValue={current?.note} /></label>
-          <SubmitButton className="btn">Save flag</SubmitButton>
-          {current && <SubmitButton className="btn-light" formAction={fixFlag}>Fixed</SubmitButton>}
-        </form>
+      ) : null}
+      {stands ? editor : (
+        <BaySpots key={`${spot.id}:${place}:${saved ?? ""}`} spot={spot} strips={strips} stacks={stacks} types={types} flags={flags} place={place} front={front}>
+          {editor}
+        </BaySpots>
       )}
+      {DESK_SPOTS[spot.num]?.shelves && desk && <p className="muted">{DESK_SPOTS[spot.num].shelves}</p>}
 
       {flags.length > 0 && (
         <section className="card">
