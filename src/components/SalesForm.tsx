@@ -8,6 +8,8 @@ import { formatSku } from "@/lib/sku";
 const LABEL = { sales: "Sales $", comp: "Comp $", units: "Units", unit_comp: "Unit comp" };
 export const salesDraftKey = (aisle: string, kind: string, start: string) => `sales-draft:${aisle}:${kind}:${start}`;
 
+const Required = () => <small className="whitespace-nowrap font-sans text-[13px] font-normal normal-case text-muted">*At least one is required</small>;
+
 function Figures({ line, set }: { line: BayLine; set: (patch: Partial<BayLine>) => void }) {
   return (
     <div className="grid grid-cols-2 gap-2">
@@ -76,7 +78,7 @@ export function SalesForm({ aisle, kind, start, bays, known, initial, saved, sav
 
       {RANKS.map((rank) => (
         <section key={rank} className="card">
-          <h2>{title(rank)} bays (1 to 3)</h2>
+          <h2>{title(rank)} bays (up to 3)* <Required /></h2>
           {draft.bays[rank].map((line, i) => (
             <div key={i} className="flex flex-col gap-2 border-t border-line pt-2">
               <label className="field">Bay
@@ -103,7 +105,7 @@ export function SalesForm({ aisle, kind, start, bays, known, initial, saved, sav
 
       {RANKS.map((rank) => (
         <section key={rank} className="card">
-          <h2>{title(rank)} SKUs (up to 3)</h2>
+          <h2>{title(rank)} SKUs (up to 3)* <Required /></h2>
           {draft.skus[rank].map((line, i) => (
             <div key={i} className="flex flex-col gap-2 border-t border-line pt-2">
               <div className="grid grid-cols-2 gap-2">

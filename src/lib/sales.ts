@@ -56,6 +56,7 @@ export function checkDraft(draft: Draft) {
   const chosen = new Set(bays.map((b) => b.spot));
   for (const rank of RANKS) {
     const typed = draft.skus[rank].filter((s) => s.sku.trim() || s.description.trim() || NUMBERS.some((k) => s[k].trim()));
+    if (!typed.length) return { error: `Add at least one ${rank} SKU.` };
     for (const [i, s] of typed.slice(0, 3).entries()) {
       const sku = parseSku(s.sku);
       if (!sku) return { error: `${rank === "top" ? "Top" : "Bottom"} SKU ${i + 1} needs 6 or 10 digits.` };
