@@ -75,4 +75,10 @@ describe("noStock", () => {
     await noStock(db.client, "open", "");
     expect(db.tables.walk_check_spots.map((m) => m.issues)).toEqual([["Needs pack down"], ["Out of stock"]]);
   });
+  it("keeps the pack down while another found SKU still waits for it", async () => {
+    const flag = { ...item("open", "shelf:s1:0"), issues: ["Needs pack down"] };
+    const db = fake({ flags: [flag], onhands_changes: [{ flag_id: "open", sku: "1008373179", pack_down: true }, { flag_id: "open", sku: "123456", pack_down: true }] });
+    await noStock(db.client, "open", "1008373179");
+    expect(db.tables.flags[0].issues).toEqual(["Needs pack down", "Out of stock"]);
+  });
 });

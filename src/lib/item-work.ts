@@ -190,7 +190,11 @@ export async function noStock(supabase: SupabaseClient, id: string, rawSku: unkn
   if (!sku && !/^(strip|stack):|^walk:(clip_strips|wing_stacks)$/.test(f.place)) return { error: "Type or scan the SKU." };
   // Naming the SKU turns a pack down into out of stock. One already out keeps a pack down it also has.
   const named = (f.issues as string[]).map(issueName);
-  const issues = [...new Set([...named.filter((i) => i !== "Needs pack down" || named.includes("Out of stock")), "Out of stock"])];
+  // It also stays where another found SKU still waits to be packed down.
+  const found = await supabase.from("onhands_changes").select("sku").eq("flag_id", id).eq("pack_down", true);
+  if (found.error) return failed;
+  const packDown = named.includes("Out of stock") || (found.data as { sku: string }[]).some((c) => c.sku !== sku);
+  const issues = [...new Set([...named.filter((i) => i !== "Needs pack down" || packDown), "Out of stock"])];
   const had = stockSkus(f);
   const added = !sku || had.some((k) => k.sku === sku) ? had : [...had, { sku, description: "" }].slice(0, 20);
   // What was said goes with the SKU typed, or with all of them when none was.
@@ -201,7 +205,7 @@ export async function noStock(supabase: SupabaseClient, id: string, rawSku: unkn
 
   if (f.place === "walk:needs_filling") {
     if (!(await moveMarks(supabase, f.spot_id))) return failed;
-    const { data: other } = await supabase.from("flags").select(`id, ${STOCK_COLUMNS}`)
+    const { data: other } = await supabase.from("flags").select(`id, issues, ${STOCK_COLUMNS}`)
       .eq("spot_id", f.spot_id).eq("place", "walk:out_of_stock").is("fixed_at", null).maybeSingle();
     if (other) {
       const kept = stockSkus(other);
@@ -209,9 +213,10 @@ export async function noStock(supabase: SupabaseClient, id: string, rawSku: unkn
         ...kept.map((o) => ({ ...o, ...skus.find((k) => k.sku === o.sku && hasOwnStock(k)) })),
         ...skus.filter((k) => !kept.some((o) => o.sku === k.sku)),
       ].slice(0, 20);
-      if ((await supabase.from("flags").update({ skus: both, sku: both[0]?.sku ?? "", ...said }).eq("id", other.id)).error) return failed;
-      // Its on-hands history goes with it.
+      // Its on-hands history goes with it, ahead of the list, so a SKU out again is no longer one to pack down.
       if ((await supabase.from("onhands_changes").update({ flag_id: other.id }).eq("flag_id", id)).error) return failed;
+      const keep = issues.includes("Needs pack down") ? { issues: [...new Set([...(other.issues as string[] ?? []), "Needs pack down"])] } : {};
+      if ((await supabase.from("flags").update({ skus: both, sku: both[0]?.sku ?? "", ...said, ...keep }).eq("id", other.id)).error) return failed;
       return (await supabase.from("flags").delete().eq("id", id)).error ? failed : done();
     }
     return (await supabase.from("flags").update({ ...row, place: "walk:out_of_stock" }).eq("id", id)).error ? failed : done();
