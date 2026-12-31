@@ -329,7 +329,11 @@ begin
   elsif f.place like 'stack:%' then
     select spot_id into v_spot from public.wing_stacks where id = split_part(f.place, ':', 2)::uuid and active;
   end if;
-  if v_spot is null then return 'gone'; end if;
+  -- Where it is now must still be one of their aisles.
+  if not exists (select 1 from public.spots s join public.associate_aisles(l.associate_id) m on m.aisle_id = s.aisle_id
+    where s.id = v_spot and s.active and s.other_department = '') then
+    return 'gone';
+  end if;
   begin
     update public.flags set fixed_at = null, fixed_by = null, spot_id = v_spot where id = f.id;
   exception when unique_violation then return 'taken';
