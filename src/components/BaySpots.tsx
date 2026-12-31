@@ -3,6 +3,7 @@
 import { useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { fixFlag, saveSpots } from "@/app/bays/actions";
 import type { Flag, Stack, Strip, WingType } from "@/lib/fixtures";
+import { useGone } from "@/lib/handled";
 import { issuesFor, levelName, zoneName } from "@/lib/issues";
 import { flagSkus, parseSku } from "@/lib/sku";
 import { togglePick } from "@/lib/spot-pick";
@@ -18,6 +19,8 @@ type Props = {
   stacks: Stack[];
   types: WingType[];
   flags: Flag[];
+  /** When the server drew the page. */
+  loaded: number;
   /** The place named in the address: a shelf spot to edit, or a clip strip or wing stack. */
   place: string;
   front: "left" | "right";
@@ -31,7 +34,10 @@ const nameOf = (place: string) => {
 };
 
 /** The bay drawing, where any number of shelf spots can be picked and tagged together. */
-export function BaySpots({ spot, strips, stacks, types, flags, place, front, children }: Props) {
+export function BaySpots({ spot, strips, stacks, types, flags: drawn, loaded, place, front, children }: Props) {
+  // Deleting or finishing from the list below clears the drawing straight away, and Undo puts it back.
+  const gone = useGone(loaded);
+  const flags = drawn.filter((f) => !gone(f.id));
   const [picked, setPicked] = useState(() => {
     const [kind, level, zone] = place.split(":");
     return kind === "shelf" && zoneName(level, zone) ? [place] : [];

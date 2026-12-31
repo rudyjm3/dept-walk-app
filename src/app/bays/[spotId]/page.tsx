@@ -9,6 +9,7 @@ import { aisleName, DESK_SIDES, DESK_SPOTS, DESK_STACKS, inLine, isDesk } from "
 import { StackMark } from "@/components/Marks";
 import { bayNeighbors } from "@/lib/bay-neighbors";
 import { DoneList } from "@/components/DoneList";
+import { WhileOpen } from "@/components/WhileOpen";
 import { BaySpots } from "@/components/BaySpots";
 import { Tags } from "@/components/Tags";
 import { Notice } from "@/components/Notice";
@@ -63,27 +64,31 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
   const front = spot.aisles.layout !== "one_run" && spot.num % 2 === 0 ? "left" : "right";
 
   // Clip strips and wing stacks are flagged one at a time. Shelf spots have their own form.
-  const editor = selected && /^(strip|stack):/.test(place) ? (
-        <form id="edit" key={`${place}:${current?.id}`} action={saveFlag} className="card scroll-mt-2 !border-2 !border-ink">
+  const fixtureForm = (item: Flag | undefined) => selected && (
+        <form id="edit" key={`${place}:${item?.id}`} action={saveFlag} className="card scroll-mt-2 !border-2 !border-ink">
           <h2>{selected.where}</h2>
           {selected.info && <p className="muted">{selected.info}</p>}
           <Link href={`/fixtures/${place.replace(":", "/")}`} className="btn-light">Edit details or remove</Link>
           <input type="hidden" name="spot" value={spot.id} />
           <input type="hidden" name="place" value={place} />
-          <input type="hidden" name="id" value={current?.id ?? ""} />
+          <input type="hidden" name="id" value={item?.id ?? ""} />
           <div className="grid grid-cols-2 gap-1">
-            {[...new Set([...issuesFor(place), ...(current?.issues ?? []).map(issueName)])].map((issue) => (
+            {[...new Set([...issuesFor(place), ...(item?.issues ?? []).map(issueName)])].map((issue) => (
               <label key={issue} className="chip pick text-center">
-                <input type="checkbox" name="issue" value={issue} defaultChecked={current?.issues.map(issueName).includes(issue)} />{issue}
+                <input type="checkbox" name="issue" value={issue} defaultChecked={item?.issues.map(issueName).includes(issue)} />{issue}
               </label>
             ))}
           </div>
-          <FlagSkus initial={flagSkus(current ?? {})} />
-          <label className="field">Note<textarea className="input py-2" name="note" rows={2} maxLength={1000} defaultValue={current?.note} /></label>
+          <FlagSkus initial={flagSkus(item ?? {})} />
+          <label className="field">Note<textarea className="input py-2" name="note" rows={2} maxLength={1000} defaultValue={item?.note} /></label>
           <SubmitButton className="btn">Save flag</SubmitButton>
-          {current && <SubmitButton className="btn-light" formAction={fixFlag}>Fixed</SubmitButton>}
+          {item && <SubmitButton className="btn-light" formAction={fixFlag}>Fixed</SubmitButton>}
         </form>
-  ) : null;
+  );
+  // Deleting or finishing its item from the list empties the form, and Undo fills it again.
+  const editor = selected && /^(strip|stack):/.test(place)
+    ? <WhileOpen id={current?.id} loaded={loaded} gone={fixtureForm(undefined)}>{fixtureForm(current)}</WhileOpen>
+    : null;
 
   return (
     <main className="page">
@@ -118,13 +123,15 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
                 <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
                   {line.map((s) => {
                     const at = `stack:${s.id}`;
-                    return (
-                      <Link key={s.id} scroll={false} href={`/bays/${spot.id}?place=${encodeURIComponent(at)}`} aria-current={place === at ? "true" : undefined}
-                        className={`flex min-h-16 items-center gap-2.5 rounded-lg border-[1.5px] px-2.5 py-2 font-semibold leading-tight ${flags.some((f) => f.place === at) ? "border-amber bg-amber-soft" : "border-edge bg-white"} ${place === at ? "outline outline-[3px] outline-offset-2 outline-ink" : ""}`}>
+                    const tile = (flagged: boolean) => (
+                      <Link scroll={false} href={`/bays/${spot.id}?place=${encodeURIComponent(at)}`} aria-current={place === at ? "true" : undefined}
+                        className={`flex min-h-16 items-center gap-2.5 rounded-lg border-[1.5px] px-2.5 py-2 font-semibold leading-tight ${flagged ? "border-amber bg-amber-soft" : "border-edge bg-white"} ${place === at ? "outline outline-[3px] outline-offset-2 outline-ink" : ""}`}>
                         <StackMark type={types.find((t) => t.id === s.type_id)} code={s.map_code} department="" out={s.stand === "stack_out"} size={34} />
                         <span className="min-w-0 break-words">{products(s.wing_stack_skus) || "Details needed"}</span>
                       </Link>
                     );
+                    const flag = flags.find((f) => f.place === at);
+                    return <WhileOpen key={s.id} id={flag?.id} loaded={loaded} gone={tile(false)}>{tile(!!flag)}</WhileOpen>;
                   })}
                 </div>
               </div>
@@ -133,7 +140,7 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
         </section>
       ) : null}
       {stands ? editor : (
-        <BaySpots key={`${spot.id}:${place}:${saved ?? ""}:${edit ?? ""}`} spot={spot} strips={strips} stacks={stacks} types={types} flags={flags} place={place} front={front}>
+        <BaySpots key={`${spot.id}:${place}:${saved ?? ""}:${edit ?? ""}`} spot={spot} strips={strips} stacks={stacks} types={types} flags={flags} loaded={loaded} place={place} front={front}>
           {editor}
         </BaySpots>
       )}
