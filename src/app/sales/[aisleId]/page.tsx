@@ -4,13 +4,10 @@ import { notFound } from "next/navigation";
 import { Back } from "@/components/Back";
 import { Tabs } from "@/components/Tabs";
 import { SalesForm } from "@/components/SalesForm";
-import { addDays, lastMonth, today, workWeek } from "@/lib/dates";
-import { commas, EMPTY_BAY, EMPTY_SKU, NUMBERS, periodLabel, type Draft, type Kind, type Rank } from "@/lib/sales";
-import { formatSku } from "@/lib/sku";
+import { today } from "@/lib/dates";
+import { draftFrom, periodLabel, reviewPeriod, type Kind, type SavedReview } from "@/lib/sales";
 import { sortSpots, spotCode, type Spot } from "@/lib/spots";
 import { pageUser } from "@/lib/supabase/server";
-
-type Line = { rank: Rank; position: number; spot_id: string; sku?: string } & Record<(typeof NUMBERS)[number], number | null>;
 
 export default async function Review({ params, searchParams }: PageProps<"/sales/[aisleId]">) {
   const { aisleId } = await params;
@@ -21,10 +18,7 @@ export default async function Review({ params, searchParams }: PageProps<"/sales
 
   const query = await searchParams;
   const now = today();
-  const kind: Kind = query.kind === "weekly" ? "weekly" : "monthly";
-  const fallback = kind === "weekly" ? addDays(workWeek(now).start, -7) : lastMonth(now);
-  const asked = typeof query.start === "string" && /^\d{4}-\d{2}-\d{2}$/.test(query.start) ? query.start : fallback;
-  const start = kind === "weekly" ? workWeek(asked).start : `${asked.slice(0, 7)}-01`;
+  const { kind, start, choices } = reviewPeriod(query, now);
 
   const columns = "rank, position, spot_id, sales, comp, units, unit_comp";
   const [spotRows, review, history, skuRows] = await Promise.all([
@@ -38,31 +32,12 @@ export default async function Review({ params, searchParams }: PageProps<"/sales
   if (failed) throw new Error(failed.message);
 
   const known = Object.fromEntries((skuRows.data ?? []).map((s) => [s.sku as string, s.description as string]));
-  const found = review.data as unknown as { data_as_of: string; sales_bays: Line[]; sales_skus: Line[] } | null;
-  const figures = (l: Line) => Object.fromEntries(NUMBERS.map((k) => [k, l[k] === null ? "" : commas(String(l[k]))])) as Record<(typeof NUMBERS)[number], string>;
-  const of = (lines: Line[], rank: Rank) => lines.filter((l) => l.rank === rank).sort((a, b) => a.position - b.position);
-  const bayLines = (rank: Rank) => {
-    const lines = of(found?.sales_bays ?? [], rank).map((l) => ({ spot: l.spot_id, ...figures(l) }));
-    return lines.length ? lines : [EMPTY_BAY];
-  };
-  const skuLines = (rank: Rank) => {
-    const lines = of(found?.sales_skus ?? [], rank)
-      .map((l) => ({ spot: l.spot_id, sku: formatSku(l.sku!), description: known[l.sku!] ?? "", ...figures(l) }));
-    return lines.length ? lines : [EMPTY_SKU];
-  };
-  const initial: Draft = {
-    asOf: found?.data_as_of ?? now,
-    bays: { top: bayLines("top"), bottom: bayLines("bottom") },
-    skus: { top: skuLines("top"), bottom: skuLines("bottom") },
-  };
+  const found = review.data as unknown as SavedReview | null;
+  const initial = draftFrom(found, known, now);
 
   const main = (aisle.assignments as unknown as { role: string; end_date: string | null; associates: { name: string } }[])
     .find((a) => a.role === "main" && !a.end_date);
   const link = (k: string, s: string) => `/sales/${aisle.id}?kind=${k}&start=${s}`;
-  const choices = [
-    { kind: "monthly" as Kind, start: lastMonth(now), note: "required" },
-    { kind: "weekly" as Kind, start: addDays(workWeek(now).start, -7), note: "optional" },
-  ];
   const older = (history.data ?? []).filter((r) => !choices.some((c) => c.kind === r.kind && c.start === r.period_start));
 
   return (

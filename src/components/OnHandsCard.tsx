@@ -18,6 +18,7 @@ export function OnHandsCard({ stock }: { stock: ReturnType<typeof onHands> }) {
                 <div key={k.sku} className="border-t border-line py-2">
                   <p className="font-bold">{k.places.join(", ")}</p>
                   <p>SKU {formatSku(k.sku)} {k.description}</p>
+                  {k.notes?.map((n) => <p key={n} className="muted">{n}</p>)}
                 </div>
               ))}
             </details>

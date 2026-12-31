@@ -1,8 +1,6 @@
 import { cookies } from "next/headers";
-import { signIn } from "@/app/actions";
+import { SignInForm } from "@/components/associate/SignInForm";
 import { Notice } from "@/components/Notice";
-import { PasswordField } from "@/components/PasswordField";
-import { SubmitButton } from "@/components/SubmitButton";
 import { WalkScene } from "@/components/WalkScene";
 import { LOGIN_EMAIL_COOKIE } from "@/lib/env";
 
@@ -19,14 +17,7 @@ export default async function Login({ searchParams }: PageProps<"/login">) {
             <p className="mt-1 text-[17px] text-muted">Walk it. Flag it. Fix it.</p>
           </div>
           <Notice error={error} />
-          <form action={signIn} className="flex flex-col gap-5">
-            <label className="field">Email
-              <input className="input" type="email" name="email" autoComplete="username" defaultValue={email} required />
-            </label>
-            <PasswordField />
-            <SubmitButton className="btn !min-h-14 !text-lg" busy="Signing in…">Sign in</SubmitButton>
-          </form>
-          <p className="muted">With a PIN set, you only need your password once on each device.</p>
+          <SignInForm email={email} />
         </div>
       </div>
     </main>

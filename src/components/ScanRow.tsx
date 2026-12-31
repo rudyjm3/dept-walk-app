@@ -7,6 +7,8 @@ import { BarcodeScanner } from "@/components/BarcodeScanner";
 import { parseBarcode } from "@/lib/barcode";
 import { formatSku, parseSku } from "@/lib/sku";
 
+const SUPERVISOR = { findBarcode, findDescription };
+
 type Status = { tone: "found" | "new" | "error"; text: string };
 
 const TONE: Record<Status["tone"], string> = {
@@ -20,7 +22,7 @@ const TONE: Record<Status["tone"], string> = {
  * stay ordinary form fields marked data-scan="sku" and data-scan="description"; a scan fills them in.
  * A handheld scanner that types the barcode into the SKU box and presses Enter works the same way.
  */
-export function ScanRow({ children, keep = false, onSku }: { children: ReactNode; /** Told the SKU a scan filled in. */ onSku?: (sku: string) => void; /** Sending the form may not save it, so the scan stays until this row is replaced. */ keep?: boolean }) {
+export function ScanRow({ children, keep = false, onSku, lookup = SUPERVISOR }: { children: ReactNode; /** How an associate looks things up, with their own sign-in. */ lookup?: { findBarcode: typeof findBarcode; findDescription: typeof findDescription }; /** Told the SKU a scan filled in. */ onSku?: (sku: string) => void; /** Sending the form may not save it, so the scan stays until this row is replaced. */ keep?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   // The description this row filled in from a typed SKU, so it can be replaced if the SKU changes.
   const filled = useRef("");
@@ -51,7 +53,7 @@ export function ScanRow({ children, keep = false, onSku }: { children: ReactNode
     // The SKU box may be empty or about to change, so the form must not be saved until the lookup is back.
     sku.setCustomValidity("Checking the barcode. Try again in a moment.");
     let known: Awaited<ReturnType<typeof findBarcode>> = null;
-    try { known = await findBarcode(code); } catch { /* offline or locked: treat it as a new barcode */ }
+    try { known = await lookup.findBarcode(code); } catch { /* offline or locked: treat it as a new barcode */ }
     finally { sku.setCustomValidity(""); }
     if (known?.sku) {
       sku.value = formatSku(known.sku);
@@ -80,7 +82,7 @@ export function ScanRow({ children, keep = false, onSku }: { children: ReactNode
     filled.current = "";
     if (!digits || description.value.trim()) return;
     let known = "";
-    try { known = await findDescription(digits); } catch { /* offline or locked: leave it to be typed */ }
+    try { known = await lookup.findDescription(digits); } catch { /* offline or locked: leave it to be typed */ }
     // The SKU may have changed, or a description been typed, while looking.
     if (!known || parseSku(sku.value) !== digits || description.value.trim()) return;
     description.value = filled.current = known;

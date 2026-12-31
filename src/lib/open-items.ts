@@ -42,7 +42,14 @@ export type OpenItem = {
 export type FlagRow = {
   id: string; place: string; issues: string[]; note: string; sku?: string; skus?: FlagSku[]; created_at?: string; open_since?: string | null;
   spots: { id: string; kind: SpotKind; num: number; active: boolean; aisles: { id: string; label: string } };
+  stock_due?: string | null; stock_no_due?: boolean; stock_comment?: string;
 };
+
+/** What was said about something out of stock: when more is due, and any comment. */
+export const stockText = (f: Pick<FlagRow, "issues" | "stock_due" | "stock_no_due" | "stock_comment">) =>
+  f.issues.map(issueName).includes("Out of stock")
+    ? [f.stock_due && `More due ${dayName(f.stock_due)}`, f.stock_no_due && "No due date for more", f.stock_comment && `“${f.stock_comment}”`].filter(Boolean).join(" · ")
+    : "";
 type CheckRow = { check_key: string; status: string; note: string; note_open?: boolean; walk_check_spots: { spot_id: string }[] };
 export type AisleWalks = { id: string; label: string; walks: { walked_on?: string; walk_checks: CheckRow[] }[] };
 
@@ -83,23 +90,28 @@ export async function loadProducts(supabase: SupabaseClient, rows: FlagRow[]) {
   ]);
   const failed = strips.error ?? stacks.error;
   if (failed) throw new Error(failed.message);
+  return productMap(strips.data ?? [], stacks.data ?? []);
+}
+
+/** `loadProducts` for rows already read. A clip strip or wing stack read without its bay is not marked `live`. */
+export function productMap(strips: unknown[], stacks: unknown[]) {
   const products = new Map<string, Product>();
-  for (const c of (strips.data ?? []) as unknown as (Holder & Pick<Strip, "id" | "sku" | "item" | "other_department" | "more_skus">)[])
-    products.set(`strip:${c.id}`, { ...productsText(stripSkus(c)), live: isLive(c) });
-  for (const w of (stacks.data ?? []) as unknown as (Holder & { id: string; stand: string; wing_stack_skus: StackSku[] })[])
-    products.set(`stack:${w.id}`, { ...productsText(w.wing_stack_skus), ...(w.stand === "stack_out" && { kind: "Stack-out" }), live: isLive(w) });
+  for (const c of strips as (Holder & Pick<Strip, "id" | "sku" | "item" | "other_department" | "more_skus">)[])
+    products.set(`strip:${c.id}`, { ...productsText(stripSkus(c)), live: !!c.spots && isLive(c) });
+  for (const w of stacks as (Holder & { id: string; stand: string; wing_stack_skus: StackSku[] })[])
+    products.set(`stack:${w.id}`, { ...productsText(w.wing_stack_skus), ...(w.stand === "stack_out" && { kind: "Stack-out" }), live: !!w.spots && isLive(w) });
   return products;
 }
 
 /** A department's open out of stock items, counted by SKU for correcting on-hands. */
 export async function loadOnHands(supabase: SupabaseClient, department: string) {
   const rows = await allRows((from, to) => supabase.from("flags")
-    .select("spot_id, place, issues, sku, skus, created_at, open_since, fixed_at, spots!inner(kind, num, active, aisles!inner(label, department_id))")
+    .select("spot_id, place, issues, sku, skus, created_at, open_since, fixed_at, stock_due, stock_no_due, stock_comment, spots!inner(kind, num, active, aisles!inner(label, department_id))")
     .eq("spots.aisles.department_id", department).eq("spots.active", true).neq("place", AUDIT_PLACE)
     .is("fixed_at", null).contains("issues", ["Out of stock"]).order("id").range(from, to));
   const out = rows as unknown as (TrendFlag & { place: string })[];
   const products = await loadProducts(supabase, out as unknown as FlagRow[]);
-  return onHands(out.map((f) => ({ ...f, holds: products.get(f.place)?.own })));
+  return onHands(out.map((f) => ({ ...f, holds: products.get(f.place)?.own, stock: stockText(f as unknown as FlagRow) })));
 }
 
 /** Open items as the maps mark them. A note for a whole aisle has no bay to mark. */
@@ -128,7 +140,7 @@ export function fromFlag(f: FlagRow, product: Product = { text: "", skus: [] }):
     kind: f.spots.kind, num: f.spots.num,
     where: spotCode(aisles.label, f.spots.kind, f.spots.num),
     what: place ? `${tags.join(", ")} (${place})` : tags.join(", "),
-    note: [product.text, ...flagSkus(f).filter((k) => !product.skus.includes(k.sku)).map(skuText), f.note].filter(Boolean).join(" · "),
+    note: [product.text, ...flagSkus(f).filter((k) => !product.skus.includes(k.sku)).map(skuText), f.note, stockText(f)].filter(Boolean).join(" · "),
     ...(/^(shelf|strip|stack):/.test(f.place) && { edit: f.place }),
     ...(f.place === AUDIT_PLACE && { href: `/audit?aisle=${aisles.id}&spot=${f.spots.id}` }),
     safety: isSafety(f),
@@ -233,7 +245,7 @@ const flagQuery = (supabase: SupabaseClient, where: { department: string } | { a
   const column = "aisle" in where ? "id" : "department_id";
   const value = "aisle" in where ? where.aisle : where.department;
   return supabase.from("flags")
-    .select("id, place, issues, note, sku, skus, created_at, open_since, spots!inner(id, kind, num, active, aisles!inner(id, label, department_id))")
+    .select("id, place, issues, note, sku, skus, created_at, open_since, stock_due, stock_no_due, stock_comment, spots!inner(id, kind, num, active, aisles!inner(id, label, department_id))")
     .is("fixed_at", null).eq("spots.active", true).eq(`spots.aisles.${column}`, value).order("created_at");
 };
 
@@ -278,7 +290,7 @@ export async function loadEarlierOpen(supabase: SupabaseClient, aisle: string) {
 export async function loadBayViewItems(supabase: SupabaseClient, aisle: string, day: string) {
   // Only bay view places, a day either side; read in pages so a long list is not cut off.
   const rows = await allRows((from, to) => supabase.from("flags")
-    .select("id, place, issues, note, sku, skus, created_at, open_since, fixed_at, spots!inner(id, kind, num, active, aisles!inner(id, label, department_id))")
+    .select("id, place, issues, note, sku, skus, created_at, open_since, stock_due, stock_no_due, stock_comment, fixed_at, spots!inner(id, kind, num, active, aisles!inner(id, label, department_id))")
     .eq("spots.aisles.id", aisle).or("place.like.shelf:*,place.like.strip:*,place.like.stack:*")
     .gte("created_at", `${addDays(day, -1)}T00:00:00Z`).lt("created_at", `${addDays(day, 2)}T00:00:00Z`)
     .order("created_at").order("id").range(from, to));
@@ -290,7 +302,7 @@ export async function loadBayViewItems(supabase: SupabaseClient, aisle: string, 
 /** Items a walk found fixed, still marked as closed by it. */
 export async function loadFixedOnWalk(supabase: SupabaseClient, aisle: string, at: string) {
   const { data, error } = await supabase.from("flags")
-    .select("id, place, issues, note, sku, skus, created_at, open_since, spots!inner(id, kind, num, active, aisles!inner(id, label, department_id))")
+    .select("id, place, issues, note, sku, skus, created_at, open_since, stock_due, stock_no_due, stock_comment, spots!inner(id, kind, num, active, aisles!inner(id, label, department_id))")
     .eq("spots.aisles.id", aisle).eq("spots.active", true).neq("place", AUDIT_PLACE).eq("fixed_by", "walk").eq("fixed_at", at);
   if (error) throw new Error(error.message);
   return flagItems(supabase, (data ?? []) as unknown as FlagRow[]);
@@ -298,14 +310,15 @@ export async function loadFixedOnWalk(supabase: SupabaseClient, aisle: string, a
 
 export const DONE_LIMIT = 50;
 export type DoneItem = OpenItem & { at: string; by: string | null;
+  /** The associate who marked it done in their own view. */ byName?: string;
   /** A bay or cap since taken off the aisle, which has no bay view. */ retired: boolean;
   canUndo: boolean };
 /** This week's completed items, and where to find the weeks before. */
 export type DoneItems = { total: number; items: DoneItem[]; lastWeek: number; earlier: number; history: string };
 export type DoneScope = { department: string } | { aisle: string } | { spot: string };
 
-const DONE_COLUMNS = "id, place, issues, note, sku, skus, fixed_at, fixed_by, spots!inner(id, kind, num, active, other_department, aisles!inner(id, label, department_id))";
-type DoneRow = FlagRow & { fixed_at: string; fixed_by: string | null; spots: { other_department: string } };
+const DONE_COLUMNS = "id, place, issues, note, sku, skus, stock_due, stock_no_due, stock_comment, fixed_at, fixed_by, associates(name), spots!inner(id, kind, num, active, other_department, aisles!inner(id, label, department_id))";
+type DoneRow = FlagRow & { fixed_at: string; fixed_by: string | null; associates?: { name: string } | null; spots: { other_department: string } };
 
 const scopeOf = (where: DoneScope): [string, string] => "spot" in where ? ["spots.id", where.spot]
   : "aisle" in where ? ["spots.aisles.id", where.aisle]
@@ -314,7 +327,7 @@ const scopeOf = (where: DoneScope): [string, string] => "spot" in where ? ["spot
 async function doneItems(supabase: SupabaseClient, rows: DoneRow[]): Promise<DoneItem[]> {
   const products = await loadProducts(supabase, rows);
   return rows.map((f) => ({
-    ...fromFlag(f, products.get(f.place)), at: f.fixed_at, by: f.fixed_by, retired: !f.spots.active,
+    ...fromFlag(f, products.get(f.place)), at: f.fixed_at, by: f.fixed_by, ...(f.associates && { byName: f.associates.name }), retired: !f.spots.active,
     // A strip or stack may have moved since: what counts is where it is now, not where it was done.
     canUndo: /^(strip|stack):/.test(f.place) ? !!products.get(f.place)?.live : f.spots.active && !f.spots.other_department,
   }));

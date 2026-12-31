@@ -7,6 +7,7 @@ import { AWAKE_COOKIE, AWAKE_OPTIONS, LOGIN_EMAIL_COOKIE } from "@/lib/env";
 import { DEPARTMENT_COOKIE } from "@/lib/department";
 import { fail, safePath, text } from "@/lib/form";
 import { flash } from "@/lib/flash";
+import { endAssociate } from "@/lib/associate/session";
 import { createClient, requireUser } from "@/lib/supabase/server";
 
 async function stayAwake() {
@@ -26,6 +27,7 @@ export async function signIn(form: FormData) {
     fail("/login", "That email and password did not work. Your email is still filled in.");
   }
   (await cookies()).delete({ name: LOGIN_EMAIL_COOKIE, path: "/login" });
+  await endAssociate();
   await stayAwake();
   redirect("/");
 }

@@ -61,7 +61,8 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
   if (request.mode === "navigate") {
     // Downloads such as the report PDF are left alone.
-    if (!url.pathname.startsWith("/report/pdf")) event.respondWith(page(request, url));
+    // So are associates' pages: the saved screen is the supervisor's.
+    if (!url.pathname.startsWith("/report/pdf") && !/^\/my(\/|$)/.test(url.pathname)) event.respondWith(page(request, url));
   } else if (url.pathname.startsWith("/_next/static/")) {
     event.respondWith(file(request));
   }

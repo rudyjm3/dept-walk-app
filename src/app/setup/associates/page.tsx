@@ -7,6 +7,7 @@ import { Tabs } from "@/components/Tabs";
 import { loadOpenItems } from "@/lib/open-items";
 import { DepartmentSwitcher } from "@/components/DepartmentSwitcher";
 import { Notice } from "@/components/Notice";
+import { loginSummary, type Login } from "@/components/associate/LoginCard";
 import { getDepartments } from "@/lib/department";
 import { isFormer } from "@/lib/associates";
 import { sortAisles } from "@/lib/spots";
@@ -32,6 +33,9 @@ export default async function Associates({ searchParams }: PageProps<"/setup/ass
     loadOpenItems(supabase, { department: current.id }),
   ]);
   if (loadError) throw new Error(loadError.message);
+  const { data: logins, error: loginError } = await supabase.rpc("associate_login_list");
+  if (loginError) throw new Error(loginError.message);
+  const loginOf = new Map(((logins ?? []) as Login[]).map((l) => [l.associate_id, l]));
   const people = ((data ?? []) as unknown as Person[]).filter((p) => !isFormer(p.name));
   const inDept = (p: Person) => p.department_associates.some((d) => d.department_id === current.id);
   const others = people.filter((p) => !inDept(p) && p.active);
@@ -69,7 +73,7 @@ export default async function Associates({ searchParams }: PageProps<"/setup/ass
         <Link key={p.id} href={`/setup/associates/${p.id}`} className="press flex items-center gap-3.5 rounded-xl bg-white p-3.5">
           <span className="min-w-0 flex-1 leading-snug">
             <strong className="text-[19px]">{p.name}</strong>
-            {!gone && <span className="block text-muted">Main: {aisles(p, "main") || "none"}<br />Support: {aisles(p, "support") || "none"}</span>}
+            {!gone && <span className="block text-muted">Main: {aisles(p, "main") || "none"}<br />Support: {aisles(p, "support") || "none"}<br />{loginSummary(loginOf.get(p.id))}</span>}
           </span>
           {!gone && <span className="text-center text-sm text-muted"><span className="block font-display text-[34px] font-bold leading-none text-ink">{openFor(p)}</span>open</span>}
           <Icon name="right" size={18} />
@@ -77,6 +81,7 @@ export default async function Associates({ searchParams }: PageProps<"/setup/ass
       ))}
       {!gone && shown.length > 0 && <p className="muted">Open items in their main aisles.</p>}
       <Link href="/report" className="btn-light">Associate report (PDF)</Link>
+      <Link href="/setup/associates/qr" className="btn-light">Sign-in QR sign</Link>
       {!gone && (
         <form key={people.length} action={addAssociate} className="card">
           <h2>Add an associate</h2>

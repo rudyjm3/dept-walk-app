@@ -1,5 +1,5 @@
-import { addDays, monthName, shortDate } from "./dates";
-import { parseSku } from "./sku";
+import { addDays, lastMonth, monthName, shortDate, workWeek } from "./dates";
+import { formatSku, parseSku } from "./sku";
 
 export type Kind = "monthly" | "weekly";
 export type Rank = "top" | "bottom";
@@ -66,4 +66,39 @@ export function checkDraft(draft: Draft) {
     }
   }
   return { bays, skus };
+}
+
+export type ReviewLine = { rank: Rank; position: number; spot_id: string; sku?: string } & Record<(typeof NUMBERS)[number], number | null>;
+export type SavedReview = { data_as_of: string; sales_bays: ReviewLine[]; sales_skus: ReviewLine[] };
+
+/** The form as it starts: what was saved, or one empty line of each. `known` is SKU digits to description. */
+export function draftFrom(found: SavedReview | null, known: Record<string, string>, asOf: string): Draft {
+  const figures = (l: ReviewLine) => Object.fromEntries(NUMBERS.map((k) => [k, l[k] === null ? "" : commas(String(l[k]))])) as Figures;
+  const of = (lines: ReviewLine[], rank: Rank) => lines.filter((l) => l.rank === rank).sort((a, b) => a.position - b.position);
+  const bayLines = (rank: Rank) => {
+    const lines = of(found?.sales_bays ?? [], rank).map((l) => ({ spot: l.spot_id, ...figures(l) }));
+    return lines.length ? lines : [EMPTY_BAY];
+  };
+  const skuLines = (rank: Rank) => {
+    const lines = of(found?.sales_skus ?? [], rank)
+      .map((l) => ({ spot: l.spot_id, sku: formatSku(l.sku!), description: known[l.sku!] ?? "", ...figures(l) }));
+    return lines.length ? lines : [EMPTY_SKU];
+  };
+  return {
+    asOf: found?.data_as_of ?? asOf,
+    bays: { top: bayLines("top"), bottom: bayLines("bottom") },
+    skus: { top: skuLines("top"), bottom: skuLines("bottom") },
+  };
+}
+
+/** The month or week being asked for, and the two that are due: last month, and last week. */
+export function reviewPeriod(query: { kind?: string | string[]; start?: string | string[] }, now: string) {
+  const kind: Kind = query.kind === "weekly" ? "weekly" : "monthly";
+  const choices = [
+    { kind: "monthly" as Kind, start: lastMonth(now), note: "required" },
+    { kind: "weekly" as Kind, start: addDays(workWeek(now).start, -7), note: "optional" },
+  ];
+  const asked = typeof query.start === "string" && /^\d{4}-\d{2}-\d{2}$/.test(query.start) ? query.start : choices[kind === "weekly" ? 1 : 0].start;
+  const start = kind === "weekly" ? workWeek(asked).start : `${asked.slice(0, 7)}-01`;
+  return { kind, start, choices };
 }

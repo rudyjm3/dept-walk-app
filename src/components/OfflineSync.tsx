@@ -3,6 +3,7 @@
 import { aisleName } from "@/lib/desk";
 import { useEffect, useState } from "react";
 import { FLASH_COOKIE } from "@/lib/flash-cookie";
+import { usePathname } from "next/navigation";
 import { dequeue, flush, OUTBOX_EVENT, readOutbox, readPack, sendWalk, writeOutbox, writePack, type QueuedWalk } from "@/lib/offline";
 
 export const toast = (message: string) => { document.cookie = `${FLASH_COOKIE}=${encodeURIComponent(message)}; path=/; max-age=30`; };
@@ -39,8 +40,11 @@ async function refreshPack() {
 /** Sends walks saved without signal, and keeps the offline copy of the aisles current. */
 export function OfflineSync() {
   const [waiting, setWaiting] = useState<QueuedWalk[]>([]);
+  // Walks are the supervisor's: nothing is sent or fetched on an associate's screens.
+  const theirs = /^\/my(\/|$)/.test(usePathname());
 
   useEffect(() => {
+    if (theirs) return;
     if (process.env.NODE_ENV === "production") navigator.serviceWorker?.register("/sw.js").catch(() => {});
     const count = () => setWaiting(readOutbox());
     const run = () => { sendWaiting().then(refreshPack); };
@@ -56,9 +60,9 @@ export function OfflineSync() {
       window.removeEventListener("online", run);
       document.removeEventListener("visibilitychange", run);
     };
-  }, []);
+  }, [theirs]);
 
-  if (!waiting.length) return null;
+  if (theirs || !waiting.length) return null;
   const discard = (walk: QueuedWalk) => {
     if (window.confirm(`Discard the ${aisleName(walk.label)} walk from ${walk.on}? It has not been saved anywhere else.`)) dequeue(walk.id);
   };

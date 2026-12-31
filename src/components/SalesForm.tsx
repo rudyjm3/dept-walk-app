@@ -22,7 +22,9 @@ function Figures({ line, set }: { line: BayLine; set: (patch: Partial<BayLine>) 
   );
 }
 
-export function SalesForm({ aisle, kind, start, bays, known, initial, saved }: {
+export function SalesForm({ aisle, kind, start, bays, known, initial, saved, save = saveReview }: {
+  /** An associate saves through their own sign-in. */
+  save?: typeof saveReview;
   aisle: { id: string; label: string };
   kind: Kind;
   start: string;
@@ -34,7 +36,7 @@ export function SalesForm({ aisle, kind, start, bays, known, initial, saved }: {
 }) {
   const [draft, setDraft] = useState(initial);
   const [changed, setChanged] = useState(false);
-  const [state, action, pending] = useActionState(saveReview, { error: "" });
+  const [state, action, pending] = useActionState(save, { error: "" });
   const key = salesDraftKey(aisle.id, kind, start);
 
   // Unsaved typing is kept on this device in case the screen locks.

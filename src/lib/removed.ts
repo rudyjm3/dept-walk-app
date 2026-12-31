@@ -5,7 +5,7 @@ export type Removed = {
   audit?: Record<string, unknown>;
 };
 
-const FLAG = ["id", "spot_id", "place", "issues", "sku", "skus", "note", "created_at", "open_since", "absorbed"];
+const FLAG = ["id", "spot_id", "place", "issues", "sku", "skus", "note", "created_at", "open_since", "absorbed", "stock_due", "stock_no_due", "stock_comment"];
 const AUDIT = ["spot_id", "week_start", "issues", "tag_number", "note"];
 export const FLAG_FIELDS = FLAG.join(", ");
 export const AUDIT_FIELDS = AUDIT.join(", ");
