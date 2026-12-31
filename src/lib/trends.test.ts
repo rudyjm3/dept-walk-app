@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { safetyBays, topProblems, type TrendFlag } from "./trends";
+import { onHands, safetyBays, topProblems, type TrendFlag } from "./trends";
 
 const flag = (spot: number, issues: string[], created: string, fixed: string | null = null): TrendFlag => ({
   spot_id: `s${spot}`, issues, created_at: `${created}T15:00:00Z`, open_since: null, fixed_at: fixed && `${fixed}T15:00:00Z`,
@@ -19,5 +19,18 @@ describe("topProblems", () => {
     const flags = [flag(5, ["Safety issue"], "2026-12-15"), flag(6, ["Safety issue"], "2026-12-15", "2026-12-16")];
     expect(topProblems(flags, week, before)).toEqual([]);
     expect(safetyBays(flags)).toEqual(["12-005"]);
+  });
+});
+
+describe("onHands", () => {
+  it("counts an open out of stock SKU once, places in aisle then bay order", () => {
+    const flags = [
+      { ...flag(10, ["Out of stock"], "2026-12-15"), skus: [{ sku: "000123", description: "" }] },
+      { ...flag(2, ["Out of stock"], "2026-12-15"), skus: [{ sku: "000123", description: "Roller" }] },
+      { ...flag(3, ["Out of stock"], "2026-12-15"), sku: "" },
+      { ...flag(4, ["Out of stock"], "2026-12-15", "2026-12-16"), sku: "000456" },
+      { ...flag(5, ["Needs pack down"], "2026-12-15"), sku: "000789" },
+    ];
+    expect(onHands(flags)).toEqual({ skus: [{ sku: "000123", description: "Roller", places: ["12-002", "12-010"] }], unnamed: ["12-003"] });
   });
 });

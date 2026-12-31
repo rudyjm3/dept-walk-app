@@ -1,6 +1,7 @@
 import { CHECKS } from "./checks";
 import { addDays, today, workWeek } from "./dates";
 import { inPeriod } from "./periods";
+import { flagSkus, type FlagSku } from "./sku";
 import { spotCode, type SpotKind } from "./spots";
 import { issueName } from "./tags";
 
@@ -11,6 +12,7 @@ export type TrendWalk = {
 };
 export type TrendFlag = {
   spot_id: string; issues: string[]; created_at: string; open_since: string | null; fixed_at: string | null;
+  sku?: string; skus?: FlagSku[];
   spots: { kind: SpotKind; num: number; aisles: { label: string } };
 };
 
@@ -48,6 +50,29 @@ export function topProblems(flags: TrendFlag[], range: Range, previous: Range, m
 export const safetyBays = (flags: TrendFlag[]) =>
   [...new Set(flags.filter((f) => !f.fixed_at && f.issues.includes("Safety issue")).map((f) => spotCode(f.spots.aisles.label, f.spots.kind, f.spots.num)))]
     .sort((a, b) => a.localeCompare(b, "en-US", { numeric: true }));
+
+/**
+ * What is open as out of stock, so its on-hands still need correcting. A SKU counts once however many places
+ * have it. Places are in aisle then bay order, and SKUs in the order of their first place.
+ */
+export function onHands(flags: TrendFlag[]) {
+  const skus = new Map<string, { sku: string; description: string; places: Set<string> }>();
+  const unnamed = new Set<string>();
+  const out = flags.filter((f) => !f.fixed_at && f.issues.map(issueName).includes("Out of stock"))
+    .map((f) => ({ f, code: spotCode(f.spots.aisles.label, f.spots.kind, f.spots.num) }))
+    .sort((a, b) => a.code.localeCompare(b.code, "en-US", { numeric: true }));
+  for (const { f, code } of out) {
+    const named = flagSkus(f).filter((k) => k.sku);
+    if (!named.length) unnamed.add(code);
+    for (const k of named) {
+      const it = skus.get(k.sku) ?? { sku: k.sku, description: "", places: new Set<string>() };
+      it.description ||= k.description;
+      it.places.add(code);
+      skus.set(k.sku, it);
+    }
+  }
+  return { skus: [...skus.values()].map((k) => ({ ...k, places: [...k.places] })), unnamed: [...unnamed] };
+}
 
 /** Bays tagged afresh in more than one of the eight weeks up to a day. What is only still open does not count. */
 export function repeatSpots(walks: TrendWalk[], to: string) {
