@@ -6,7 +6,7 @@ import { startDayWalk } from "@/lib/day-walk";
 import { DEFAULT_TYPES } from "@/lib/fixtures";
 import { backTo, fail, text } from "@/lib/form";
 import { absorbWalkItems } from "@/lib/absorb";
-import { issuesFor, zoneName } from "@/lib/issues";
+import { issuesFor, levelName, zoneName } from "@/lib/issues";
 import { mergeMark } from "@/lib/spot-pick";
 import { issueName } from "@/lib/tags";
 import { rememberBarcodes } from "@/lib/barcode-memory";
@@ -68,7 +68,7 @@ export async function saveSpots(form: FormData) {
   const places = [...new Set(form.getAll("place").map(String))].filter((p) => {
     const [kind, level, zone] = p.split(":");
     return kind === "shelf" && !!zoneName(level, zone);
-  }).slice(0, 60);
+  });
   if (!places.length) fail(path, "Pick at least one spot.");
 
   const { data, error: readError } = await supabase.from("flags").select("id, place, issues, sku, skus, note")
@@ -95,12 +95,21 @@ export async function saveSpots(form: FormData) {
   if (marks.some((m) => !m.issues.length)) fail(path, replace ? "Pick at least one problem, or tap Fixed." : "Pick at least one problem for the spots you picked.");
   if (marks.some((m) => m.issues.includes("Out of stock")) && !products.some((k) => k.sku)) fail(path, "Add the SKU that is out of stock.");
 
-  let done = 0;
-  // One at a time: each may take over part of the same walk item.
-  for (const { place, was, issues } of marks) {
+  // Worked out for every spot before any is written, so one that is full saves nothing.
+  const writes = marks.map(({ place, was, issues }) => {
     const next = replace || !was
       ? { issues, skus, note }
       : mergeMark({ issues: was.issues, skus: flagSkus(was), note: was.note }, { issues, skus, note });
+    if (next.skus.length > 20 || next.note.length > 1000) {
+      const [, level, zone] = place.split(":");
+      fail(path, `${levelName(level)}, ${zoneName(level, zone)} has no room for more ${next.skus.length > 20 ? "SKUs" : "note"}. Nothing was saved.`);
+    }
+    return { place, was, next };
+  });
+
+  let done = 0;
+  // One at a time: each may take over part of the same walk item.
+  for (const { place, was, next } of writes) {
     const row = { issues: next.issues, sku: next.skus[0]?.sku ?? "", skus: next.skus, note: next.note };
     const { data: saved, error } = await (was
       ? supabase.from("flags").update(row).eq("id", was.id)

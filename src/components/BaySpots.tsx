@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { fixFlag, saveSpots } from "@/app/bays/actions";
 import type { Flag, Stack, Strip, WingType } from "@/lib/fixtures";
 import { issuesFor, levelName, zoneName } from "@/lib/issues";
@@ -37,7 +37,18 @@ export function BaySpots({ spot, strips, stacks, types, flags, place, front, chi
     return kind === "shelf" && zoneName(level, zone) ? [place] : [];
   });
   const [problem, setProblem] = useState("");
-  const pick = (p: string) => { setProblem(""); setPicked((was) => togglePick(was, p)); };
+  const form = useRef<HTMLFormElement>(null);
+  // A single flagged spot has its own form, filled in; everything else shares one.
+  const formKey = (list: string[]) => (list.length === 1 && flags.find((f) => f.place === list[0])?.id) || "new";
+  // Ticked, typed or scanned since the form opened.
+  const unsaved = () => [...(form.current?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input:not([type=hidden]), textarea") ?? [])]
+    .some((el) => (el instanceof HTMLInputElement && el.type === "checkbox" ? el.checked !== el.defaultChecked : el.value !== el.defaultValue));
+  const pick = (p: string) => {
+    const next = togglePick(picked, p);
+    if (next.length && formKey(next) !== formKey(picked) && unsaved() && !window.confirm("Drop what you haven't saved?")) return;
+    setProblem("");
+    setPicked(next);
+  };
 
   const one = picked.length === 1;
   const current = one ? flags.find((f) => f.place === picked[0]) : undefined;
@@ -68,7 +79,7 @@ export function BaySpots({ spot, strips, stacks, types, flags, place, front, chi
       {!picked.length && children}
       {picked.length > 0 && (
         // Kept while spots are added, so tags already ticked stay ticked.
-        <form id="edit" key={current?.id ?? "new"} action={saveSpots} onSubmit={check} className="card scroll-mt-2 !border-2 !border-ink">
+        <form id="edit" ref={form} key={formKey(picked)} action={saveSpots} onSubmit={check} className="card scroll-mt-2 !border-2 !border-ink">
           <div className="flex items-start justify-between gap-3">
             <h2>{one ? nameOf(picked[0]) : `${picked.length} spots picked`}</h2>
             <button type="button" className="min-h-11 flex-none cursor-pointer font-semibold text-brand" onClick={() => { setProblem(""); setPicked([]); }}>Clear</button>

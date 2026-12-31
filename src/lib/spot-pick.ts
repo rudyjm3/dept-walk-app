@@ -21,5 +21,5 @@ export function mergeMark(
     else if (k.description) same.description = k.description;
   }
   const note = !add.note || was.note.includes(add.note) ? was.note : [was.note, add.note].filter(Boolean).join(" · ");
-  return { issues: [...new Set([...was.issues, ...add.issues])], skus: skus.slice(0, 20), note: note.slice(0, 1000) };
+  return { issues: [...new Set([...was.issues, ...add.issues])], skus, note };
 }
