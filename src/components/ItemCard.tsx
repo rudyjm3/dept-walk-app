@@ -9,10 +9,10 @@ import { Icon } from "./Icon";
 import { Link } from "./Link";
 import { ScanRow } from "./ScanRow";
 import { StockFields } from "./StockFields";
-import { skuStock, stockSkus } from "@/lib/stock-info";
+import { ownStock, skuStock, stockSkus } from "@/lib/stock-info";
 import { bySku, waiting, type OnHandsChange } from "@/lib/onhands";
 import { StockSkuList } from "./StockSkuList";
-import type { FlagSku } from "@/lib/sku";
+import { formatSku, type FlagSku } from "@/lib/sku";
 import { SAVED_EVENT } from "./Toast";
 
 /** Asked of the server directly rather than as a form action, which would redraw the list and take the item away. */
@@ -63,7 +63,8 @@ export function ItemCard({ id, loaded, edit, label, tags = [], post = false, sto
     return { due: field("due")?.value ?? "", noDue: !!(field("no_due") as HTMLInputElement | null)?.checked, comment: field("comment")?.value ?? "" };
   };
   // SKUs are each corrected on the item's own page. Without one there is only the item to close.
-  const skus = (stock ? stockSkus(stock) : []).filter((k) => k.sku);
+  const listed = stock ? stockSkus(stock) : [];
+  const skus = listed.filter((k) => k.sku);
   const changes = stock?.onhands_changes ?? [];
   const cards = bySku(tags, skus, changes);
 
@@ -78,7 +79,8 @@ export function ItemCard({ id, loaded, edit, label, tags = [], post = false, sto
 
   const change = () => start(async () => {
     setError("");
-    const rows = [{ sku: "", ...said() }];
+    // Saved row for row, including products known only by their description.
+    const rows = listed.length ? listed.map((k, i) => ({ sku: k.sku, ...said(`_${i}`) })) : [{ sku: "", ...said() }];
     const result = await ask({ do: "stock", id: id!, rows });
     if ("error" in result) return setError(result.error);
     setAsking(false);
@@ -142,7 +144,13 @@ export function ItemCard({ id, loaded, edit, label, tags = [], post = false, sto
           ) : <button type="button" className={button} disabled={busy} onClick={() => setAsking(true)}>No stock</button>)}
           {out && (asking ? (
             <div ref={panel} className="flex flex-col gap-2 rounded-lg bg-ground p-3">
-              <StockFields stock={stock && skuStock(stock)} />
+              {listed.length === 0 ? <StockFields stock={stock && skuStock(stock)} /> : listed.map((k, i) => (
+                <fieldset key={i} className="flex min-w-0 flex-col gap-2 border-t border-line pt-3 first:border-t-0 first:pt-0">
+                  <legend className="sr-only">{k.sku ? `SKU ${formatSku(k.sku)}` : k.description}</legend>
+                  <p aria-hidden className="font-bold">{k.sku && `SKU ${formatSku(k.sku)}`} {k.description}</p>
+                  <StockFields suffix={`_${i}`} stock={ownStock(k)} />
+                </fieldset>
+              ))}
               <div className="grid grid-cols-[2fr_1fr] gap-2">
                 <button type="button" className="btn" disabled={busy} onClick={change}>{busy ? "Saving…" : "Save"}</button>
                 <button type="button" className={button} onClick={() => setAsking(false)}>Cancel</button>

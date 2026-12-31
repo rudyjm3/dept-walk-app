@@ -1,7 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { issueName } from "./tags";
 
-type Found = { id: string; place: string; issues: string[]; note: string; created_at: string; open_since: string | null; onhands_changes?: { status: string }[] };
+type Found = { id: string; place: string; issues: string[]; note: string; created_at: string; open_since: string | null; onhands_changes?: { id: string }[] };
+
+/** An item with an on-hands change on record stays as it is, or the record would go with it. */
+const counted = (f: { onhands_changes?: { id: string }[] }) => !!f.onhands_changes?.length;
 
 /** "Clip strip" on its own says no more than that something is wrong with it, which any exact problem covers. */
 const isPlain = (issue: string) => ["Clip strip", "Wing stack"].includes(issueName(issue));
@@ -33,12 +36,11 @@ export function splitAbsorbed(absorbed: Absorbed[], issues: string[]) {
  */
 export async function absorbWalkItems(supabase: SupabaseClient, flag: string, spot: string, place: string, issues: string[]) {
   const [{ data }, { data: mine }] = await Promise.all([
-    supabase.from("flags").select("id, place, issues, note, created_at, open_since, onhands_changes(status)").eq("spot_id", spot).like("place", "walk:%").is("fixed_at", null),
+    supabase.from("flags").select("id, place, issues, note, created_at, open_since, onhands_changes(id)").eq("spot_id", spot).like("place", "walk:%").is("fixed_at", null),
     supabase.from("flags").select("note, created_at, absorbed").eq("id", flag).maybeSingle(),
   ]);
   if (!mine) return;
-  // One with an on-hands change still to check stays as it is, or the change would go with it.
-  const items = ((data ?? []) as Found[]).filter((f) => !f.onhands_changes?.some((c) => c.status === "pending"));
+  const items = ((data ?? []) as Found[]).filter((f) => !counted(f));
   const { kept, given } = splitAbsorbed((mine.absorbed ?? []) as Absorbed[], issues);
   const taken = items.map((f) => ({ f, left: leftOver(f, place, issues) })).filter(({ f, left }) => left.length < f.issues.length);
   if (!taken.length && !given.length) return;
@@ -59,8 +61,8 @@ export async function absorbWalkItems(supabase: SupabaseClient, flag: string, sp
 
 /** Takes back off the walk's items what a mark already has on record, when a deleted mark is restored. */
 export async function coverWalkItems(supabase: SupabaseClient, spot: string, place: string, issues: string[]) {
-  const { data } = await supabase.from("flags").select("id, place, issues").eq("spot_id", spot).like("place", "walk:%").is("fixed_at", null);
-  await Promise.all(((data ?? []) as Pick<Found, "id" | "place" | "issues">[]).map((f) => {
+  const { data } = await supabase.from("flags").select("id, place, issues, onhands_changes(id)").eq("spot_id", spot).like("place", "walk:%").is("fixed_at", null);
+  await Promise.all(((data ?? []) as Pick<Found, "id" | "place" | "issues" | "onhands_changes">[]).filter((f) => !counted(f)).map((f) => {
     const left = leftOver(f, place, issues);
     if (left.length === f.issues.length) return null;
     return left.length ? supabase.from("flags").update({ issues: left }).eq("id", f.id) : supabase.from("flags").delete().eq("id", f.id);
