@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { fixFlag, saveSpots } from "@/app/bays/actions";
 import type { Flag, Stack, Strip, WingType } from "@/lib/fixtures";
 import { issuesFor, levelName, zoneName } from "@/lib/issues";
@@ -49,6 +49,12 @@ export function BaySpots({ spot, strips, stacks, types, flags, place, front, chi
     setProblem("");
     setPicked(next);
   };
+  // The fixture may already be the one in the address, so its link alone would leave the spots picked.
+  const toFixture = (e: MouseEvent) => {
+    if (unsaved() && !window.confirm("Drop what you haven't saved?")) return e.preventDefault();
+    setProblem("");
+    setPicked([]);
+  };
 
   const one = picked.length === 1;
   const current = one ? flags.find((f) => f.place === picked[0]) : undefined;
@@ -75,7 +81,7 @@ export function BaySpots({ spot, strips, stacks, types, flags, place, front, chi
   return (
     <>
       <BayDiagram spot={spot} strips={strips} stacks={stacks} types={types} flags={flags} front={front}
-        selected={picked.length ? picked : place ? [place] : []} onPick={pick} />
+        selected={picked.length ? picked : place ? [place] : []} onPick={pick} onFixture={toFixture} />
       {!picked.length && children}
       {picked.length > 0 && (
         // Kept while spots are added, so tags already ticked stay ticked.

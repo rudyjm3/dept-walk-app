@@ -1,5 +1,5 @@
 import { Link } from "@/components/Link";
-import { Fragment } from "react";
+import { Fragment, type MouseEvent } from "react";
 import type { Flag, Stack, Strip, WingType } from "@/lib/fixtures";
 import { levelName, levels, WHOLE, ZONES } from "@/lib/issues";
 import type { Spot } from "@/lib/spots";
@@ -14,11 +14,13 @@ type Props = {
   /** The picked shelf spots, or the one clip strip or wing stack being looked at. */
   selected: string[];
   onPick: (place: string) => void;
+  /** A clip strip or wing stack was tapped, even the one already open. */
+  onFixture: (e: MouseEvent) => void;
   /** Which side the front of the aisle is on as you face this bay. */
   front: "left" | "right";
 };
 
-export function BayDiagram({ spot, strips, stacks, types, flags, selected, front, onPick }: Props) {
+export function BayDiagram({ spot, strips, stacks, types, flags, selected, front, onPick, onFixture }: Props) {
   const href = (place: string) => `/bays/${spot.id}?place=${encodeURIComponent(place)}`;
   const open = (place: string) => flags.find((f) => f.place === place);
   const ring = (place: string) => (selected.includes(place) ? "outline outline-[3px] outline-offset-2 outline-ink" : "");
@@ -34,12 +36,12 @@ export function BayDiagram({ spot, strips, stacks, types, flags, selected, front
     return (
       <div className="flex flex-col items-center justify-end gap-1 pb-1">
         {onPost.map((strip) => (
-          <Link key={strip.id} scroll={false} href={href(`strip:${strip.id}`)} aria-label={`Clip strip on the ${which} post`} className={`rounded-full ${ring(`strip:${strip.id}`)}`}>
+          <Link key={strip.id} scroll={false} onClick={onFixture} href={href(`strip:${strip.id}`)} aria-label={`Clip strip on the ${which} post`} className={`rounded-full ${ring(`strip:${strip.id}`)}`}>
             <StripMark strip={strip} types={types} flagged={!!open(`strip:${strip.id}`)} size={40} />
           </Link>
         ))}
         {standing.map((stack) => (
-          <Link key={stack.id} scroll={false} href={href(`stack:${stack.id}`)} aria-label="Wing stack" className={`rounded ${ring(`stack:${stack.id}`)}`}>
+          <Link key={stack.id} scroll={false} onClick={onFixture} href={href(`stack:${stack.id}`)} aria-label="Wing stack" className={`rounded ${ring(`stack:${stack.id}`)}`}>
             <StackBox front={front} type={types.find((t) => t.id === stack.type_id)} code={stack.map_code}
               department={stack.wing_stack_skus.find((k) => k.other_department)?.other_department ?? ""}
               flagged={!!open(`stack:${stack.id}`)} />
