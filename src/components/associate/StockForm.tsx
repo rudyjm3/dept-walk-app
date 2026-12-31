@@ -11,10 +11,10 @@ import type { StockInfo } from "@/lib/stock-info";
 const LOOKUP = { findBarcode: findMyBarcode, findDescription: findMyDescription };
 
 /** What is out of stock, when more is due if that is known, and anything else to say. */
-export function StockForm({ id, help, needsSku, adding, stock, edit, cancel }: {
+export function StockForm({ id, back, needsSku, adding, stock, edit, cancel }: {
   id: string;
-  /** Came from the aisle they support, so go back to that list. */
-  help: boolean;
+  /** The page to go back to once saved. */
+  back: string;
   needsSku: boolean;
   /** Adding to SKUs already listed, so it has to be named. */
   adding?: boolean;
@@ -29,7 +29,7 @@ export function StockForm({ id, help, needsSku, adding, stock, edit, cancel }: {
   return (
     <form onSubmit={(e) => { e.preventDefault(); const form = new FormData(e.currentTarget); startTransition(() => action(form)); }} className="card">
       <input type="hidden" name="id" value={id} />
-      <input type="hidden" name="back" value={help ? "help" : ""} />
+      <input type="hidden" name="back" value={back} />
       {edit ? (
         <>
           <h2>Change SKU {formatSku(edit.sku)}</h2>

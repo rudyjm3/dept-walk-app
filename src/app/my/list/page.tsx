@@ -22,7 +22,7 @@ export default async function List({ searchParams }: PageProps<"/my/list">) {
           <h2>{aisleName(a.label)}</h2>
           <p className="muted">{help && `Main: ${a.main ?? "nobody"} · `}{a.open} to fix · {a.done} done this week</p>
           {a.items.length === 0 ? <p className="card">Nothing to fix.</p> : (
-            <div className="card !gap-3">{a.items.map((i) => <MyItemCard key={i.key} item={i} help={help} />)}</div>
+            <div className="card !gap-3">{a.items.map((i) => <MyItemCard key={i.key} item={i} />)}</div>
           )}
         </section>
       ))}

@@ -7,6 +7,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { Back } from "@/components/Back";
 import { Link } from "@/components/Link";
 import { loadMine } from "@/lib/associate/data";
+import { returnTo } from "@/lib/associate/return";
 import { formatSku } from "@/lib/sku";
 import { counts, openSkus, skuChange, toPack } from "@/lib/onhands";
 import { skuStock, stockSkus } from "@/lib/stock-info";
@@ -14,10 +15,11 @@ import { skuStock, stockSkus } from "@/lib/stock-info";
 export default async function NoStock({ params, searchParams }: PageProps<"/my/stock/[flagId]">) {
   const { flagId } = await params;
   const query = await searchParams;
-  const help = !!query.help;
+  const fromBay = query.from === "bay";
   const { aisles } = await loadMine();
-  const item = aisles.flatMap((a) => a.items).find((i) => i.flagId === flagId && !i.done);
-  if (!item) notFound();
+  const aisle = aisles.find((a) => a.items.some((i) => i.flagId === flagId && !i.done));
+  const item = aisle?.items.find((i) => i.flagId === flagId && !i.done);
+  if (!aisle || !item) notFound();
   // A clip strip or wing stack already says what it holds, and one already out may have its SKU.
   const needsSku = !item.out && !/^(strip|stack):|^walk:(clip_strips|wing_stacks)$/.test(item.flagPlace ?? "");
 
@@ -29,16 +31,17 @@ export default async function NoStock({ params, searchParams }: PageProps<"/my/s
   const counting = !!query.onhands && typeof query.sku === "string";
   const edit = counting ? undefined : skus.find((k) => k.sku === picked);
   const found = item.stock ? toPack(changes, stockSkus(item.stock)) : [];
-  const list = help ? "/my/list?help=1" : "/my/list";
+  const support = aisle.role === "support";
+  const list = returnTo(flagId, { fromBay, spotId: item.spotId, support });
   const here = `/my/stock/${flagId}`;
-  const at = (sku: string) => `${here}?sku=${sku}${help ? "&help=1" : ""}`;
+  const at = (sku: string) => `${here}?sku=${sku}${fromBay ? "&from=bay" : ""}`;
   // With several, Cancel goes back to choosing one.
-  const cancel = typeof query.sku === "string" && skus.length > 1 ? `${here}${help ? "?help=1" : ""}` : list;
+  const cancel = typeof query.sku === "string" && skus.length > 1 ? `${here}${fromBay ? "?from=bay" : ""}` : list;
 
   return (
     <main className="page">
       <header className="band">
-        <Back href={list} label="List" />
+        <Back href={list} label={fromBay ? "Bay" : "List"} />
         <div>
           <h1>No stock</h1>
           <p className="text-[#c6d5e4]">{[item.where, item.place].filter(Boolean).join(" · ")}</p>
@@ -68,7 +71,7 @@ export default async function NoStock({ params, searchParams }: PageProps<"/my/s
                     <h3 className="font-bold">On-hands for SKU {formatSku(k.sku)}</h3>
                     <input type="hidden" name="id" value={flagId} />
                     <input type="hidden" name="sku" value={k.sku} />
-                    {help && <input type="hidden" name="back" value="help" />}
+                    <input type="hidden" name="back" value={list} />
                     <div className="grid grid-cols-2 gap-2">
                       <label className="field">It was<input className="input" name="was" inputMode="numeric" required pattern="-?[0-9]{1,5}" defaultValue={change?.was ?? ""} /></label>
                       <label className="field">I changed it to<input className="input" name="became" inputMode="numeric" required pattern="-?[0-9]{1,5}" defaultValue={change?.became ?? ""} /></label>
@@ -94,7 +97,7 @@ export default async function NoStock({ params, searchParams }: PageProps<"/my/s
       ))}
       {(edit || picked === "new") && (
         // Starts over whenever which SKU, or what is saved for it, changes.
-        <StockForm key={JSON.stringify([item.key, picked, edit, item.stock])} id={item.key} help={help} needsSku={needsSku} adding={skus.length > 0} cancel={cancel}
+        <StockForm key={JSON.stringify([item.key, picked, edit, item.stock])} id={item.key} back={list} needsSku={needsSku} adding={skus.length > 0} cancel={cancel}
           edit={edit} stock={edit ? skuStock(item.stock!, edit.sku) : !item.out || skus.length || !item.stock ? undefined : skuStock(item.stock)} />
       )}
       {!edit && !counting && picked !== "new" && <Link href={list} className="btn-light">Cancel</Link>}

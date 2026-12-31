@@ -23,11 +23,13 @@ export default async function BayFlags({ params }: PageProps<"/my/bay/[spotId]">
   const marks = new Map<string, { n: number; safety: boolean }>();
   items.forEach((i, n) => { if (!i.done && i.flagPlace) marks.set(i.flagPlace, { n: n + 1, safety: i.safety }); });
   const open = items.filter((i) => !i.done).length;
+  // A bay of the aisle they support goes back to that list.
+  const support = aisles.some((a) => a.role === "support" && a.items.some((i) => i.spotId === spotId));
 
   return (
     <main className="page">
       <header className="band">
-        <Back href="/my/list" label="My list" />
+        <Back href={support ? "/my/list?help=1" : "/my/list"} label={support ? "Helping out" : "My list"} />
         <div>
           <h1>{spotCode(bay.spot.aisle, bay.spot.kind, bay.spot.num)}</h1>
           <p className="text-[#c6d5e4]">{aisleName(bay.spot.aisle)} · {open} {open === 1 ? "flag" : "flags"}</p>

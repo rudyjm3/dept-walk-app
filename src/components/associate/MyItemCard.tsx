@@ -9,15 +9,15 @@ import { stockSkus } from "@/lib/stock-info";
 import type { MyItem } from "@/lib/associate/view";
 
 /** One thing to fix, as its associate (or a helper) works it. */
-export function MyItemCard({ item: i, bayLink = true, help = false }: { item: MyItem; bayLink?: boolean; help?: boolean }) {
-  const stockLink = i.flagId ? `/my/stock/${i.flagId}${help ? "?help=1" : ""}` : "";
+export function MyItemCard({ item: i, bayLink = true }: { item: MyItem; /** False on the bay view itself. */ bayLink?: boolean }) {
+  const stockLink = i.flagId ? `/my/stock/${i.flagId}${bayLink ? "" : "?from=bay"}` : "";
   const stock = i.tags.includes("Needs pack down") || i.out;
   const listed = i.stock ? stockSkus(i.stock) : [];
   const changes = i.stock?.onhands_changes;
   const found = !i.done && i.flagId && i.tags.includes("Needs pack down") ? toPack(changes, listed) : [];
   const still = openSkus(listed.filter((k) => k.sku), changes);
   return (
-    <div className="flex flex-col gap-2 border-t border-line pt-3 first:border-t-0 first:pt-0">
+    <div id={i.flagId ?? undefined} className="flex scroll-mt-3 flex-col gap-2 border-t border-line pt-3 first:border-t-0 first:pt-0">
       <div className="flex items-center justify-between gap-2">
         <p className="text-lg leading-tight"><strong>{i.where}</strong>{i.place && ` · ${i.place}`}</p>
         {bayLink && i.flagId && i.spotId && (
@@ -35,7 +35,7 @@ export function MyItemCard({ item: i, bayLink = true, help = false }: { item: My
               <input type="hidden" name="change" value={c.id} />
               <SubmitButton className="btn">Done</SubmitButton>
             </form>
-            <Link href={`${stockLink}${help ? "&" : "?"}sku=new`} className="btn-light">No stock</Link>
+            <Link href={`${stockLink}${bayLink ? "?" : "&"}sku=new`} className="btn-light">No stock</Link>
           </div>
         </FoundCard>
       ))}
