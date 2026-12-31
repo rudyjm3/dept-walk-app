@@ -31,7 +31,8 @@ function fake(tables: Record<string, Row[]>) {
     };
     const q = {
       select: () => q, order: () => q, limit: () => q,
-      eq: (k: string, v: unknown) => (tests.push((r) => at(r, k) === v), q),
+      // A jsonb column is compared with its JSON text, as the real database does.
+      eq: (k: string, v: unknown) => (tests.push((r) => { const got = at(r, k); return (Array.isArray(got) ? JSON.stringify(got) : got) === v; }), q),
       is: (k: string) => (tests.push((r) => at(r, k) == null), q),
       not: (k: string) => (tests.push((r) => at(r, k) != null), q),
       maybeSingle: () => ((one = true), q), single: () => q,
