@@ -43,3 +43,9 @@ it("takes a clip strip's own products when its item names none, and joins both w
   ];
   expect(onHands(flags)).toEqual({ skus: [{ sku: "000123", description: "Roller", places: ["12-001", "12-002"] }], unnamed: [] });
 });
+
+it("says which SKUs have an associate's change waiting to be checked", () => {
+  const change = { id: "c1", sku: "000123", was: 10, became: 0, note: "", status: "pending" as const, back_to: null, back_note: "", created_at: "2026-12-31T15:00:00Z", associates: { name: "Alex" } };
+  const out = onHands([{ ...flag(1, ["Out of stock"], "2026-12-15"), sku: "000123", onhands_changes: [change] }]);
+  expect(out.skus[0].checks).toEqual([{ id: "c1", place: "12-001", said: "Alex changed on-hands 10 → 0. Check it." }]);
+});
