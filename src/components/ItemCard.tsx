@@ -9,7 +9,7 @@ import { Icon } from "./Icon";
 import { Link } from "./Link";
 import { ScanRow } from "./ScanRow";
 import { StockFields } from "./StockFields";
-import { skuStock, stockSkus } from "@/lib/stock-info";
+import { ownStock, skuStock, stockSkus } from "@/lib/stock-info";
 import { formatSku, type FlagSku } from "@/lib/sku";
 import { SAVED_EVENT } from "./Toast";
 
@@ -133,10 +133,10 @@ export function ItemCard({ id, loaded, edit, label, tags = [], post = false, sto
           {out && (asking ? (
             <div ref={panel} className="flex flex-col gap-2 rounded-lg bg-ground p-3">
               {skus.length === 0 ? <StockFields stock={stock && skuStock(stock)} /> : skus.map((k, i) => (
-                <fieldset key={k.sku || i} className="flex min-w-0 flex-col gap-2 border-t border-line pt-3 first:border-t-0 first:pt-0">
+                <fieldset key={i} className="flex min-w-0 flex-col gap-2 border-t border-line pt-3 first:border-t-0 first:pt-0">
                   <legend className="sr-only">{k.sku ? `SKU ${formatSku(k.sku)}` : k.description}</legend>
                   <p aria-hidden className="font-bold">{k.sku && `SKU ${formatSku(k.sku)}`} {k.description}</p>
-                  <StockFields suffix={`_${i}`} stock={skuStock(stock!, k.sku)} />
+                  <StockFields suffix={`_${i}`} stock={ownStock(k)} />
                 </fieldset>
               ))}
               <div className="grid grid-cols-[2fr_1fr] gap-2">

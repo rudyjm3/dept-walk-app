@@ -153,7 +153,10 @@ async function moveMarks(supabase: SupabaseClient, spot: string): Promise<boolea
 
 const STOCK_COLUMNS = "sku, skus, stock_due, stock_no_due, stock_comment";
 
-/** Changes when more is due, or the comment, for each SKU given. A row with no SKU is the item as a whole. */
+/**
+ * Changes when more is due, or the comment. `rows` are in the order of the item's SKUs, since some have only
+ * a description. An item with no SKU sends one row for the whole of it.
+ */
 export async function saveStock(supabase: SupabaseClient, id: string, rows: { sku: string; info: StockInfo }[]): Promise<ItemResult> {
   const failed = { error: "Could not save it. Try again." };
   const changed = { error: "That item changed. Reopen the list and try again." };
@@ -161,10 +164,10 @@ export async function saveStock(supabase: SupabaseClient, id: string, rows: { sk
     .contains("issues", ["Out of stock"]).maybeSingle();
   if (error) return failed;
   if (!f || !rows.length) return changed;
-  const skus = stockSkus(f).map((k) => {
-    const row = rows.find((r) => r.sku === k.sku);
-    return row ? withOwnStock(k, row.info) : k;
-  });
+  const list = stockSkus(f);
+  // A SKU added since the form was opened would be saved over.
+  if (list.length && (rows.length !== list.length || list.some((k, i) => rows[i].sku !== k.sku))) return changed;
+  const skus = list.map((k, i) => withOwnStock(k, rows[i].info));
   const whole = (rows.find((r) => stockSaid(r.info)) ?? rows[0]).info;
   const saved = await supabase.from("flags").update({ skus, sku: skus[0]?.sku ?? "", ...stockRow(whole) }).eq("id", id);
   return saved.error ? failed : done();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readStock, skuStock, stockRow, stockSaid, stockSkus, withOwnStock } from "./stock-info";
+import { ownStock, readStock, skuStock, stockRow, stockSaid, stockSkus, withOwnStock } from "./stock-info";
 
 describe("stock info", () => {
   it("drops the date when there is no due date", () => {
@@ -22,5 +22,13 @@ describe("stock per SKU", () => {
     expect(skuStock(own, "123456")).toEqual({ due: "2027-01-05", noDue: false, comment: "Mine" });
     expect(stockSkus(own)[1].comment).toBeUndefined();
     expect(skuStock({ ...own, stock_comment: "Mine" }, "654321")).toEqual({ due: "", noDue: false, comment: "" });
+  });
+});
+
+describe("rows with only a description", () => {
+  it("each keep their own", () => {
+    const skus = [{ sku: "", description: "A" }, { sku: "", description: "B" }];
+    const list = stockSkus({ skus: [withOwnStock(skus[0], readStock("", "1", "a")), withOwnStock(skus[1], readStock("", "", "b"))] });
+    expect(list.map((k) => ownStock(k).comment)).toEqual(["a", "b"]);
   });
 });
