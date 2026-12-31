@@ -1,7 +1,7 @@
 import { CHECKS } from "./checks";
 import { addDays, today, workWeek } from "./dates";
 import { inPeriod } from "./periods";
-import { flagSkus, type FlagSku } from "./sku";
+import { flagSkus, skuForms, type FlagSku } from "./sku";
 import { spotCode, type SpotKind } from "./spots";
 import { issueName } from "./tags";
 
@@ -13,6 +13,9 @@ export type TrendWalk = {
 export type TrendFlag = {
   spot_id: string; issues: string[]; created_at: string; open_since: string | null; fixed_at: string | null;
   sku?: string; skus?: FlagSku[];
+  place?: string;
+  /** What the clip strip or wing stack it is on holds. */
+  holds?: FlagSku[];
   spots: { kind: SpotKind; num: number; aisles: { label: string } };
 };
 
@@ -62,13 +65,17 @@ export function onHands(flags: TrendFlag[]) {
     .map((f) => ({ f, code: spotCode(f.spots.aisles.label, f.spots.kind, f.spots.num) }))
     .sort((a, b) => a.code.localeCompare(b.code, "en-US", { numeric: true }));
   for (const { f, code } of out) {
-    const named = flagSkus(f).filter((k) => k.sku);
+    // With no SKU picked out on a clip strip or wing stack, everything it holds is out.
+    const own = flagSkus(f).filter((k) => k.sku);
+    const named = own.length ? own : f.holds ?? [];
     if (!named.length) unnamed.add(code);
     for (const k of named) {
-      const it = skus.get(k.sku) ?? { sku: k.sku, description: "", places: new Set<string>() };
-      it.description ||= k.description;
+      // 000-123 and the 0000-000-123 of its shelf label are one item.
+      const key = k.sku.length === 10 && k.sku.startsWith("0000") ? k.sku.slice(4) : k.sku;
+      const it = skus.get(key) ?? { sku: key, description: "", places: new Set<string>() };
+      it.description ||= k.description || f.holds?.find((h) => skuForms(h.sku).includes(key))?.description || "";
       it.places.add(code);
-      skus.set(k.sku, it);
+      skus.set(key, it);
     }
   }
   return { skus: [...skus.values()].map((k) => ({ ...k, places: [...k.places] })), unnamed: [...unnamed] };

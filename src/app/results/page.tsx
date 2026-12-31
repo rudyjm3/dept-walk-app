@@ -7,7 +7,8 @@ import { allRows } from "@/lib/all-rows";
 import { getDepartments } from "@/lib/department";
 import { inPeriod, period, PERIODS } from "@/lib/periods";
 import { pageUser } from "@/lib/supabase/server";
-import { AUDIT_PLACE } from "@/lib/open-items";
+import { AUDIT_PLACE, loadProducts, type FlagRow } from "@/lib/open-items";
+import { issueName } from "@/lib/tags";
 import { formatSku } from "@/lib/sku";
 import { onHands, repeatSpots, safetyBays, topProblems, type TrendFlag, type TrendWalk } from "@/lib/trends";
 import type { AssocWeek, DeptWeek } from "@/lib/week-stats";
@@ -31,7 +32,7 @@ export default async function Results({ searchParams }: PageProps<"/results">) {
     const [flagRows, walkRows, totals, rows, people] = await Promise.all([
       // Everything open now, and anything completed since the period before began.
       allRows((from, to) => supabase.from("flags")
-        .select("spot_id, issues, sku, skus, created_at, open_since, fixed_at, spots!inner(kind, num, active, aisles!inner(label, department_id))")
+        .select("spot_id, place, issues, sku, skus, created_at, open_since, fixed_at, spots!inner(kind, num, active, aisles!inner(label, department_id))")
         .eq("spots.aisles.department_id", department).eq("spots.active", true).neq("place", AUDIT_PLACE)
         .or(`fixed_at.is.null,fixed_at.gte.${range.previous.from}`).order("id").range(from, to)),
       allRows((from, to) => supabase.from("walks")
@@ -54,7 +55,9 @@ export default async function Results({ searchParams }: PageProps<"/results">) {
 
   const problems = topProblems(flags, range, range.previous);
   const unsafe = safetyBays(flags);
-  const stock = onHands(flags);
+  const out = flags.filter((f) => !f.fixed_at && f.issues.map(issueName).includes("Out of stock"));
+  const products = await loadProducts(supabase, out as unknown as FlagRow[]);
+  const stock = onHands(out.map((f) => ({ ...f, holds: products.get(f.place ?? "")?.own })));
   const spots = repeatSpots(history, range.to);
   const walks = history.filter((w) => inPeriod(w.walked_on, range)).length;
 

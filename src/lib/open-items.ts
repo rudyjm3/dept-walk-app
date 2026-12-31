@@ -38,7 +38,7 @@ export type OpenItem = {
   num?: number;
 };
 
-type FlagRow = {
+export type FlagRow = {
   id: string; place: string; issues: string[]; note: string; sku?: string; skus?: FlagSku[]; created_at?: string; open_since?: string | null;
   spots: { id: string; kind: SpotKind; num: number; active: boolean; aisles: { id: string; label: string } };
 };
@@ -60,12 +60,14 @@ const placeName = (place: string) => {
 };
 
 /** What a strip or stack holds: the text to show, and its SKUs to tell a flag's own SKU against. */
-export type Product = { text: string; skus: string[]; /** What it is, where that is not a plain wing stack. */ kind?: string; /** Still on a bay or cap of ours, so its completed items can be reopened. */ live?: boolean };
+export type Product = { text: string; skus: string[]; own?: { sku: string; description: string }[]; /** What it is, where that is not a plain wing stack. */ kind?: string; /** Still on a bay or cap of ours, so its completed items can be reopened. */ live?: boolean };
 type Holder = { active: boolean; spots: { active: boolean; other_department: string } };
 const isLive = (h: Holder) => h.active && h.spots.active && !h.spots.other_department;
 const productsText = (list: StackSku[]) => ({
   text: list.map((k) => [k.sku && `SKU ${formatSku(k.sku)}`, k.description, k.other_department && `dept ${k.other_department}`].filter(Boolean).join(" ")).join("; "),
   skus: list.map((k) => k.sku).filter(Boolean),
+  // What is this department's own to correct.
+  own: list.filter((k) => k.sku && !k.other_department).map((k) => ({ sku: k.sku, description: k.description })),
 });
 
 /**

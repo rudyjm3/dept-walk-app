@@ -34,3 +34,12 @@ describe("onHands", () => {
     expect(onHands(flags)).toEqual({ skus: [{ sku: "000123", description: "Roller", places: ["12-002", "12-010"] }], unnamed: ["12-003"] });
   });
 });
+
+it("takes a clip strip's own products when its item names none, and joins both ways of writing a SKU", () => {
+  const holds = [{ sku: "0000000123", description: "Roller" }];
+  const flags = [
+    { ...flag(1, ["Out of stock"], "2026-12-15"), sku: "", holds },
+    { ...flag(2, ["Out of stock"], "2026-12-15"), sku: "000123" },
+  ];
+  expect(onHands(flags)).toEqual({ skus: [{ sku: "000123", description: "Roller", places: ["12-001", "12-002"] }], unnamed: [] });
+});
