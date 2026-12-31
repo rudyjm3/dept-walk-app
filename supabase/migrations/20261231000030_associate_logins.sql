@@ -428,6 +428,10 @@ begin
     select * into v_other from public.flags
     where spot_id = f.spot_id and place = 'walk:out_of_stock' and fixed_at is null for update;
     if found then
+      -- An older item may keep its one SKU outside the list.
+      if jsonb_array_length(v_other.skus) = 0 and v_other.sku <> '' then
+        v_other.skus := jsonb_build_array(jsonb_build_object('sku', v_other.sku, 'description', ''));
+      end if;
       select coalesce(jsonb_agg(k), '[]') into v_skus from (
         select k from jsonb_array_elements(v_other.skus || (
           select coalesce(jsonb_agg(n), '[]') from jsonb_array_elements(v_skus) n
