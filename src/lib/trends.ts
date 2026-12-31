@@ -16,6 +16,8 @@ export type TrendFlag = {
   place?: string;
   /** What the clip strip or wing stack it is on holds. */
   holds?: FlagSku[];
+  /** When more is due and any comment, for something out of stock. */
+  stock?: string;
   spots: { kind: SpotKind; num: number; aisles: { label: string } };
 };
 
@@ -59,7 +61,7 @@ export const safetyBays = (flags: TrendFlag[]) =>
  * have it. Places are in aisle then bay order, and SKUs in the order of their first place.
  */
 export function onHands(flags: TrendFlag[]) {
-  const skus = new Map<string, { sku: string; description: string; places: Set<string> }>();
+  const skus = new Map<string, { sku: string; description: string; places: Set<string>; notes: Set<string> }>();
   const unnamed = new Set<string>();
   const out = flags.filter((f) => !f.fixed_at && f.issues.map(issueName).includes("Out of stock"))
     .map((f) => ({ f, code: spotCode(f.spots.aisles.label, f.spots.kind, f.spots.num) }))
@@ -72,13 +74,14 @@ export function onHands(flags: TrendFlag[]) {
     for (const k of named) {
       // 000-123 and the 0000-000-123 of its shelf label are one item.
       const key = k.sku.length === 10 && k.sku.startsWith("0000") ? k.sku.slice(4) : k.sku;
-      const it = skus.get(key) ?? { sku: key, description: "", places: new Set<string>() };
+      const it = skus.get(key) ?? { sku: key, description: "", places: new Set<string>(), notes: new Set<string>() };
+      if (f.stock) it.notes.add(`${code}: ${f.stock}`);
       it.description ||= k.description || f.holds?.find((h) => skuForms(h.sku).includes(key))?.description || "";
       it.places.add(code);
       skus.set(key, it);
     }
   }
-  return { skus: [...skus.values()].map((k) => ({ ...k, places: [...k.places] })), unnamed: [...unnamed] };
+  return { skus: [...skus.values()].map(({ notes, places, ...k }) => ({ ...k, places: [...places], ...(notes.size && { notes: [...notes] }) })), unnamed: [...unnamed] };
 }
 
 /** Bays tagged afresh in more than one of the eight weeks up to a day. What is only still open does not count. */

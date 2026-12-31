@@ -271,3 +271,37 @@ export async function setOtherDepartment(form: FormData) {
   await flash(other ? `${ids.length} marked as ${name}.` : `${ids.length} marked as ours again.`);
   redirect(path);
 }
+
+/** Adds an associate's login, or gives it a new LDAP or temporary PIN. */
+export async function saveLogin(form: FormData) {
+  const supabase = await requireUser();
+  const id = text(form, "id");
+  const path = `/setup/associates/${id}`;
+  const ldap = text(form, "ldap").toLowerCase();
+  const pin = text(form, "pin");
+  if (!/^[a-z0-9._-]{2,32}$/.test(ldap)) fail(path, "Type their LDAP: letters and numbers.");
+  if (!/^\d{4}$/.test(pin)) fail(path, "The temporary PIN must be 4 digits.");
+  const { data, error } = await supabase.rpc("save_associate_login", { p_associate: id, p_ldap: ldap, p_pin: pin });
+  if (error) fail(path, "Could not save the login.");
+  if (data === "taken") fail(path, "Someone else already signs in with that LDAP.");
+  await flash("Login saved. Give them the temporary PIN.");
+  redirect(path);
+}
+
+async function changeLogin(form: FormData, name: "unlock_associate_login" | "remove_associate_login", saved: string) {
+  const supabase = await requireUser();
+  const id = text(form, "id");
+  const path = `/setup/associates/${id}`;
+  const { error } = await supabase.rpc(name, { p_associate: id });
+  if (error) fail(path, "Could not change the login.");
+  await flash(saved);
+  redirect(path);
+}
+
+export async function unlockLogin(form: FormData) {
+  await changeLogin(form, "unlock_associate_login", "Unlocked. Their PIN is the same.");
+}
+
+export async function removeLogin(form: FormData) {
+  await changeLogin(form, "remove_associate_login", "Login removed.");
+}

@@ -38,7 +38,7 @@ const MENU = [
 ];
 
 /** Screens used before signing in or without signal have no navigation. */
-const HIDDEN = ["/login", "/unlock", "/offline"];
+const HIDDEN = ["/login", "/unlock", "/offline", "/setup/associates/qr"];
 /** Walking an aisle has its own buttons along the bottom. */
 const WALKING = /^\/walk\/[^/]+$|^\/walks\/[^/]+\/edit$/;
 
@@ -68,7 +68,8 @@ function Links({ links, onPick }: { links: string[][]; onPick: (href: string) =>
 
 export function NavBar() {
   const path = usePathname();
-  const hidden = HIDDEN.includes(path) || WALKING.test(path);
+  // Associates have their own navigation under /my.
+  const hidden = HIDDEN.includes(path) || within(path, ["/my"]) || WALKING.test(path);
   // Tied to the page it was opened on, so going back or forward closes it.
   const [panel, setPanel] = useState<{ name: "walk" | "menu"; path: string } | null>(null);
   // Dropped once the next page arrives, so it does not reopen on a later visit to this one.

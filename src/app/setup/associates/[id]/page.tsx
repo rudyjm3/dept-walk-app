@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { AssignForm } from "@/components/AssignForm";
 import { Back } from "@/components/Back";
 import { Notice } from "@/components/Notice";
+import { LoginCard, type Login } from "@/components/associate/LoginCard";
 import { getDepartments } from "@/lib/department";
 import { FORMER, isFormer } from "@/lib/associates";
 import { sortAisles } from "@/lib/spots";
@@ -28,6 +29,9 @@ export default async function Associate({ params, searchParams }: PageProps<"/se
       .eq("active", true),
     supabase.from("associates").select("id, name").eq("active", true).neq("id", id).order("name"),
   ]);
+  const { data: logins, error: loginError } = await supabase.rpc("associate_login_list");
+  if (loginError) throw new Error(loginError.message);
+  const login = ((logins ?? []) as Login[]).find((l) => l.associate_id === id);
   if (!person || isFormer(person.name)) notFound();
   if (loadError) throw new Error(loadError.message);
   const aisles = sortAisles((data ?? []) as unknown as Aisle[]);
@@ -66,6 +70,8 @@ export default async function Associate({ params, searchParams }: PageProps<"/se
       </section>
 
       {person.active && choices.length > 0 && <AssignForm key={mine.length} associateId={id} aisles={choices} />}
+
+      {person.active && <LoginCard key={`${login?.ldap}:${login?.temporary}:${login?.locked}`} id={id} login={login} />}
 
       <form key={person.name} action={renameAssociate} className="card">
         <input type="hidden" name="id" value={id} />

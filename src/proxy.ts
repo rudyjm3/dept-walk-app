@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { AWAKE_COOKIE, AWAKE_OPTIONS, configured, SUPABASE_KEY, SUPABASE_URL } from "@/lib/env";
+import { ASSOCIATE_COOKIE, ASSOCIATE_OWN_COOKIE, associateCookie, AWAKE_COOKIE, AWAKE_OPTIONS, configured, SUPABASE_KEY, SUPABASE_URL } from "@/lib/env";
 
 export async function proxy(request: NextRequest) {
   if (!configured) return NextResponse.next({ request });
@@ -29,7 +29,23 @@ export async function proxy(request: NextRequest) {
     return redirect;
   };
 
-  if (!data?.claims) return isPage && path !== "/login" ? go("/login") : response;
+  const token = request.cookies.get(ASSOCIATE_COOKIE)?.value;
+  const theirs = path === "/my" || path.startsWith("/my/");
+
+  if (!data?.claims) {
+    // An associate has their own pages under /my, which check the token with the database.
+    if (token) {
+      const own = request.cookies.get(ASSOCIATE_OWN_COOKIE)?.value === "1";
+      if (theirs && path !== "/my/out") {
+        response.cookies.set(ASSOCIATE_COOKIE, token, associateCookie(own));
+        response.cookies.set(ASSOCIATE_OWN_COOKIE, own ? "1" : "0", associateCookie(own));
+        return response;
+      }
+      return isPage && path !== "/login" && !theirs ? go("/my") : response;
+    }
+    return isPage && path !== "/login" ? go("/login") : response;
+  }
+  if (theirs && isPage) return go("/");
 
   const idle = !request.cookies.has(AWAKE_COOKIE);
   const { data: locked } = await supabase.rpc("check_lock", { p_idle: idle });
