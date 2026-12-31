@@ -10,13 +10,13 @@ import { Link } from "./Link";
 import { ScanRow } from "./ScanRow";
 import { StockFields } from "./StockFields";
 import { ownStock, skuStock, stockSkus } from "@/lib/stock-info";
-import { bySku, waiting, type OnHandsChange } from "@/lib/onhands";
-import { StockSkuList } from "./StockSkuList";
+import { bySku, openSkus, toPack, waiting, type OnHandsChange } from "@/lib/onhands";
+import { FoundCard, StockSkuList } from "./StockSkuList";
 import { formatSku, type FlagSku } from "@/lib/sku";
 import { SAVED_EVENT } from "./Toast";
 
 /** Asked of the server directly rather than as a form action, which would redraw the list and take the item away. */
-async function ask(body: { do: "finish" | "undo" | "delete" | "restore" | "nostock" | "stock"; id: string; sku?: string; due?: string; noDue?: boolean; comment?: string; rows?: Record<string, unknown>[]; by?: "associate" | "me"; removed?: Removed }): Promise<ItemResult> {
+async function ask(body: { do: "finish" | "undo" | "delete" | "restore" | "nostock" | "stock" | "pack" | "ok"; id: string; change?: string; seen?: string; sku?: string; due?: string; noDue?: boolean; comment?: string; rows?: Record<string, unknown>[]; by?: "associate" | "me"; removed?: Removed }): Promise<ItemResult> {
   try {
     const response = await fetch("/api/items", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(12_000),
@@ -67,6 +67,7 @@ export function ItemCard({ id, loaded, edit, label, tags = [], post = false, sto
   const skus = listed.filter((k) => k.sku);
   const changes = stock?.onhands_changes ?? [];
   const cards = bySku(tags, skus, changes);
+  const found = tags.includes("Needs pack down") ? toPack(changes, listed) : [];
 
   const outOfStock = () => start(async () => {
     setError("");
@@ -88,6 +89,19 @@ export function ItemCard({ id, loaded, edit, label, tags = [], post = false, sto
     router.refresh();
   });
 
+  // Leaves the item on the list, with less to do.
+  const step = (body: Parameters<typeof ask>[0]) => start(async () => {
+    setError("");
+    const result = await ask(body);
+    if ("error" in result) return setError(result.error);
+    window.dispatchEvent(new Event(SAVED_EVENT));
+    router.refresh();
+  });
+  // The last thing to do on the item closes it, with Undo.
+  const pack = (change: string) => (found.length === 1 && !out
+    ? run({ do: "pack", change }, "You did it")
+    : step({ do: "pack", id: id!, change }));
+
   const run = (body: Omit<Parameters<typeof ask>[0], "id">, text: string) => start(async () => {
     setError("");
     const result = await ask({ ...body, id: id! });
@@ -97,6 +111,20 @@ export function ItemCard({ id, loaded, edit, label, tags = [], post = false, sto
     setState(next);
     window.dispatchEvent(new Event(SAVED_EVENT));
   });
+
+  const button = "press min-h-[46px] cursor-pointer rounded-lg border-[1.5px] border-edge bg-white px-1.5 font-semibold";
+  const noStockPanel = (
+    <div ref={panel} className="flex flex-col gap-2 rounded-lg bg-ground p-3">
+              <ScanRow>
+                <label className="field">{post ? "SKU, if only one item is out" : "SKU"}<input ref={sku} className="input" data-scan="sku" inputMode="numeric" autoComplete="off" /></label>
+              </ScanRow>
+              <StockFields />
+              <div className="grid grid-cols-[2fr_1fr] gap-2">
+                <button type="button" className="btn" disabled={busy} onClick={outOfStock}>{busy ? "Saving…" : "Save as out of stock"}</button>
+                <button type="button" className={button} onClick={() => setAsking(false)}>Cancel</button>
+              </div>
+            </div>
+  );
 
   if (done) return (
     <div className="flex flex-col gap-2.5 border-b border-line py-3 last:border-b-0">
@@ -111,18 +139,30 @@ export function ItemCard({ id, loaded, edit, label, tags = [], post = false, sto
     </div>
   );
 
-  const button = "press min-h-[46px] cursor-pointer rounded-lg border-[1.5px] border-edge bg-white px-1.5 font-semibold";
   return (
     <div className="flex flex-col gap-2.5 border-b border-line py-3 last:border-b-0">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">{children}</div>
         {(edit || id) && <Menu edit={edit} label={label} onDelete={id ? () => run({ do: "delete" }, "Deleted") : undefined} />}
       </div>
+      {id && found.map((c) => (
+        <FoundCard key={c.id} change={c}>
+          <button type="button" className="btn" disabled={busy} onClick={() => pack(c.id)}>Done</button>
+        </FoundCard>
+      ))}
       {id && cards ? (
         <>
-          <StockSkuList stock={stock!} />
-          <Link href={`/open/stock/${id}`} className="btn">{waiting(changes).length ? "Review on-hands" : "Open"}</Link>
+          <StockSkuList stock={stock!} actions={(c) => (
+            <div className="mt-2 flex flex-col gap-2">
+              <button type="button" className="btn" disabled={busy} onClick={() => step({ do: "ok", id, change: c.id, seen: c.created_at })}>Change is OK</button>
+              <Link href={`/open/stock/${id}?back=${c.id}`} className="btn-light">I found some, I changed it back</Link>
+            </div>
+          )} />
+          {(!waiting(changes).length || openSkus(skus, changes).length > waiting(changes).length) && <Link href={`/open/stock/${id}`} className={found.length ? "btn-light" : "btn"}>Open</Link>}
         </>
+      ) : id && found.length && !out ? (
+        // Just the found stock: its own Done buttons are above.
+        asking ? noStockPanel : <button type="button" className={button} disabled={busy} onClick={() => setAsking(true)}>No stock</button>
       ) : id ? (
         <>
           {out && <p className="text-[15px] font-semibold">On-hands corrected?</p>}
@@ -130,18 +170,7 @@ export function ItemCard({ id, loaded, edit, label, tags = [], post = false, sto
             <button type="button" className={button} disabled={busy} onClick={() => run({ do: "finish", by: "associate" }, "Associate did it")}>{out ? "Yes, by associate" : "Associate did it"}</button>
             <button type="button" className={button} disabled={busy} onClick={() => run({ do: "finish", by: "me" }, "You did it")}>{out ? "Yes, by me" : "I did it"}</button>
           </div>
-          {!out && tags.includes("Needs pack down") && (asking ? (
-            <div ref={panel} className="flex flex-col gap-2 rounded-lg bg-ground p-3">
-              <ScanRow>
-                <label className="field">{post ? "SKU, if only one item is out" : "SKU"}<input ref={sku} className="input" data-scan="sku" inputMode="numeric" autoComplete="off" /></label>
-              </ScanRow>
-              <StockFields />
-              <div className="grid grid-cols-[2fr_1fr] gap-2">
-                <button type="button" className="btn" disabled={busy} onClick={outOfStock}>{busy ? "Saving…" : "Save as out of stock"}</button>
-                <button type="button" className={button} onClick={() => setAsking(false)}>Cancel</button>
-              </div>
-            </div>
-          ) : <button type="button" className={button} disabled={busy} onClick={() => setAsking(true)}>No stock</button>)}
+          {!out && tags.includes("Needs pack down") && (asking ? noStockPanel : <button type="button" className={button} disabled={busy} onClick={() => setAsking(true)}>No stock</button>)}
           {out && (asking ? (
             <div ref={panel} className="flex flex-col gap-2 rounded-lg bg-ground p-3">
               {listed.length === 0 ? <StockFields stock={stock && skuStock(stock)} /> : listed.map((k, i) => (

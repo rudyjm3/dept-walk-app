@@ -8,7 +8,7 @@ export type Removed = {
 
 const FLAG = ["id", "spot_id", "place", "issues", "sku", "skus", "note", "created_at", "open_since", "absorbed", "stock_due", "stock_no_due", "stock_comment"];
 const AUDIT = ["spot_id", "week_start", "issues", "tag_number", "note"];
-const ONHANDS = ["id", "flag_id", "sku", "by_associate", "was", "became", "note", "status", "back_to", "back_note", "created_at", "reviewed_at"];
+const ONHANDS = ["id", "flag_id", "sku", "by_associate", "was", "became", "note", "status", "back_to", "back_note", "created_at", "reviewed_at", "pack_down"];
 export const ONHANDS_FIELDS = ONHANDS.join(", ");
 export const FLAG_FIELDS = FLAG.join(", ");
 export const AUDIT_FIELDS = AUDIT.join(", ");

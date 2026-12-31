@@ -4,16 +4,16 @@ import { Link } from "@/components/Link";
 import { Notice } from "@/components/Notice";
 import { ScanRow } from "@/components/ScanRow";
 import { StockFields } from "@/components/StockFields";
-import { SkuFacts, Unnumbered } from "@/components/StockSkuList";
+import { FoundCard, SkuFacts, Unnumbered } from "@/components/StockSkuList";
 import { SubmitButton } from "@/components/SubmitButton";
 import { stamp } from "@/lib/dates";
-import { changedBack, counts, skuChange, withWaiting } from "@/lib/onhands";
+import { changedBack, counts, openSkus, skuChange, toPack, withWaiting } from "@/lib/onhands";
 import { flagItems, type FlagRow } from "@/lib/open-items";
 import { FLAG_COLUMNS } from "@/lib/fixtures";
 import { formatSku } from "@/lib/sku";
 import { skuStock, stockSkus } from "@/lib/stock-info";
 import { pageUser } from "@/lib/supabase/server";
-import { addSku, changeIsOk, iChangedItBack, iCorrected, saveSku } from "./actions";
+import { addSku, changeIsOk, iChangedItBack, iCorrected, iPackedIt, saveSku } from "./actions";
 
 /** One out of stock item, laid out as the associate's No stock page is, with the on-hands to check. */
 export default async function OutOfStock({ params, searchParams }: PageProps<"/open/stock/[flagId]">) {
@@ -28,7 +28,10 @@ export default async function OutOfStock({ params, searchParams }: PageProps<"/o
   const [item] = await flagItems(supabase, [flag]);
   const changes = flag.onhands_changes ?? [];
   const listed = stockSkus(flag).filter((k) => k.sku);
-  const skus = withWaiting(listed, changes);
+  const all = withWaiting(listed, changes);
+  const skus = openSkus(all, changes);
+  const corrected = all.filter((k) => !skus.includes(k));
+  const found = flag.issues.includes("Needs pack down") ? toPack(changes, listed) : [];
   const picked = typeof query.sku === "string" ? query.sku : skus.length ? "" : "new";
   const edit = listed.find((k) => k.sku === picked);
   const back = changes.find((c) => c.id === query.back && c.status === "pending");
@@ -45,6 +48,15 @@ export default async function OutOfStock({ params, searchParams }: PageProps<"/o
         </div>
       </header>
       <Notice error={query.error} />
+      {found.map((c) => (
+        <FoundCard key={c.id} change={c}>
+          <form action={iPackedIt} className="grid">
+            <input type="hidden" name="id" value={flagId} />
+            <input type="hidden" name="change" value={c.id} />
+            <SubmitButton className="btn">Done</SubmitButton>
+          </form>
+        </FoundCard>
+      ))}
       <section className="card !gap-3">
         <h2>Out of stock here</h2>
         {!skus.length && <p className="muted">No SKU saved yet.</p>}
@@ -96,7 +108,7 @@ export default async function OutOfStock({ params, searchParams }: PageProps<"/o
                     </form>
                   ) : <Link href={`${at}?back=${change.id}`} className="btn-light">I found some, I changed it back</Link>}
                 </>
-              ) : change ? <p className="font-semibold">✓ On-hands corrected</p> : (
+              ) : (
                 <form action={iCorrected} className="grid">
                   <input type="hidden" name="id" value={flagId} />
                   <input type="hidden" name="sku" value={k.sku} />
@@ -139,6 +151,12 @@ export default async function OutOfStock({ params, searchParams }: PageProps<"/o
             <Link href={skus.length ? at : "/open"} className="btn-light">Cancel</Link>
           </div>
         </form>
+      )}
+      {corrected.length > 0 && (
+        <section className="card">
+          <h2>On-hands corrected</h2>
+          {corrected.map((k) => <p key={k.sku}>✓ SKU {formatSku(k.sku)}</p>)}
+        </section>
       )}
       {history.length > 0 && (
         <section className="card">

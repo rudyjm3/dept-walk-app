@@ -1,5 +1,5 @@
 import { hasOwnStock, ownStock, stockWords } from "./stock-info";
-import { bySku, changedBack, counts, ONHANDS_COLUMNS, waiting, type OnHandsChange } from "./onhands";
+import { bySku, changedBack, counts, ONHANDS_COLUMNS, toPack, waiting, type OnHandsChange } from "./onhands";
 import { onHands, type TrendFlag } from "./trends";
 import { aisleName } from "./desk";
 import { stripSkus, type StackSku, type Strip } from "./fixtures";
@@ -148,9 +148,14 @@ export function fromFlag(f: FlagRow, product: Product = { text: "", skus: [] }):
   const thing = f.place === "walk:clip_strips" ? "Clip strip" : f.place === "walk:wing_stacks" ? "Wing stack" : "";
   const place = f.place.startsWith("walk:") ? (tags.includes(thing) ? "" : thing.toLowerCase()) : (product.kind ?? placeName(f.place)).toLowerCase();
   const back = changedBack(f.onhands_changes).map((c) => `SKU ${formatSku(c.sku)} on-hands changed back to ${c.back_to}${c.back_note ? `: “${c.back_note}”` : ""}`);
+  const cards = bySku(tags, flagSkus(f), f.onhands_changes);
+  const found = tags.includes("Needs pack down") ? toPack(f.onhands_changes, flagSkus(f)) : [];
+  // What a found SKU's own card says is not repeated above it.
+  const others = back.filter((_, i) => !found.includes(changedBack(f.onhands_changes)[i]));
+  const brief = cards ? [product.text, f.note, ...others] : [product.text, ...flagSkus(f).map(skuLine), f.note, stockText(f), ...others];
   return {
     tags, place,
-    ...(bySku(tags, flagSkus(f), f.onhands_changes) && { brief: [product.text, f.note, ...back].filter(Boolean).join(" · ") }),
+    ...((cards || found.length > 0) && { brief: brief.filter(Boolean).join(" · ") }),
     key: f.id, flagId: f.id, flagPlace: f.place, aisleId: aisles.id, aisle: aisles.label, spotId: f.spots.id,
     kind: f.spots.kind, num: f.spots.num,
     where: spotCode(aisles.label, f.spots.kind, f.spots.num),
@@ -160,7 +165,7 @@ export function fromFlag(f: FlagRow, product: Product = { text: "", skus: [] }):
       ...waiting(f.onhands_changes).map((c) => `SKU ${formatSku(c.sku)} on-hands ${counts(c)}, not checked yet`)].filter(Boolean).join(" · "),
     ...(/^(shelf|strip|stack):/.test(f.place) && { edit: f.place }),
     ...(f.place === AUDIT_PLACE && { href: `/audit?aisle=${aisles.id}&spot=${f.spots.id}` }),
-    ...(tags.includes("Out of stock") && { stock: { sku: f.sku, skus: f.skus, stock_due: f.stock_due, stock_no_due: f.stock_no_due, stock_comment: f.stock_comment, onhands_changes: f.onhands_changes } }),
+    ...((tags.includes("Out of stock") || found.length > 0) && { stock: { sku: f.sku, skus: f.skus, stock_due: f.stock_due, stock_no_due: f.stock_no_due, stock_comment: f.stock_comment, onhands_changes: f.onhands_changes } }),
     safety: isSafety(f),
   };
 }

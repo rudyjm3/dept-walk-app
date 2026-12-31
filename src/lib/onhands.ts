@@ -6,10 +6,12 @@ export type OnHandsChange = {
   /** "past" was corrected before the item stopped being out of stock. */
   status: "pending" | "ok" | "changed_back" | "past";
   back_to: number | null; back_note: string; created_at: string;
+  /** Changed back because stock was found, which still has to be packed down. */
+  pack_down?: boolean;
   associates?: { name: string } | null;
 };
 
-export const ONHANDS_COLUMNS = "onhands_changes(id, sku, was, became, note, status, back_to, back_note, created_at, associates(name))";
+export const ONHANDS_COLUMNS = "onhands_changes(id, sku, was, became, note, status, back_to, back_note, created_at, pack_down, associates(name))";
 
 const newestFirst = (a: OnHandsChange, b: OnHandsChange) => b.created_at.localeCompare(a.created_at);
 
@@ -27,6 +29,13 @@ export function withWaiting(skus: FlagSku[], changes: OnHandsChange[] = []): Fla
 }
 
 export const changedBack = (changes: OnHandsChange[] = []) => changes.filter((c) => c.status === "changed_back").sort(newestFirst);
+
+/** Found SKUs still to pack down. One listed as out again is not. */
+export const toPack = (changes: OnHandsChange[] = [], skus: FlagSku[] = []) =>
+  changedBack(changes).filter((c) => c.pack_down && !skus.some((k) => k.sku === c.sku));
+
+/** The SKUs still being dealt with: one whose on-hands are corrected drops off the lists. */
+export const openSkus = (skus: FlagSku[], changes: OnHandsChange[] = []) => skus.filter((k) => skuChange(changes, k.sku)?.status !== "ok");
 
 export const counts = (c: Pick<OnHandsChange, "was" | "became">) => `${c.was} → ${c.became}`;
 

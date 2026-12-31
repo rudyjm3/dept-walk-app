@@ -8,7 +8,7 @@ import { Back } from "@/components/Back";
 import { Link } from "@/components/Link";
 import { loadMine } from "@/lib/associate/data";
 import { formatSku } from "@/lib/sku";
-import { changedBack, counts, skuChange } from "@/lib/onhands";
+import { counts, openSkus, skuChange, toPack } from "@/lib/onhands";
 import { skuStock, stockSkus } from "@/lib/stock-info";
 
 export default async function NoStock({ params, searchParams }: PageProps<"/my/stock/[flagId]">) {
@@ -21,13 +21,14 @@ export default async function NoStock({ params, searchParams }: PageProps<"/my/s
   // A clip strip or wing stack already says what it holds, and one already out may have its SKU.
   const needsSku = !item.out && !/^(strip|stack):|^walk:(clip_strips|wing_stacks)$/.test(item.flagPlace ?? "");
 
-  const skus = item.out && item.stock ? stockSkus(item.stock).filter((k) => k.sku) : [];
+  const changes = item.stock?.onhands_changes ?? [];
+  const skus = item.out && item.stock ? openSkus(stockSkus(item.stock).filter((k) => k.sku), changes) : [];
   // `sku` picks one to change, or "new" for another. With just one listed, that one is ready to change.
   const picked = typeof query.sku === "string" ? query.sku : skus.length === 1 ? skus[0].sku : skus.length ? "" : "new";
   // `onhands` says the count changed is being entered, not the date or comment.
   const counting = !!query.onhands && typeof query.sku === "string";
   const edit = counting ? undefined : skus.find((k) => k.sku === picked);
-  const changes = item.stock?.onhands_changes ?? [];
+  const found = item.stock ? toPack(changes, stockSkus(item.stock)) : [];
   const list = help ? "/my/list?help=1" : "/my/list";
   const here = `/my/stock/${flagId}`;
   const at = (sku: string) => `${here}?sku=${sku}${help ? "&help=1" : ""}`;
@@ -84,17 +85,17 @@ export default async function NoStock({ params, searchParams }: PageProps<"/my/s
           })}
           {picked !== "new" && <Link href={at("new")} className="btn-light">Add another SKU</Link>}
         </section>
-      ) : item.note && <p className="card">{item.note}</p>}
-      {changedBack(changes).map((c) => (
+      ) : (item.brief ?? item.note) && <p className="card">{item.brief ?? item.note}</p>}
+      {found.map((c) => (
         <section key={c.id} className="card !gap-1">
-          <p className="font-bold">SKU {formatSku(c.sku)}: changed back to {c.back_to}</p>
+          <p>Found earlier: <strong>SKU {formatSku(c.sku)}</strong></p>
           {c.back_note && <p className="muted break-words">“{c.back_note}”</p>}
         </section>
       ))}
       {(edit || picked === "new") && (
         // Starts over whenever which SKU, or what is saved for it, changes.
         <StockForm key={JSON.stringify([item.key, picked, edit, item.stock])} id={item.key} help={help} needsSku={needsSku} adding={skus.length > 0} cancel={cancel}
-          edit={edit} stock={edit ? skuStock(item.stock!, edit.sku) : skus.length || !item.stock ? undefined : skuStock(item.stock)} />
+          edit={edit} stock={edit ? skuStock(item.stock!, edit.sku) : !item.out || skus.length || !item.stock ? undefined : skuStock(item.stock)} />
       )}
       {!edit && !counting && picked !== "new" && <Link href={list} className="btn-light">Cancel</Link>}
       <p className="muted">The item stays on the list as out of stock until the on-hands are checked.</p>
