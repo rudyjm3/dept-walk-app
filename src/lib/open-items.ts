@@ -1,3 +1,4 @@
+import { onHands, type TrendFlag } from "./trends";
 import { aisleName } from "./desk";
 import { stripSkus, type StackSku, type Strip } from "./fixtures";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -88,6 +89,17 @@ export async function loadProducts(supabase: SupabaseClient, rows: FlagRow[]) {
   for (const w of (stacks.data ?? []) as unknown as (Holder & { id: string; stand: string; wing_stack_skus: StackSku[] })[])
     products.set(`stack:${w.id}`, { ...productsText(w.wing_stack_skus), ...(w.stand === "stack_out" && { kind: "Stack-out" }), live: isLive(w) });
   return products;
+}
+
+/** A department's open out of stock items, counted by SKU for correcting on-hands. */
+export async function loadOnHands(supabase: SupabaseClient, department: string) {
+  const rows = await allRows((from, to) => supabase.from("flags")
+    .select("spot_id, place, issues, sku, skus, created_at, open_since, fixed_at, spots!inner(kind, num, active, aisles!inner(label, department_id))")
+    .eq("spots.aisles.department_id", department).eq("spots.active", true).neq("place", AUDIT_PLACE)
+    .is("fixed_at", null).contains("issues", ["Out of stock"]).order("id").range(from, to));
+  const out = rows as unknown as (TrendFlag & { place: string })[];
+  const products = await loadProducts(supabase, out as unknown as FlagRow[]);
+  return onHands(out.map((f) => ({ ...f, holds: products.get(f.place)?.own })));
 }
 
 /** Open items as the maps mark them. A note for a whole aisle has no bay to mark. */

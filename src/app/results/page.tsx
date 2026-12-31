@@ -1,5 +1,5 @@
 import { AssistCard } from "@/components/AssistCard";
-import { Link } from "@/components/Link";
+import { OnHandsCard } from "@/components/OnHandsCard";
 import { Tabs } from "@/components/Tabs";
 import { DepartmentSwitcher } from "@/components/DepartmentSwitcher";
 import { addDays, shortDate, today, workWeek } from "@/lib/dates";
@@ -7,10 +7,8 @@ import { allRows } from "@/lib/all-rows";
 import { getDepartments } from "@/lib/department";
 import { inPeriod, period, PERIODS } from "@/lib/periods";
 import { pageUser } from "@/lib/supabase/server";
-import { AUDIT_PLACE, loadProducts, type FlagRow } from "@/lib/open-items";
-import { issueName } from "@/lib/tags";
-import { formatSku } from "@/lib/sku";
-import { onHands, repeatSpots, safetyBays, topProblems, type TrendFlag, type TrendWalk } from "@/lib/trends";
+import { AUDIT_PLACE, loadOnHands } from "@/lib/open-items";
+import { repeatSpots, safetyBays, topProblems, type TrendFlag, type TrendWalk } from "@/lib/trends";
 import type { AssocWeek, DeptWeek } from "@/lib/week-stats";
 
 export default async function Results({ searchParams }: PageProps<"/results">) {
@@ -32,7 +30,7 @@ export default async function Results({ searchParams }: PageProps<"/results">) {
     const [flagRows, walkRows, totals, rows, people] = await Promise.all([
       // Everything open now, and anything completed since the period before began.
       allRows((from, to) => supabase.from("flags")
-        .select("spot_id, place, issues, sku, skus, created_at, open_since, fixed_at, spots!inner(kind, num, active, aisles!inner(label, department_id))")
+        .select("spot_id, issues, created_at, open_since, fixed_at, spots!inner(kind, num, active, aisles!inner(label, department_id))")
         .eq("spots.aisles.department_id", department).eq("spots.active", true).neq("place", AUDIT_PLACE)
         .or(`fixed_at.is.null,fixed_at.gte.${range.previous.from}`).order("id").range(from, to)),
       allRows((from, to) => supabase.from("walks")
@@ -55,9 +53,7 @@ export default async function Results({ searchParams }: PageProps<"/results">) {
 
   const problems = topProblems(flags, range, range.previous);
   const unsafe = safetyBays(flags);
-  const out = flags.filter((f) => !f.fixed_at && f.issues.map(issueName).includes("Out of stock"));
-  const products = await loadProducts(supabase, out as unknown as FlagRow[]);
-  const stock = onHands(out.map((f) => ({ ...f, holds: products.get(f.place ?? "")?.own })));
+  const stock = current ? await loadOnHands(supabase, current.id) : { skus: [], unnamed: [] };
   const spots = repeatSpots(history, range.to);
   const walks = history.filter((w) => inPeriod(w.walked_on, range)).length;
 
@@ -78,27 +74,7 @@ export default async function Results({ searchParams }: PageProps<"/results">) {
           <p>{unsafe.join(", ")}</p>
         </section>
       )}
-      <section className="card">
-        <h2>On-hands to correct</h2>
-        {stock.skus.length === 0 && stock.unnamed.length === 0 ? <p className="muted">Nothing is marked out of stock.</p> : (
-          <>
-            <p className="text-lg font-bold"><span className="text-4xl">{stock.skus.length}</span> out of stock {stock.skus.length === 1 ? "SKU" : "SKUs"}</p>
-            {stock.unnamed.length > 0 && <p className="muted">No SKU saved: {stock.unnamed.join(", ")}</p>}
-            {stock.skus.length > 0 && (
-              <details>
-                <summary className="min-h-11 cursor-pointer py-2.5 font-semibold">Show SKUs</summary>
-                {stock.skus.map((k) => (
-                  <div key={k.sku} className="border-t border-line py-2">
-                    <p className="font-bold">{k.places.join(", ")}</p>
-                    <p>SKU {formatSku(k.sku)} {k.description}</p>
-                  </div>
-                ))}
-              </details>
-            )}
-            <Link href="/open" className="btn text-center">Go to open items</Link>
-          </>
-        )}
-      </section>
+      <OnHandsCard stock={stock} />
       <section className="card">
         <h2>Top problems</h2>
         {problems.length === 0 && <p className="muted">Nothing was open in this period.</p>}
