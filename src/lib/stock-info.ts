@@ -47,5 +47,7 @@ export function stockSkus(f: Flagged): FlagSku[] {
 export const skuStock = (f: Flagged, sku?: string): StockInfo => {
   const list = stockSkus(f);
   const found = list.find((k) => k.sku === sku) ?? list[0];
-  return found && hasOwnStock(found) ? ownStock(found) : wholeStock(f);
+  if (found && hasOwnStock(found)) return ownStock(found);
+  // Once any has its own, what the item says as a whole was said about that one, not this.
+  return list.some(hasOwnStock) ? NO_STOCK_INFO : wholeStock(f);
 };

@@ -21,5 +21,6 @@ describe("stock per SKU", () => {
     const own = { ...item, skus: [withOwnStock(item.skus[0], readStock("2027-01-05", "", "Mine")), item.skus[1]] };
     expect(skuStock(own, "123456")).toEqual({ due: "2027-01-05", noDue: false, comment: "Mine" });
     expect(stockSkus(own)[1].comment).toBeUndefined();
+    expect(skuStock({ ...own, stock_comment: "Mine" }, "654321")).toEqual({ due: "", noDue: false, comment: "" });
   });
 });

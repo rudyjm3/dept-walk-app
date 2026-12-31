@@ -11,11 +11,13 @@ import type { StockInfo } from "@/lib/stock-info";
 const LOOKUP = { findBarcode: findMyBarcode, findDescription: findMyDescription };
 
 /** What is out of stock, when more is due if that is known, and anything else to say. */
-export function StockForm({ id, help, needsSku, stock, edit, cancel }: {
+export function StockForm({ id, help, needsSku, adding, stock, edit, cancel }: {
   id: string;
   /** Came from the aisle they support, so go back to that list. */
   help: boolean;
   needsSku: boolean;
+  /** Adding to SKUs already listed, so it has to be named. */
+  adding?: boolean;
   stock?: StockInfo;
   /** The SKU being changed. Left out to say that something is out. */
   edit?: { sku: string; description: string };
@@ -38,9 +40,10 @@ export function StockForm({ id, help, needsSku, stock, edit, cancel }: {
         </>
       ) : (
         <>
-          <h2>Which item is out?</h2>
+          <h2>{adding ? "Which other item is out?" : "Which item is out?"}</h2>
+          {adding && <input type="hidden" name="adding" value="1" />}
           <ScanRow keep lookup={LOOKUP}>
-            <label className="field">SKU{!needsSku && " (only if it is not already listed)"}
+            <label className="field">SKU{!needsSku && !adding && " (only if it is not already listed)"}
               <input className="input" name="sku" data-scan="sku" inputMode="numeric" />
             </label>
             <label className="field">Description

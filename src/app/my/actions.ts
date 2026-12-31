@@ -70,6 +70,8 @@ export async function undoDone(form: FormData) {
 export async function saveNoStock(_: { error: string }, form: FormData) {
   const sku = parseSku(text(form, "sku"));
   if (sku === null) return { error: "A SKU is 6 or 10 digits." };
+  // With none, the date and comment would go for every SKU already listed.
+  if (!sku && text(form, "adding")) return { error: "Type or scan the SKU." };
   const due = text(form, "due");
   const noDue = !!text(form, "no_due");
   const result = await mine<string>("associate_no_stock", {

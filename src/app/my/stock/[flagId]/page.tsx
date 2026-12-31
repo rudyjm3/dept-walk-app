@@ -57,7 +57,7 @@ export default async function NoStock({ params, searchParams }: PageProps<"/my/s
       ) : item.note && <p className="card">{item.note}</p>}
       {(edit || picked === "new") && (
         // Starts over whenever which SKU, or what is saved for it, changes.
-        <StockForm key={JSON.stringify([item.key, picked, edit, item.stock])} id={item.key} help={help} needsSku={needsSku} cancel={cancel}
+        <StockForm key={JSON.stringify([item.key, picked, edit, item.stock])} id={item.key} help={help} needsSku={needsSku} adding={skus.length > 0} cancel={cancel}
           edit={edit} stock={edit ? skuStock(item.stock!, edit.sku) : skus.length || !item.stock ? undefined : skuStock(item.stock)} />
       )}
       {!edit && picked !== "new" && <Link href={list} className="btn-light">Cancel</Link>}
