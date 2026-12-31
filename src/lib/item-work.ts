@@ -6,7 +6,7 @@ import { hasOwnStock, readStock, stockRow, stockSaid, stockSkus, withOwnStock, t
 import { issueName } from "./tags";
 import { dropEmptyWalk } from "./day-walk";
 import { AUDIT_PLACE } from "./open-items";
-import { AUDIT_FIELDS, FLAG_FIELDS, restorable, type Removed } from "./removed";
+import { AUDIT_FIELDS, FLAG_FIELDS, ONHANDS_FIELDS, restorable, type Removed } from "./removed";
 
 /** What a button on an open item gets back: when it was done, by the server's clock, or what went wrong. */
 export type ItemResult = { error: string } | { at: number; removed?: Removed };
@@ -43,18 +43,21 @@ export async function deleteItem(supabase: SupabaseClient, id: string): Promise<
       if ((await supabase.from("tag_audits").delete().eq("spot_id", flag.spot_id).eq("week_start", audit.week_start as string)).error) return failed;
     }
   }
-  if ((await supabase.from("flags").delete().eq("id", id)).error) {
+  // Its on-hands history goes with the item, so Undo needs it back.
+  const changes = await supabase.from("onhands_changes").select(ONHANDS_FIELDS).eq("flag_id", id);
+  if ((changes.error) || (await supabase.from("flags").delete().eq("id", id)).error) {
     if (audit) await supabase.from("tag_audits").insert(audit);
     return failed;
   }
   if (/^(shelf|strip|stack):/.test(flag.place)) await dropEmptyWalk(supabase, flag.spot_id, flag.created_at);
   // What the mark had taken over from a walk was no mistake: it goes back to being that walk's item.
   if (flag.absorbed?.length) await giveBack(supabase, flag.spot_id, flag.absorbed);
-  return done({ flag: data as unknown as Record<string, unknown>, ...(audit && { audit }) });
+  const onhands = changes.data as unknown as Record<string, unknown>[];
+  return done({ flag: data as unknown as Record<string, unknown>, ...(audit && { audit }), ...(onhands.length && { onhands }) });
 }
 
 export async function restoreItem(supabase: SupabaseClient, removed: Removed): Promise<ItemResult> {
-  const { flag, audit } = restorable(removed);
+  const { flag, audit, onhands } = restorable(removed);
   const spot = await spotNow(supabase, String(flag.place), String(flag.spot_id));
   if (!spot) return { error: REMOVED };
   flag.spot_id = spot;
@@ -62,6 +65,7 @@ export async function restoreItem(supabase: SupabaseClient, removed: Removed): P
   const again = { error: "It is not all back yet. Tap Undo again." };
   const { error } = await supabase.from("flags").upsert(flag, { onConflict: "id", ignoreDuplicates: true });
   if (error) return { error: error.code === "23505" ? "The same thing is already open there." : "Could not bring it back. Tap Undo again." };
+  if (onhands && (await supabase.from("onhands_changes").upsert(onhands, { onConflict: "id", ignoreDuplicates: true })).error) return again;
   if (audit && (await supabase.from("tag_audits").upsert(audit, { onConflict: "spot_id,week_start", ignoreDuplicates: true })).error) return again;
   if ((flag.absorbed as Absorbed[] | undefined)?.length) await coverWalkItems(supabase, String(flag.spot_id), String(flag.place), flag.issues as string[]);
   // A mark in bay view belongs to that day's walk, which went too if this was all it held.
@@ -181,7 +185,9 @@ export async function noStock(supabase: SupabaseClient, id: string, rawSku: unkn
   if (sku === null) return { error: "A SKU is 6 or 10 digits." };
   // A clip strip or wing stack already says what it holds.
   if (!sku && !/^(strip|stack):|^walk:(clip_strips|wing_stacks)$/.test(f.place)) return { error: "Type or scan the SKU." };
-  const issues = [...new Set([...(f.issues as string[]).map(issueName).filter((i) => i !== "Needs pack down"), "Out of stock"])];
+  // Naming the SKU turns a pack down into out of stock. One already out keeps a pack down it also has.
+  const named = (f.issues as string[]).map(issueName);
+  const issues = [...new Set([...named.filter((i) => i !== "Needs pack down" || named.includes("Out of stock")), "Out of stock"])];
   const had = stockSkus(f);
   const added = !sku || had.some((k) => k.sku === sku) ? had : [...had, { sku, description: "" }].slice(0, 20);
   // What was said goes with the SKU typed, or with all of them when none was.

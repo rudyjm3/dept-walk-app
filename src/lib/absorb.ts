@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { issueName } from "./tags";
 
-type Found = { id: string; place: string; issues: string[]; note: string; created_at: string; open_since: string | null };
+type Found = { id: string; place: string; issues: string[]; note: string; created_at: string; open_since: string | null; onhands_changes?: { status: string }[] };
 
 /** "Clip strip" on its own says no more than that something is wrong with it, which any exact problem covers. */
 const isPlain = (issue: string) => ["Clip strip", "Wing stack"].includes(issueName(issue));
@@ -33,11 +33,12 @@ export function splitAbsorbed(absorbed: Absorbed[], issues: string[]) {
  */
 export async function absorbWalkItems(supabase: SupabaseClient, flag: string, spot: string, place: string, issues: string[]) {
   const [{ data }, { data: mine }] = await Promise.all([
-    supabase.from("flags").select("id, place, issues, note, created_at, open_since").eq("spot_id", spot).like("place", "walk:%").is("fixed_at", null),
+    supabase.from("flags").select("id, place, issues, note, created_at, open_since, onhands_changes(status)").eq("spot_id", spot).like("place", "walk:%").is("fixed_at", null),
     supabase.from("flags").select("note, created_at, absorbed").eq("id", flag).maybeSingle(),
   ]);
   if (!mine) return;
-  const items = (data ?? []) as Found[];
+  // One with an on-hands change still to check stays as it is, or the change would go with it.
+  const items = ((data ?? []) as Found[]).filter((f) => !f.onhands_changes?.some((c) => c.status === "pending"));
   const { kept, given } = splitAbsorbed((mine.absorbed ?? []) as Absorbed[], issues);
   const taken = items.map((f) => ({ f, left: leftOver(f, place, issues) })).filter(({ f, left }) => left.length < f.issues.length);
   if (!taken.length && !given.length) return;
