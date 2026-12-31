@@ -89,7 +89,6 @@ export async function changeBack(supabase: SupabaseClient, id: string, change: s
   const f = await openFlag(supabase, id);
   const was = f?.onhands_changes.find((c) => c.id === change && c.status === "pending");
   if (!f || !was) return CHANGED;
-  // The SKU comes off first, so a failure leaves the change still there to try again.
   // Each one left keeps what it showed, which may have come from the one going.
   const skus = stockSkus(f).filter((k) => k.sku !== was.sku).map((k) => withOwnStock(k, skuStock(f, k.sku)));
   const issues = packDown ? [...new Set([...f.issues, "Needs pack down"])] : f.issues;
@@ -97,5 +96,10 @@ export async function changeBack(supabase: SupabaseClient, id: string, change: s
   if (taken.error) return FAILED;
   const { error } = await supabase.from("onhands_changes")
     .update({ status: "changed_back", back_to: to, back_note: note.slice(0, 500), reviewed_at: new Date().toISOString() }).eq("id", change);
-  return error ? FAILED : settle(supabase, id);
+  if (error) {
+    // The SKU goes back on, so the change is still there to try again.
+    await supabase.from("flags").update({ skus: f.skus, sku: f.sku, issues: f.issues }).eq("id", id);
+    return FAILED;
+  }
+  return settle(supabase, id);
 }

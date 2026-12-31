@@ -136,6 +136,8 @@ begin
       update public.flags set skus = v_skus, sku = coalesce(v_skus->0->>'sku', ''),
         stock_due = v_due, stock_no_due = coalesce(p_no_due, false), stock_comment = v_comment
       where id = v_other.id;
+      -- Its on-hands history goes with it.
+      update public.onhands_changes set flag_id = v_other.id where flag_id = f.id;
       delete from public.flags where id = f.id;
       return 'ok';
     end if;

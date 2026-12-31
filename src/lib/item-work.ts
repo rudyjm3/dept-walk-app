@@ -207,6 +207,8 @@ export async function noStock(supabase: SupabaseClient, id: string, rawSku: unkn
         ...skus.filter((k) => !kept.some((o) => o.sku === k.sku)),
       ].slice(0, 20);
       if ((await supabase.from("flags").update({ skus: both, sku: both[0]?.sku ?? "", ...said }).eq("id", other.id)).error) return failed;
+      // Its on-hands history goes with it.
+      if ((await supabase.from("onhands_changes").update({ flag_id: other.id }).eq("flag_id", id)).error) return failed;
       return (await supabase.from("flags").delete().eq("id", id)).error ? failed : done();
     }
     return (await supabase.from("flags").update({ ...row, place: "walk:out_of_stock" }).eq("id", id)).error ? failed : done();
