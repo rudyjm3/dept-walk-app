@@ -2,12 +2,13 @@ import { DepartmentSwitcher } from "@/components/DepartmentSwitcher";
 import { Icon } from "@/components/Icon";
 import { Link } from "@/components/Link";
 import { MiniAisle } from "@/components/MiniAisle";
+import { OnHandsCard } from "@/components/OnHandsCard";
 import { ProgressTile } from "@/components/ProgressTile";
 import { shortDate, today, workWeek, lastMonth, monthName } from "@/lib/dates";
 import { inAisle, isDesk } from "@/lib/desk";
 import { getDepartments } from "@/lib/department";
 import { loadAudit } from "@/lib/audit-data";
-import { loadAuditItems, loadOpenItems, mapFlags, type OpenItem } from "@/lib/open-items";
+import { loadAuditItems, loadOnHands, loadOpenItems, mapFlags, type OpenItem } from "@/lib/open-items";
 import { sortAisles, sortSpots, type Spot } from "@/lib/spots";
 import { pageUser } from "@/lib/supabase/server";
 import { walkDue, walkedThisWeek } from "@/lib/week-walks";
@@ -24,10 +25,11 @@ export default async function Dashboard() {
   let items: OpenItem[] = [];
   let audit: Awaited<ReturnType<typeof loadAudit>> = [];
   let tagProblems = 0;
+  let stock: Awaited<ReturnType<typeof loadOnHands>> = { skus: [], unnamed: [] };
   let reviewed = new Set<string>();
   let walked = new Set<string>();
   if (current) {
-    const [aisleRows, openItems, walks, marks, tags, reviews] = await Promise.all([
+    const [aisleRows, openItems, walks, marks, tags, reviews, outOfStock] = await Promise.all([
       supabase.from("aisles")
         .select("id, label, layout, odd_start, even_start, spots(id, kind, num, overhead_shelves, selling_shelves, other_department)")
         .eq("department_id", current.id).eq("active", true).eq("spots.active", true).eq("spots.kind", "bay"),
@@ -36,11 +38,13 @@ export default async function Dashboard() {
       loadAudit(supabase, current.id, workWeek(now).start),
       loadAuditItems(supabase, current.id),
       supabase.from("sales_reviews").select("aisle_id").eq("kind", "monthly").eq("period_start", month),
+      loadOnHands(supabase, current.id),
     ]);
     const failed = aisleRows.error ?? reviews.error;
     if (failed) throw new Error(failed.message);
     aisles = sortAisles((aisleRows.data ?? []) as unknown as Row[]);
     items = openItems;
+    stock = outOfStock;
     walked = walks;
     audit = marks;
     tagProblems = tags.length;
@@ -94,6 +98,7 @@ export default async function Dashboard() {
               <Icon name="right" size={20} />
             </Link>
           )}
+          <OnHandsCard stock={stock} />
           <div className="flex gap-3">
             {audit.length > 0 && (
               <ProgressTile href="/audit" title="Bear tag audit" done={audited} total={audit.length}

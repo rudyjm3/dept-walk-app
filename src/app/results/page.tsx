@@ -1,4 +1,5 @@
 import { AssistCard } from "@/components/AssistCard";
+import { OnHandsCard } from "@/components/OnHandsCard";
 import { Tabs } from "@/components/Tabs";
 import { DepartmentSwitcher } from "@/components/DepartmentSwitcher";
 import { addDays, shortDate, today, workWeek } from "@/lib/dates";
@@ -6,7 +7,7 @@ import { allRows } from "@/lib/all-rows";
 import { getDepartments } from "@/lib/department";
 import { inPeriod, period, PERIODS } from "@/lib/periods";
 import { pageUser } from "@/lib/supabase/server";
-import { AUDIT_PLACE } from "@/lib/open-items";
+import { AUDIT_PLACE, loadOnHands } from "@/lib/open-items";
 import { repeatSpots, safetyBays, topProblems, type TrendFlag, type TrendWalk } from "@/lib/trends";
 import type { AssocWeek, DeptWeek } from "@/lib/week-stats";
 
@@ -52,6 +53,7 @@ export default async function Results({ searchParams }: PageProps<"/results">) {
 
   const problems = topProblems(flags, range, range.previous);
   const unsafe = safetyBays(flags);
+  const stock = current ? await loadOnHands(supabase, current.id) : { skus: [], unnamed: [] };
   const spots = repeatSpots(history, range.to);
   const walks = history.filter((w) => inPeriod(w.walked_on, range)).length;
 
@@ -72,6 +74,7 @@ export default async function Results({ searchParams }: PageProps<"/results">) {
           <p>{unsafe.join(", ")}</p>
         </section>
       )}
+      <OnHandsCard stock={stock} />
       <section className="card">
         <h2>Top problems</h2>
         {problems.length === 0 && <p className="muted">Nothing was open in this period.</p>}
