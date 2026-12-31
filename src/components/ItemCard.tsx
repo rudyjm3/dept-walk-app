@@ -2,17 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { handledItem, setHandled, type Handled } from "@/lib/handled";
 import type { ItemResult } from "@/lib/item-work";
 import type { Removed } from "@/lib/removed";
 import { Icon } from "./Icon";
 import { Link } from "./Link";
 import { ScanRow } from "./ScanRow";
 import { SAVED_EVENT } from "./Toast";
-
-type Handled = { text: string; at: number; removed?: Removed };
-
-// Kept while the app is open, so going back to a list does not offer something already done.
-const handled = new Map<string, Handled>();
 
 /** Asked of the server directly rather than as a form action, which would redraw the list and take the item away. */
 async function ask(body: { do: "finish" | "undo" | "delete" | "restore" | "nostock"; id: string; sku?: string; by?: "associate" | "me"; removed?: Removed }): Promise<ItemResult> {
@@ -46,7 +42,7 @@ export function ItemCard({ id, loaded, edit, label, tags = [], post = false, chi
   /** Left out where there is nothing more to edit than what is on the screen. */
   edit?: string; label: string; children: ReactNode;
 }) {
-  const [state, setState] = useState<Handled | null>(() => (id && handled.get(id)) || null);
+  const [state, setState] = useState<Handled | null>(() => (id ? handledItem(id) : null));
   const [error, setError] = useState("");
   const [busy, start] = useTransition();
   const done = state && state.at > loaded ? state : null;
@@ -69,7 +65,7 @@ export function ItemCard({ id, loaded, edit, label, tags = [], post = false, chi
     const result = await ask({ ...body, id: id! });
     if ("error" in result) return setError(result.error);
     const next = text ? { text, at: result.at, removed: result.removed } : null;
-    if (next) handled.set(id!, next); else handled.delete(id!);
+    setHandled(id!, next);
     setState(next);
     window.dispatchEvent(new Event(SAVED_EVENT));
   });

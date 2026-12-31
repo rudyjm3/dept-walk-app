@@ -1,5 +1,5 @@
 import { Link } from "@/components/Link";
-import { Fragment } from "react";
+import { Fragment, type MouseEvent } from "react";
 import type { Flag, Stack, Strip, WingType } from "@/lib/fixtures";
 import { levelName, levels, WHOLE, ZONES } from "@/lib/issues";
 import type { Spot } from "@/lib/spots";
@@ -11,15 +11,19 @@ type Props = {
   stacks: Stack[];
   types: WingType[];
   flags: Pick<Flag, "place" | "issues">[];
-  selected: string;
+  /** The picked shelf spots, or the one clip strip or wing stack being looked at. */
+  selected: string[];
+  onPick: (place: string) => void;
+  /** A clip strip or wing stack was tapped, even the one already open. */
+  onFixture: (e: MouseEvent) => void;
   /** Which side the front of the aisle is on as you face this bay. */
   front: "left" | "right";
 };
 
-export function BayDiagram({ spot, strips, stacks, types, flags, selected, front }: Props) {
+export function BayDiagram({ spot, strips, stacks, types, flags, selected, front, onPick, onFixture }: Props) {
   const href = (place: string) => `/bays/${spot.id}?place=${encodeURIComponent(place)}`;
   const open = (place: string) => flags.find((f) => f.place === place);
-  const ring = (place: string) => (selected === place ? "outline outline-[3px] outline-offset-2 outline-ink" : "");
+  const ring = (place: string) => (selected.includes(place) ? "outline outline-[3px] outline-offset-2 outline-ink" : "");
 
   const rows = levels(spot.overhead_shelves, spot.selling_shelves);
   // Clip strips hang by the top selling shelf, below the overheads; wing stacks sit at the floor.
@@ -32,12 +36,12 @@ export function BayDiagram({ spot, strips, stacks, types, flags, selected, front
     return (
       <div className="flex flex-col items-center justify-end gap-1 pb-1">
         {onPost.map((strip) => (
-          <Link key={strip.id} scroll={false} href={href(`strip:${strip.id}`)} aria-label={`Clip strip on the ${which} post`} className={`rounded-full ${ring(`strip:${strip.id}`)}`}>
+          <Link key={strip.id} scroll={false} onClick={onFixture} href={href(`strip:${strip.id}`)} aria-label={`Clip strip on the ${which} post`} className={`rounded-full ${ring(`strip:${strip.id}`)}`}>
             <StripMark strip={strip} types={types} flagged={!!open(`strip:${strip.id}`)} size={40} />
           </Link>
         ))}
         {standing.map((stack) => (
-          <Link key={stack.id} scroll={false} href={href(`stack:${stack.id}`)} aria-label="Wing stack" className={`rounded ${ring(`stack:${stack.id}`)}`}>
+          <Link key={stack.id} scroll={false} onClick={onFixture} href={href(`stack:${stack.id}`)} aria-label="Wing stack" className={`rounded ${ring(`stack:${stack.id}`)}`}>
             <StackBox front={front} type={types.find((t) => t.id === stack.type_id)} code={stack.map_code}
               department={stack.wing_stack_skus.find((k) => k.other_department)?.other_department ?? ""}
               flagged={!!open(`stack:${stack.id}`)} />
@@ -51,12 +55,13 @@ export function BayDiagram({ spot, strips, stacks, types, flags, selected, front
     const place = `shelf:${level}:${WHOLE}`;
     const flag = open(place);
     const label = level.startsWith("oh") ? "Whole overhead" : "Whole shelf";
+    const picked = selected.includes(place);
     return (
-      <Link scroll={false} href={href(place)} aria-current={selected === place ? "true" : undefined}
+      <button type="button" onClick={() => onPick(place)} aria-pressed={picked}
         aria-label={`${levelName(level)}, ${label.toLowerCase()}${flag ? `, ${flag.issues.join(", ")}` : ""}`}
-        className={`flex min-h-9 items-center rounded-md border px-3 text-xs font-bold ${flag ? "border-amber bg-amber text-ink" : "border-edge bg-white text-ink"}`}>
-        {label}
-      </Link>
+        className={`flex min-h-9 cursor-pointer items-center rounded-md border px-3 text-xs font-bold ${picked ? "border-ink bg-ink text-white" : flag ? "border-amber bg-amber text-ink" : "border-edge bg-white text-ink"}`}>
+        {picked ? `✓ ${label}` : label}
+      </button>
     );
   };
 
@@ -80,13 +85,16 @@ export function BayDiagram({ spot, strips, stacks, types, flags, selected, front
                 // A spot shows its own mark, or else the one on its whole shelf.
                 const flag = open(place) ?? open(whole);
                 const safety = flag?.issues.includes("Safety issue");
+                const all = selected.includes(whole);
+                const picked = all || selected.includes(place);
+                const words = flag ? (safety ? "Safety" : "Flag") + (flag.issues.length > 1 ? ` ${flag.issues.length}` : "") : "";
                 return (
-                  <Link key={zone} scroll={false} href={href(place)}
+                  <button key={zone} type="button" onClick={() => onPick(place)} aria-pressed={picked}
                     aria-label={`${levelName(level)}, ${zone}${flag ? `, ${flag.issues.join(", ")}` : ""}`}
-                    className={`flex min-h-11 items-center justify-center rounded-md border text-xs font-bold ${safety ? "text-white" : "text-ink"} ${selected === whole ? "border-2 border-ink" : "border-line"} ${level.startsWith("oh") ? "min-h-14" : ""} ${ring(place)}`}
-                    style={{ background: flag ? (safety ? "#c0271f" : "#f5b301") : level.startsWith("oh") ? "#dfe8f1" : "#e9eef3" }}>
-                    {flag ? (safety ? "Safety" : "Flag") + (flag.issues.length > 1 ? ` ${flag.issues.length}` : "") : ""}
-                  </Link>
+                    className={`flex min-h-11 cursor-pointer items-center justify-center rounded-md border text-xs font-bold ${safety ? "text-white" : "text-ink"} ${picked ? "border-2 border-ink" : "border-line"} ${level.startsWith("oh") ? "min-h-14" : ""} ${ring(place)}`}
+                    style={{ background: flag ? (safety ? "#c0271f" : "#f5b301") : picked ? "#bcd2f5" : level.startsWith("oh") ? "#dfe8f1" : "#e9eef3" }}>
+                    {picked ? `✓ ${words}` : words}
+                  </button>
                 );
               })}
             </div>

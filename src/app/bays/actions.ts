@@ -6,10 +6,11 @@ import { startDayWalk } from "@/lib/day-walk";
 import { DEFAULT_TYPES } from "@/lib/fixtures";
 import { backTo, fail, text } from "@/lib/form";
 import { absorbWalkItems } from "@/lib/absorb";
-import { issuesFor } from "@/lib/issues";
+import { issuesFor, levelName, zoneName } from "@/lib/issues";
+import { mergeMark } from "@/lib/spot-pick";
 import { issueName } from "@/lib/tags";
 import { rememberBarcodes } from "@/lib/barcode-memory";
-import { parseSku } from "@/lib/sku";
+import { flagSkus, parseSku } from "@/lib/sku";
 import { flash } from "@/lib/flash";
 import { requireUser } from "@/lib/supabase/server";
 
@@ -54,6 +55,76 @@ export async function saveFlag(form: FormData) {
   const remembered = await rememberBarcodes(supabase, products.map((k) => ({ ...k, sku: k.sku ?? "" })));
   await flash(`${id ? "Flag updated." : "Flag saved."}${remembered}`);
   redirect(path);
+}
+
+/**
+ * Saves the same tags on every picked shelf spot. One spot on its own is edited: what is sent replaces
+ * what was there. With several, each keeps what it already had and gets these added.
+ */
+export async function saveSpots(form: FormData) {
+  const supabase = await requireUser();
+  const spot = text(form, "spot");
+  const path = `/bays/${spot}`;
+  const places = [...new Set(form.getAll("place").map(String))].filter((p) => {
+    const [kind, level, zone] = p.split(":");
+    return kind === "shelf" && !!zoneName(level, zone);
+  });
+  if (!places.length) fail(path, "Pick at least one spot.");
+
+  const { data, error: readError } = await supabase.from("flags").select("id, place, issues, sku, skus, note")
+    .eq("spot_id", spot).in("place", places).is("fixed_at", null);
+  if (readError) fail(path, "The flags did not save. Try again.");
+  const open = new Map((data ?? []).map((f) => [f.place as string, f]));
+
+  const products = form.getAll("sku").map((value, i) => ({
+    sku: parseSku(String(value)), description: String(form.getAll("description")[i] ?? "").trim().slice(0, 120), barcode: String(form.getAll("barcode")[i] ?? ""),
+  })).filter((k) => k.sku !== "" || k.description).slice(0, 20);
+  if (products.some((k) => k.sku === null)) fail(path, "A SKU is 6 or 10 digits.");
+  const skus = products.map((k) => ({ sku: k.sku ?? "", description: k.description }));
+  const note = text(form, "note").slice(0, 1000);
+  const replace = places.length === 1;
+
+  const marks = places.map((place) => {
+    const was = open.get(place);
+    const offered = issuesFor(place);
+    // An older item may have a problem that is no longer offered for a new one.
+    const allowed = [...offered, ...((was?.issues ?? []) as string[]).map(issueName)];
+    const issues = form.getAll(place.startsWith("shelf:oh") ? "issue_oh" : "issue_s").map(String).filter((i) => allowed.includes(i));
+    return { place, was, issues };
+  });
+  if (marks.some((m) => !m.issues.length)) fail(path, replace ? "Pick at least one problem, or tap Fixed." : "Pick at least one problem for the spots you picked.");
+  if (marks.some((m) => m.issues.includes("Out of stock")) && !products.some((k) => k.sku)) fail(path, "Add the SKU that is out of stock.");
+
+  // Worked out for every spot before any is written, so one that is full saves nothing.
+  const writes = marks.map(({ place, was, issues }) => {
+    const next = replace || !was
+      ? { issues, skus, note }
+      : mergeMark({ issues: was.issues, skus: flagSkus(was), note: was.note }, { issues, skus, note });
+    if (next.skus.length > 20 || next.note.length > 1000) {
+      const [, level, zone] = place.split(":");
+      fail(path, `${levelName(level)}, ${zoneName(level, zone)} has no room for more ${next.skus.length > 20 ? "SKUs" : "note"}. Nothing was saved.`);
+    }
+    return { place, was, next };
+  });
+
+  let done = 0;
+  // One at a time: each may take over part of the same walk item.
+  for (const { place, was, next } of writes) {
+    const row = { issues: next.issues, sku: next.skus[0]?.sku ?? "", skus: next.skus, note: next.note };
+    const { data: saved, error } = await (was
+      ? supabase.from("flags").update(row).eq("id", was.id)
+      : supabase.from("flags").insert({ ...row, spot_id: spot, place })).select("id, spot_id").maybeSingle();
+    if (error || !saved) break;
+    if (!was) await startDayWalk(supabase, spot);
+    await absorbWalkItems(supabase, saved.id, saved.spot_id, place, next.issues);
+    done++;
+  }
+  if (done < marks.length) fail(path, done ? `Only ${done} of ${marks.length} saved. Pick the others again.` : "The flag did not save. Try again.");
+  const remembered = await rememberBarcodes(supabase, products.map((k) => ({ ...k, sku: k.sku ?? "" })));
+  const head = marks.length > 1 ? `${marks.length} spots saved.` : marks[0].was ? "Flag updated." : "Flag saved.";
+  await flash(`${head}${remembered}`);
+  // A new address each time, so the page comes back with nothing picked.
+  redirect(`${path}?saved=${Date.now()}`);
 }
 
 export async function fixFlag(form: FormData) {
