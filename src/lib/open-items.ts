@@ -1,4 +1,4 @@
-import type { StockInfo } from "./stock-info";
+import { hasOwnStock, ownStock, stockWords } from "./stock-info";
 import { onHands, type TrendFlag } from "./trends";
 import { aisleName } from "./desk";
 import { stripSkus, type StackSku, type Strip } from "./fixtures";
@@ -36,7 +36,7 @@ export type OpenItem = {
   /** The spot on the bay, for a bay view mark that can be opened and changed. */
   edit?: string;
   /** What was said about something out of stock, to start its form from. */
-  stock?: StockInfo;
+  stock?: Pick<FlagRow, "sku" | "skus" | "stock_due" | "stock_no_due" | "stock_comment">;
   /** Which bay or cap, for putting items in bay order. Missing for a walk note with no bay. */
   kind?: SpotKind;
   num?: number;
@@ -48,14 +48,14 @@ export type FlagRow = {
   stock_due?: string | null; stock_no_due?: boolean; stock_comment?: string;
 };
 
-export const stockOf = (f: Pick<FlagRow, "stock_due" | "stock_no_due" | "stock_comment">): StockInfo =>
-  ({ due: f.stock_due ?? "", noDue: !!f.stock_no_due, comment: f.stock_comment ?? "" });
-
-/** What was said about something out of stock: when more is due, and any comment. */
-export const stockText = (f: Pick<FlagRow, "issues" | "stock_due" | "stock_no_due" | "stock_comment">) =>
-  f.issues.map(issueName).includes("Out of stock")
-    ? [f.stock_due && `More due ${dayName(f.stock_due)}`, f.stock_no_due && "No due date for more", f.stock_comment && `“${f.stock_comment}”`].filter(Boolean).join(" · ")
+/** What was said about the whole item being out of stock. Nothing once each SKU has its own, shown with it. */
+export const stockText = (f: Pick<FlagRow, "issues" | "skus" | "stock_due" | "stock_no_due" | "stock_comment">) =>
+  f.issues.map(issueName).includes("Out of stock") && !f.skus?.some(hasOwnStock)
+    ? stockWords({ due: f.stock_due ?? "", noDue: !!f.stock_no_due, comment: f.stock_comment ?? "" })
     : "";
+
+/** A SKU with what was said about it being out. */
+export const skuLine = (k: FlagSku) => [skuText(k), hasOwnStock(k) ? stockWords(ownStock(k)) : ""].filter(Boolean).join(" · ");
 type CheckRow = { check_key: string; status: string; note: string; note_open?: boolean; walk_check_spots: { spot_id: string }[] };
 export type AisleWalks = { id: string; label: string; walks: { walked_on?: string; walk_checks: CheckRow[] }[] };
 
@@ -146,10 +146,10 @@ export function fromFlag(f: FlagRow, product: Product = { text: "", skus: [] }):
     kind: f.spots.kind, num: f.spots.num,
     where: spotCode(aisles.label, f.spots.kind, f.spots.num),
     what: place ? `${tags.join(", ")} (${place})` : tags.join(", "),
-    note: [product.text, ...flagSkus(f).filter((k) => !product.skus.includes(k.sku)).map(skuText), f.note, stockText(f)].filter(Boolean).join(" · "),
+    note: [product.text, ...flagSkus(f).filter((k) => !product.skus.includes(k.sku) || hasOwnStock(k)).map(skuLine), f.note, stockText(f)].filter(Boolean).join(" · "),
     ...(/^(shelf|strip|stack):/.test(f.place) && { edit: f.place }),
     ...(f.place === AUDIT_PLACE && { href: `/audit?aisle=${aisles.id}&spot=${f.spots.id}` }),
-    ...(tags.includes("Out of stock") && { stock: stockOf(f) }),
+    ...(tags.includes("Out of stock") && { stock: { sku: f.sku, skus: f.skus, stock_due: f.stock_due, stock_no_due: f.stock_no_due, stock_comment: f.stock_comment } }),
     safety: isSafety(f),
   };
 }

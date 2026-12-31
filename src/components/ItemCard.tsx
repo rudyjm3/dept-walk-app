@@ -9,11 +9,12 @@ import { Icon } from "./Icon";
 import { Link } from "./Link";
 import { ScanRow } from "./ScanRow";
 import { StockFields } from "./StockFields";
-import type { StockInfo } from "@/lib/stock-info";
+import { skuStock, stockSkus } from "@/lib/stock-info";
+import { formatSku, type FlagSku } from "@/lib/sku";
 import { SAVED_EVENT } from "./Toast";
 
 /** Asked of the server directly rather than as a form action, which would redraw the list and take the item away. */
-async function ask(body: { do: "finish" | "undo" | "delete" | "restore" | "nostock" | "stock"; id: string; sku?: string; due?: string; noDue?: boolean; comment?: string; by?: "associate" | "me"; removed?: Removed }): Promise<ItemResult> {
+async function ask(body: { do: "finish" | "undo" | "delete" | "restore" | "nostock" | "stock"; id: string; sku?: string; due?: string; noDue?: boolean; comment?: string; rows?: Record<string, unknown>[]; by?: "associate" | "me"; removed?: Removed }): Promise<ItemResult> {
   try {
     const response = await fetch("/api/items", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(12_000),
@@ -34,7 +35,7 @@ async function ask(body: { do: "finish" | "undo" | "delete" | "restore" | "nosto
  */
 export function ItemCard({ id, loaded, edit, label, tags = [], post = false, stock, children }: {
   /** What was said about something out of stock. */
-  stock?: StockInfo;
+  stock?: { sku?: string; skus?: FlagSku[]; stock_due?: string | null; stock_no_due?: boolean; stock_comment?: string };
   /** The issue names, which say whether there is stock to deal with. */
   tags?: string[];
   /** A clip strip or wing stack, which already says what it holds. */
@@ -55,10 +56,11 @@ export function ItemCard({ id, loaded, edit, label, tags = [], post = false, sto
   const sku = useRef<HTMLInputElement>(null);
   const out = tags.includes("Out of stock");
   const panel = useRef<HTMLDivElement>(null);
-  const said = () => {
-    const field = (name: string) => panel.current?.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[name=${name}]`);
+  const said = (suffix = "") => {
+    const field = (name: string) => panel.current?.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[name="${name}${suffix}"]`);
     return { due: field("due")?.value ?? "", noDue: !!(field("no_due") as HTMLInputElement | null)?.checked, comment: field("comment")?.value ?? "" };
   };
+  const skus = stock ? stockSkus(stock) : [];
 
   const outOfStock = () => start(async () => {
     setError("");
@@ -71,7 +73,8 @@ export function ItemCard({ id, loaded, edit, label, tags = [], post = false, sto
 
   const change = () => start(async () => {
     setError("");
-    const result = await ask({ do: "stock", id: id!, ...said() });
+    const rows = skus.length ? skus.map((k, i) => ({ sku: k.sku, ...said(`_${i}`) })) : [{ sku: "", ...said() }];
+    const result = await ask({ do: "stock", id: id!, rows });
     if ("error" in result) return setError(result.error);
     setAsking(false);
     window.dispatchEvent(new Event(SAVED_EVENT));
@@ -121,7 +124,7 @@ export function ItemCard({ id, loaded, edit, label, tags = [], post = false, sto
                 <label className="field">{post ? "SKU, if only one item is out" : "SKU"}<input ref={sku} className="input" data-scan="sku" inputMode="numeric" autoComplete="off" /></label>
               </ScanRow>
               <StockFields />
-              <div className="grid grid-cols-[1.5fr_1fr] gap-2">
+              <div className="grid grid-cols-[2fr_1fr] gap-2">
                 <button type="button" className="btn" disabled={busy} onClick={outOfStock}>{busy ? "Saving…" : "Save as out of stock"}</button>
                 <button type="button" className={button} onClick={() => setAsking(false)}>Cancel</button>
               </div>
@@ -129,8 +132,14 @@ export function ItemCard({ id, loaded, edit, label, tags = [], post = false, sto
           ) : <button type="button" className={button} disabled={busy} onClick={() => setAsking(true)}>No stock</button>)}
           {out && (asking ? (
             <div ref={panel} className="flex flex-col gap-2 rounded-lg bg-ground p-3">
-              <StockFields stock={stock} />
-              <div className="grid grid-cols-[1.5fr_1fr] gap-2">
+              {skus.length === 0 ? <StockFields stock={stock && skuStock(stock)} /> : skus.map((k, i) => (
+                <fieldset key={k.sku || i} className="flex min-w-0 flex-col gap-2 border-t border-line pt-3 first:border-t-0 first:pt-0">
+                  <legend className="sr-only">{k.sku ? `SKU ${formatSku(k.sku)}` : k.description}</legend>
+                  <p aria-hidden className="font-bold">{k.sku && `SKU ${formatSku(k.sku)}`} {k.description}</p>
+                  <StockFields suffix={`_${i}`} stock={skuStock(stock!, k.sku)} />
+                </fieldset>
+              ))}
+              <div className="grid grid-cols-[2fr_1fr] gap-2">
                 <button type="button" className="btn" disabled={busy} onClick={change}>{busy ? "Saving…" : "Save"}</button>
                 <button type="button" className={button} onClick={() => setAsking(false)}>Cancel</button>
               </div>

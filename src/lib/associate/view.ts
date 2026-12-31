@@ -18,8 +18,6 @@ export type Data = {
 export type MyItem = OpenItem & {
   /** Out of stock: it waits for the supervisor to correct the on-hands. */
   out: boolean;
-  /** What was said about it, to start the form from. */
-  stock?: { due: string; noDue: boolean; comment: string };
   /** Set once completed this week. `mine` can be undone by the person looking. */
   done?: { by: string; at: string; mine: boolean };
 };
@@ -37,7 +35,8 @@ function item(f: Flag, products: ReturnType<typeof productMap>, me: string): MyI
     ...fromFlag(f, products.get(f.place)),
     out: f.issues.map(issueName).includes("Out of stock"),
     ...(carried && { carried }),
-    stock: { due: f.stock_due ?? "", noDue: !!f.stock_no_due, comment: f.stock_comment ?? "" },
+    // Kept even when not out yet, to start the form from.
+    stock: { sku: f.sku, skus: f.skus, stock_due: f.stock_due, stock_no_due: f.stock_no_due, stock_comment: f.stock_comment },
     ...(f.fixed_at && { done: { by, at: f.fixed_at, mine: f.fixed_by_associate === me } }),
   };
 }

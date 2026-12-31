@@ -18,7 +18,11 @@ export function skuForms(digits: string): string[] {
 }
 
 /** One product on a flag. The first is also kept in the flag's own `sku`. */
-export type FlagSku = { sku: string; description: string };
+export type FlagSku = {
+  sku: string; description: string;
+  /** What was said about this one being out of stock. `comment` is there, even if empty, once it has its own. */
+  due?: string | null; no_due?: boolean; comment?: string;
+};
 export const flagSkus = (f: { sku?: string; skus?: FlagSku[] }): FlagSku[] =>
   f.skus?.length ? f.skus : f.sku ? [{ sku: f.sku, description: "" }] : [];
 export const skuText = (k: FlagSku) => [k.sku && `SKU ${formatSku(k.sku)}`, k.description].filter(Boolean).join(" ");

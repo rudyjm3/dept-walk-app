@@ -19,7 +19,10 @@ export async function POST(request: Request) {
   if (!body || !UUID.test(body.id)) return new Response(null, { status: 400 });
   if (body.do === "finish") return Response.json(await finishItem(supabase, body.id, body.by));
   if (body.do === "nostock") return Response.json(await noStock(supabase, body.id, body.sku, readStock(body.due, body.noDue, body.comment)));
-  if (body.do === "stock") return Response.json(await saveStock(supabase, body.id, readStock(body.due, body.noDue, body.comment)));
+  if (body.do === "stock") {
+    const rows = (Array.isArray(body.rows) ? body.rows : []).slice(0, 20) as Record<string, unknown>[];
+    return Response.json(await saveStock(supabase, body.id, rows.map((r) => ({ sku: String(r?.sku ?? ""), info: readStock(r?.due, r?.noDue, r?.comment) }))));
+  }
   if (body.do === "undo") return Response.json(await undoItem(supabase, body.id));
   if (body.do === "delete") return Response.json(await deleteItem(supabase, body.id));
   if (body.do === "restore" && body.removed?.flag) return Response.json(await restoreItem(supabase, body.removed));

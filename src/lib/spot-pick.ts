@@ -1,5 +1,6 @@
 import { WHOLE } from "./issues";
 import type { FlagSku } from "./sku";
+import { hasOwnStock, ownStock, stockSaid, withOwnStock } from "./stock-info";
 
 /** Tapping adds or removes a spot. A whole shelf and single spots on it replace each other. */
 export function togglePick(picked: string[], place: string): string[] {
@@ -18,7 +19,11 @@ export function mergeMark(
   for (const k of add.skus) {
     const same = skus.find((x) => (k.sku ? x.sku === k.sku : !x.sku && x.description === k.description));
     if (!same) skus.push(k);
-    else if (k.description) same.description = k.description;
+    else {
+      if (k.description) same.description = k.description;
+      // Only what was said replaces what was there.
+      if (hasOwnStock(k) && stockSaid(ownStock(k))) Object.assign(same, withOwnStock(same, ownStock(k)));
+    }
   }
   const note = !add.note || was.note.includes(add.note) ? was.note : [was.note, add.note].filter(Boolean).join(" · ");
   return { issues: [...new Set([...was.issues, ...add.issues])], skus, note };

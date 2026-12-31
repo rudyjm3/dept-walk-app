@@ -2,12 +2,19 @@
 
 import { useState } from "react";
 import { formatSku, type FlagSku } from "@/lib/sku";
+import { ownStock, hasOwnStock, type StockInfo } from "@/lib/stock-info";
 import { ScanRow } from "./ScanRow";
+import { StockFields } from "./StockFields";
 
 const MOST = 20;
 
 /** The products a mark is about: one to start, more with the plus button. The first always stays. */
-export function FlagSkus({ initial }: { initial: FlagSku[] }) {
+export function FlagSkus({ initial, whole }: {
+  /** From `stockSkus`, so each has what was said about it. */
+  initial: FlagSku[];
+  /** What was said about an item with no SKU. */
+  whole?: StockInfo;
+}) {
   const [rows, setRows] = useState(() => (initial.length ? initial : [{ sku: "", description: "" }]).map((k, id) => ({ ...k, id })));
   const [nextId, setNextId] = useState(rows.length);
   return (
@@ -29,6 +36,8 @@ export function FlagSkus({ initial }: { initial: FlagSku[] }) {
             <label className="field">SKU<input className="input" name="sku" data-scan="sku" inputMode="numeric" autoComplete="off" defaultValue={formatSku(k.sku)} /></label>
             <label className="field">Description<input className="input" name="description" data-scan="description" maxLength={120} defaultValue={k.description} /></label>
           </ScanRow>
+          <input type="hidden" name="row" value={k.id} />
+          <StockFields whenTicked suffix={`_${k.id}`} stock={hasOwnStock(k) ? ownStock(k) : i === 0 ? whole : undefined} />
         </fieldset>
       ))}
       {rows.length < MOST && (
