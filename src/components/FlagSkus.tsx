@@ -9,7 +9,12 @@ import { StockFields } from "./StockFields";
 const MOST = 20;
 
 /** The products a mark is about: one to start, more with the plus button. The first always stays. */
-export function FlagSkus({ initial, whole }: {
+export function FlagSkus(props: Parameters<typeof SkuRows>[0]) {
+  // The rows are held here once shown, so they start over when what is saved changes.
+  return <SkuRows key={JSON.stringify([props.initial, props.whole])} {...props} />;
+}
+
+function SkuRows({ initial, whole }: {
   /** From `stockSkus`, so each has what was said about it. */
   initial: FlagSku[];
   /** What was said about an item with no SKU. */
