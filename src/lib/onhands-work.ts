@@ -32,6 +32,8 @@ async function settle(supabase: SupabaseClient, id: string): Promise<string | nu
   // Never closed over a change nobody has checked.
   if (!f || waiting(f.onhands_changes).length) return null;
   const skus = stockSkus(f).filter((k) => k.sku);
+  // Each write applies only to the SKU list just checked, so one added meanwhile is not closed over.
+  const checked = JSON.stringify(f.skus);
   const packDown = f.issues.map(issueName).includes("Needs pack down");
   // Every SKU changed back leaves none listed, which is nothing left to correct.
   const nothingLeft = !skus.length && f.onhands_changes.some((c) => c.status === "changed_back");
@@ -39,24 +41,30 @@ async function settle(supabase: SupabaseClient, id: string): Promise<string | nu
   if (!packDown) {
     const byAssociate = f.onhands_changes.some((c) => c.status === "ok" && c.was !== null);
     const { error } = await supabase.from("flags")
-      .update({ fixed_at: new Date().toISOString(), fixed_by: byAssociate ? "associate" : "me" }).eq("id", id);
+      .update({ fixed_at: new Date().toISOString(), fixed_by: byAssociate ? "associate" : "me" }).eq("id", id).eq("skus", checked);
     return error ? FAILED : null;
   }
-  // Out of stock again later, each SKU needs correcting afresh.
-  if ((await supabase.from("onhands_changes").update({ status: "past" }).eq("flag_id", id).eq("status", "ok")).error) return FAILED;
+  // Out of stock again later, each SKU needs correcting afresh. Only once the item has stopped being so.
+  const past = async () => (await supabase.from("onhands_changes").update({ status: "past" }).eq("flag_id", id).eq("status", "ok")).error ? FAILED : null;
   const issues = f.issues.filter((i) => issueName(i) !== "Out of stock");
   const row = { issues, ...stockRow(NOTHING) };
   if (f.place === "walk:out_of_stock") {
     if (!(await moveMarks(supabase, f.spot_id, "out_of_stock", "needs_filling"))) return FAILED;
     const other = await supabase.from("flags").select("id").eq("spot_id", f.spot_id).eq("place", "walk:needs_filling").is("fixed_at", null).maybeSingle();
     if (other.data) {
+      if (await past()) return FAILED;
       // The history goes with it.
       if ((await supabase.from("onhands_changes").update({ flag_id: other.data.id }).eq("flag_id", id)).error) return FAILED;
-      return (await supabase.from("flags").delete().eq("id", id)).error ? FAILED : null;
+      return (await supabase.from("flags").delete().eq("id", id).eq("skus", checked)).error ? FAILED : null;
     }
-    return (await supabase.from("flags").update({ ...row, place: "walk:needs_filling" }).eq("id", id)).error ? FAILED : null;
+    const moved = await supabase.from("flags").update({ ...row, place: "walk:needs_filling" }).eq("id", id).eq("skus", checked).select("id");
+    if (moved.error) return FAILED;
+    return moved.data?.length ? past() : null;
   }
-  if ((await supabase.from("flags").update(row).eq("id", id)).error) return FAILED;
+  const updated = await supabase.from("flags").update(row).eq("id", id).eq("skus", checked).select("id");
+  if (updated.error) return FAILED;
+  if (!updated.data?.length) return null;
+  if (await past()) return FAILED;
   if (f.place === "walk:clip_strips" || f.place === "walk:wing_stacks") {
     for (const m of (await openMarks(supabase, f.spot_id, f.place.slice(5))) ?? []) {
       const next = [...new Set(m.issues.map((i) => (issueName(i) === "Out of stock" ? "Needs pack down" : i)))];
