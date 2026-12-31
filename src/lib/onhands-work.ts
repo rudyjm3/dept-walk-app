@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { moveMarks, openMarks } from "./item-work";
 import { allCorrected, ONHANDS_COLUMNS, waiting, withWaiting, type OnHandsChange } from "./onhands";
-import { readStock, skuStock, stockRow, stockSkus, withOwnStock } from "./stock-info";
+import { hasOwnStock, readStock, skuStock, stockRow, stockSkus, withOwnStock } from "./stock-info";
 import { issueName } from "./tags";
 import type { FlagSku } from "./sku";
 
@@ -100,7 +100,8 @@ export async function changeBack(supabase: SupabaseClient, id: string, change: s
   const was = f?.onhands_changes.find((c) => c.id === change && c.status === "pending" && c.created_at === seen);
   if (!f || !was) return CHANGED;
   // Each one left keeps what it showed, which may have come from the one going.
-  const skus = stockSkus(f).filter((k) => k.sku !== was.sku).map((k) => withOwnStock(k, skuStock(f, k.sku)));
+  // One with its own stock information already, numbered or not, is left exactly as it is.
+  const skus = stockSkus(f).filter((k) => k.sku !== was.sku).map((k) => (hasOwnStock(k) ? k : withOwnStock(k, skuStock(f, k.sku))));
   const issues = packDown ? [...new Set([...f.issues, "Needs pack down"])] : f.issues;
   const { data, error } = await supabase.rpc("onhands_change_back", {
     p_flag: id, p_change: change, p_seen: seen, p_to: to, p_note: note, p_was_skus: f.skus, p_skus: skus, p_issues: issues,
