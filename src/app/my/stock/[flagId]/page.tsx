@@ -1,10 +1,15 @@
 import { notFound } from "next/navigation";
+import { saveOnHands } from "@/app/my/actions";
 import { StockForm } from "@/components/associate/StockForm";
+import { Notice } from "@/components/Notice";
+import { SkuFacts } from "@/components/StockSkuList";
+import { SubmitButton } from "@/components/SubmitButton";
 import { Back } from "@/components/Back";
 import { Link } from "@/components/Link";
 import { loadMine } from "@/lib/associate/data";
 import { formatSku } from "@/lib/sku";
-import { skuStock, stockSkus, stockWords } from "@/lib/stock-info";
+import { changedBack, counts, skuChange } from "@/lib/onhands";
+import { skuStock, stockSkus } from "@/lib/stock-info";
 
 export default async function NoStock({ params, searchParams }: PageProps<"/my/stock/[flagId]">) {
   const { flagId } = await params;
@@ -19,7 +24,10 @@ export default async function NoStock({ params, searchParams }: PageProps<"/my/s
   const skus = item.out && item.stock ? stockSkus(item.stock).filter((k) => k.sku) : [];
   // `sku` picks one to change, or "new" for another. With just one listed, that one is ready to change.
   const picked = typeof query.sku === "string" ? query.sku : skus.length === 1 ? skus[0].sku : skus.length ? "" : "new";
-  const edit = skus.find((k) => k.sku === picked);
+  // `onhands` says the count changed is being entered, not the date or comment.
+  const counting = !!query.onhands && typeof query.sku === "string";
+  const edit = counting ? undefined : skus.find((k) => k.sku === picked);
+  const changes = item.stock?.onhands_changes ?? [];
   const list = help ? "/my/list?help=1" : "/my/list";
   const here = `/my/stock/${flagId}`;
   const at = (sku: string) => `${here}?sku=${sku}${help ? "&help=1" : ""}`;
@@ -35,33 +43,61 @@ export default async function NoStock({ params, searchParams }: PageProps<"/my/s
           <p className="text-[#c6d5e4]">{[item.where, item.place].filter(Boolean).join(" · ")}</p>
         </div>
       </header>
+      <Notice error={query.error} />
       {skus.length > 0 ? (
         <section className="card !gap-3">
           <h2>Out of stock here</h2>
           {skus.map((k) => {
-            const said = skuStock(item.stock!, k.sku);
+            const change = skuChange(changes, k.sku);
+            const open = counting && picked === k.sku && change?.status !== "ok";
             return (
-              <div key={k.sku} className={`flex items-start gap-3 rounded-lg border-[1.5px] p-3 ${k.sku === picked ? "border-ink bg-ground" : "border-line"}`}>
-                <div className="min-w-0 flex-1 break-words">
-                  <p className="text-lg font-bold">SKU {formatSku(k.sku)}</p>
-                  {k.description && <p>{k.description}</p>}
-                  <p className="mt-1 font-semibold">{stockWords({ ...said, comment: "" }) || "No date entered"}</p>
-                  {said.comment && <p className="muted">“{said.comment}”</p>}
+              <div key={k.sku} className={`flex flex-col gap-2.5 rounded-lg border-[1.5px] p-3 ${k.sku === picked ? "border-ink bg-ground" : "border-line"}`}>
+                <div className="flex items-start gap-3">
+                  <div className="min-w-0 flex-1 break-words"><SkuFacts stock={item.stock!} sku={k} /></div>
+                  {(k.sku !== picked || counting) && <Link href={at(k.sku)} className="chip flex-none">Edit</Link>}
                 </div>
-                {k.sku !== picked && <Link href={at(k.sku)} className="chip flex-none">Edit</Link>}
+                {change?.status === "pending" && !open && (
+                  <div className="rounded-lg bg-amber-soft p-3">
+                    <p className="font-bold">On-hands {counts(change)}</p>
+                    <p>Waiting for your supervisor to check</p>
+                  </div>
+                )}
+                {change?.status === "ok" ? <p className="font-semibold">✓ On-hands corrected</p> : open ? (
+                  <form action={saveOnHands} className="flex flex-col gap-2.5">
+                    <h3 className="font-bold">On-hands for SKU {formatSku(k.sku)}</h3>
+                    <input type="hidden" name="id" value={flagId} />
+                    <input type="hidden" name="sku" value={k.sku} />
+                    {help && <input type="hidden" name="back" value="help" />}
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="field">It was<input className="input" name="was" inputMode="numeric" required pattern="-?[0-9]{1,5}" defaultValue={change?.was ?? ""} /></label>
+                      <label className="field">I changed it to<input className="input" name="became" inputMode="numeric" required pattern="-?[0-9]{1,5}" defaultValue={change?.became ?? ""} /></label>
+                    </div>
+                    <label className="field">Comment (optional)<textarea className="input py-2.5" name="note" rows={2} maxLength={500} defaultValue={change?.note} /></label>
+                    <div className="grid grid-cols-[2fr_1fr] gap-2">
+                      <SubmitButton className="btn">Save change</SubmitButton>
+                      <Link href={cancel} className="btn-light">Cancel</Link>
+                    </div>
+                  </form>
+                ) : <Link href={`${at(k.sku)}&onhands=1`} className="btn-light">{change ? "Fix the counts" : "I changed on-hands"}</Link>}
               </div>
             );
           })}
           {picked !== "new" && <Link href={at("new")} className="btn-light">Add another SKU</Link>}
         </section>
       ) : item.note && <p className="card">{item.note}</p>}
+      {changedBack(changes).map((c) => (
+        <section key={c.id} className="card !gap-1">
+          <p className="font-bold">SKU {formatSku(c.sku)}: changed back to {c.back_to}</p>
+          {c.back_note && <p className="muted break-words">“{c.back_note}”</p>}
+        </section>
+      ))}
       {(edit || picked === "new") && (
         // Starts over whenever which SKU, or what is saved for it, changes.
         <StockForm key={JSON.stringify([item.key, picked, edit, item.stock])} id={item.key} help={help} needsSku={needsSku} adding={skus.length > 0} cancel={cancel}
           edit={edit} stock={edit ? skuStock(item.stock!, edit.sku) : skus.length || !item.stock ? undefined : skuStock(item.stock)} />
       )}
-      {!edit && picked !== "new" && <Link href={list} className="btn-light">Cancel</Link>}
-      <p className="muted">The item stays on the list as out of stock until your supervisor corrects the on-hands.</p>
+      {!edit && !counting && picked !== "new" && <Link href={list} className="btn-light">Cancel</Link>}
+      <p className="muted">The item stays on the list as out of stock until the on-hands are checked.</p>
     </main>
   );
 }

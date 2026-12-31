@@ -17,8 +17,8 @@ import { loadBay } from "@/lib/bay-data";
 import { FLAG_COLUMNS, fixtureConflicts, stripLabel, stripSkus, type Flag, type StackSku } from "@/lib/fixtures";
 import { issueName } from "@/lib/tags";
 import { issuesFor, levelName, zoneName } from "@/lib/issues";
-import { AUDIT_PLACE, carriedAt, loadDoneItems, skuLine, stockText } from "@/lib/open-items";
-import { flagSkus, formatSku } from "@/lib/sku";
+import { AUDIT_PLACE, carriedAt, loadDoneItems, said } from "@/lib/open-items";
+import { formatSku } from "@/lib/sku";
 import { FlagSkus } from "@/components/FlagSkus";
 import { skuStock, stockSkus } from "@/lib/stock-info";
 import { spotCode } from "@/lib/spots";
@@ -157,7 +157,7 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
               <span className="mt-1 flex flex-wrap items-center gap-1.5">
                 <Tags tags={[carriedAt(f.open_since ?? f.created_at), ...new Set(f.issues.map(issueName))].filter((t) => t !== undefined)} />
               </span>
-              {[...flagSkus(f).map(skuLine), f.note, stockText(f)].some(Boolean) && <p className="mt-1.5 break-words leading-snug">{[...flagSkus(f).map(skuLine), f.note, stockText(f)].filter(Boolean).join(" · ")}</p>}
+              {said(f).length > 0 && <p className="mt-1.5 break-words leading-snug">{said(f).join(" · ")}</p>}
             </ItemCard>
           ))}
         </section>

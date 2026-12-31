@@ -1,0 +1,41 @@
+import type { FlagSku } from "./sku";
+
+/** One on-hands change. With no `was`, the supervisor made it. */
+export type OnHandsChange = {
+  id: string; sku: string; was: number | null; became: number | null; note: string;
+  /** "past" was corrected before the item stopped being out of stock. */
+  status: "pending" | "ok" | "changed_back" | "past";
+  back_to: number | null; back_note: string; created_at: string;
+  associates?: { name: string } | null;
+};
+
+export const ONHANDS_COLUMNS = "onhands_changes(id, sku, was, became, note, status, back_to, back_note, created_at, associates(name))";
+
+const newestFirst = (a: OnHandsChange, b: OnHandsChange) => b.created_at.localeCompare(a.created_at);
+
+/** Where a SKU stands: waiting to be checked, corrected, or neither. */
+export function skuChange(changes: OnHandsChange[] = [], sku: string) {
+  const own = changes.filter((c) => c.sku === sku).sort(newestFirst);
+  return own.find((c) => c.status === "pending") ?? own.find((c) => c.status === "ok");
+}
+
+export const waiting = (changes: OnHandsChange[] = []) => changes.filter((c) => c.status === "pending");
+export const changedBack = (changes: OnHandsChange[] = []) => changes.filter((c) => c.status === "changed_back").sort(newestFirst);
+
+export const counts = (c: Pick<OnHandsChange, "was" | "became">) => `${c.was} → ${c.became}`;
+
+/** Every SKU on the item has had its on-hands corrected. A product with only a description cannot be counted. */
+export const allCorrected = (skus: FlagSku[], changes: OnHandsChange[]) => {
+  const counted = skus.filter((k) => k.sku);
+  return counted.length > 0 && counted.every((k) => changes.some((c) => c.sku === k.sku && c.status === "ok"));
+};
+
+/** An out of stock item whose SKUs are shown as cards, each to be corrected. */
+export const bySku = (issues: string[], skus: FlagSku[] = [], changes: OnHandsChange[] = []) =>
+  issues.includes("Out of stock") && skus.some((k) => k.sku) && !allCorrected(skus, changes);
+
+/** A count as typed. Null when it is not a whole number. */
+export function parseCount(value: unknown): number | null {
+  const s = String(value ?? "").trim();
+  return /^-?\d{1,5}$/.test(s) ? Number(s) : null;
+}

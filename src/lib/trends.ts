@@ -1,3 +1,4 @@
+import { skuChange, type OnHandsChange } from "./onhands";
 import { hasOwnStock, ownStock, stockWords } from "./stock-info";
 import { CHECKS } from "./checks";
 import { addDays, today, workWeek } from "./dates";
@@ -15,6 +16,7 @@ export type TrendFlag = {
   spot_id: string; issues: string[]; created_at: string; open_since: string | null; fixed_at: string | null;
   sku?: string; skus?: FlagSku[];
   place?: string;
+  onhands_changes?: OnHandsChange[];
   /** What the clip strip or wing stack it is on holds. */
   holds?: FlagSku[];
   /** When more is due and any comment, for something out of stock. */
@@ -73,6 +75,8 @@ export function onHands(flags: TrendFlag[]) {
     const named = own.length ? own : f.holds ?? [];
     if (!named.length) unnamed.add(code);
     for (const k of named) {
+      // Already corrected, while the item waits on another.
+      if (skuChange(f.onhands_changes, k.sku)?.status === "ok") continue;
       // 000-123 and the 0000-000-123 of its shelf label are one item.
       const key = k.sku.length === 10 && k.sku.startsWith("0000") ? k.sku.slice(4) : k.sku;
       const it = skus.get(key) ?? { sku: key, description: "", places: new Set<string>(), notes: new Set<string>() };

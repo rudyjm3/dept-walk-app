@@ -42,7 +42,7 @@ function Item({ item: i, loaded }: { item: OpenItem; loaded: number }) {
   return (
     <ItemCard tags={i.tags} post={/^(strip|stack):|^walk:(clip_strips|wing_stacks)$/.test(i.flagPlace ?? "")} id={i.flagId} stock={i.stock} loaded={loaded} edit={edit} label={`${i.where}: ${i.tags.join(", ")}`}>
       <div className="flex flex-wrap items-center gap-1.5"><Tags tags={i.carried ? [i.carried, ...i.tags] : i.tags} /></div>
-      {(i.place || i.note) && <p className="mt-1.5 break-words leading-snug first-letter:uppercase">{[i.place, i.note].filter(Boolean).join(". ")}</p>}
+      {(i.place || (i.brief ?? i.note)) && <p className="mt-1.5 break-words leading-snug first-letter:uppercase">{[i.place, i.brief ?? i.note].filter(Boolean).join(". ")}</p>}
     </ItemCard>
   );
 }

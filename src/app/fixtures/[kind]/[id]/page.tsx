@@ -14,11 +14,10 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { loadBay, loadPlaces } from "@/lib/bay-data";
 import { FLAG_COLUMNS, stripLabel, type Flag } from "@/lib/fixtures";
 import { issuesFor } from "@/lib/issues";
-import { flagSkus } from "@/lib/sku";
 import { spotCode } from "@/lib/spots";
 import { pageUser } from "@/lib/supabase/server";
 import { saveFlag } from "@/app/bays/actions";
-import { skuLine, stockText } from "@/lib/open-items";
+import { said } from "@/lib/open-items";
 import { skuStock, stockSkus } from "@/lib/stock-info";
 
 /** One clip strip or wing stack: its details, flagging a problem with it, and removing it. */
@@ -70,7 +69,7 @@ export default async function FixturePage({ params, searchParams }: PageProps<"/
           <ItemCard id={current.id} tags={current.issues.map(issueName)} post stock={current} loaded={serverNow()} label={title}>
             <strong>Open problem</strong>
             <span className="mt-1 flex flex-wrap gap-1.5"><Tags tags={current.issues.map(issueName)} /></span>
-            {[...flagSkus(current).map(skuLine), current.note, stockText(current)].some(Boolean) && <p className="mt-1.5 break-words leading-snug">{[...flagSkus(current).map(skuLine), current.note, stockText(current)].filter(Boolean).join(" · ")}</p>}
+            {said(current).length > 0 && <p className="mt-1.5 break-words leading-snug">{said(current).join(" · ")}</p>}
           </ItemCard>
         </section>
       )}

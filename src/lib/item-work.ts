@@ -105,7 +105,7 @@ type Mark = { walk_check_id: string; issues: string[]; carried: boolean; walk_ch
  * The walk marks behind the open item at a bay's walk tag: those made since it was last done. Earlier ones
  * belong to an item already finished, and stay as they are.
  */
-async function openMarks(supabase: SupabaseClient, spot: string, key: string): Promise<Mark[] | null> {
+export async function openMarks(supabase: SupabaseClient, spot: string, key: string): Promise<Mark[] | null> {
   const last = await supabase.from("flags").select("fixed_at").eq("spot_id", spot).eq("place", `walk:${key}`)
     .not("fixed_at", "is", null).order("fixed_at", { ascending: false }).limit(1).maybeSingle();
   const marks = await supabase.from("walk_check_spots").select("walk_check_id, issues, carried, walk_checks!inner(check_key, walk_id, walks!inner(created_at))")
@@ -119,17 +119,17 @@ async function openMarks(supabase: SupabaseClient, spot: string, key: string): P
  * Walks that marked a bay as needing a pack down now mark it out of stock, so that correcting or deleting one
  * still finds its item.
  */
-async function moveMarks(supabase: SupabaseClient, spot: string): Promise<boolean> {
-  const marks = await openMarks(supabase, spot, "needs_filling");
+export async function moveMarks(supabase: SupabaseClient, spot: string, from = "needs_filling", to = "out_of_stock"): Promise<boolean> {
+  const marks = await openMarks(supabase, spot, from);
   if (!marks) return false;
   for (const m of marks) {
     const found = await supabase.from("walk_checks").select("id, status")
-      .eq("walk_id", m.walk_checks.walk_id).eq("check_key", "out_of_stock").maybeSingle();
+      .eq("walk_id", m.walk_checks.walk_id).eq("check_key", to).maybeSingle();
     if (found.error) return false;
     let check = found.data?.id as string | undefined;
     if (!check) {
       const made = await supabase.from("walk_checks")
-        .insert({ walk_id: m.walk_checks.walk_id, check_key: "out_of_stock", status: "needs_work" }).select("id").single();
+        .insert({ walk_id: m.walk_checks.walk_id, check_key: to, status: "needs_work" }).select("id").single();
       if (made.error) return false;
       check = made.data.id as string;
     } else if (found.data!.status !== "needs_work") {
