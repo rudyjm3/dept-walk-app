@@ -173,8 +173,11 @@ export async function saveStock(supabase: SupabaseClient, id: string, rows: { sk
   if (list.length && (rows.length !== list.length || list.some((k, i) => rows[i].sku !== k.sku))) return changed;
   const skus = list.map((k, i) => withOwnStock(k, rows[i].info));
   const whole = (rows.find((r) => stockSaid(r.info)) ?? rows[0]).info;
-  const saved = await supabase.from("flags").update({ skus, sku: skus[0]?.sku ?? "", ...stockRow(whole) }).eq("id", id);
-  return saved.error ? failed : done();
+  // Only over the list that was read, so a change made meanwhile is not undone.
+  const saved = await supabase.from("flags").update({ skus, sku: skus[0]?.sku ?? "", ...stockRow(whole) }).eq("id", id)
+    .eq("skus", JSON.stringify(f.skus ?? [])).select("id");
+  if (saved.error) return failed;
+  return saved.data?.length ? done() : changed;
 }
 
 export async function noStock(supabase: SupabaseClient, id: string, rawSku: unknown, info: StockInfo = readStock("", false, "")): Promise<ItemResult> {
@@ -213,7 +216,9 @@ export async function noStock(supabase: SupabaseClient, id: string, rawSku: unkn
     }
     return (await supabase.from("flags").update({ ...row, place: "walk:out_of_stock" }).eq("id", id)).error ? failed : done();
   }
-  if ((await supabase.from("flags").update(row).eq("id", id)).error) return failed;
+  const updated = await supabase.from("flags").update(row).eq("id", id).eq("skus", JSON.stringify(f.skus ?? [])).select("id");
+  if (updated.error) return failed;
+  if (!updated.data?.length) return { error: "That item changed. Reopen the list and try again." };
   if (f.place === "walk:clip_strips" || f.place === "walk:wing_stacks") {
     for (const m of (await openMarks(supabase, f.spot_id, f.place.slice(5))) ?? []) {
       const next = [...new Set(m.issues.map((i) => (issueName(i) === "Needs pack down" ? "Out of stock" : i)))];

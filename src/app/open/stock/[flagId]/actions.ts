@@ -52,8 +52,8 @@ export async function saveSku(form: FormData) {
   const description = text(form, "description").slice(0, 120);
   const skus = stockSkus(f).map((k) => (k.sku === sku ? withOwnStock({ ...k, description }, info) : k));
   const whole = stockSaid(info) ? stockRow(info) : {};
-  const { error } = await supabase.from("flags").update({ skus, ...whole }).eq("id", id);
-  await after(id, error ? "Could not save it. Try again." : null, "Saved.");
+  const saved = await supabase.from("flags").update({ skus, ...whole }).eq("id", id).eq("skus", JSON.stringify(f.skus ?? [])).select("id");
+  await after(id, saved.error ? "Could not save it. Try again." : saved.data.length ? null : "That item changed. It is up to date now.", "Saved.");
 }
 
 export async function addSku(form: FormData) {
@@ -67,7 +67,8 @@ export async function addSku(form: FormData) {
   const description = text(form, "description").slice(0, 120);
   if (description) {
     const { data: f } = await supabase.from("flags").select("skus").eq("id", id).maybeSingle();
-    if (f) await supabase.from("flags").update({ skus: (f.skus as { sku: string }[]).map((k) => (k.sku === sku ? { ...k, description } : k)) }).eq("id", id);
+    if (f) await supabase.from("flags").update({ skus: (f.skus as { sku: string }[]).map((k) => (k.sku === sku ? { ...k, description } : k)) })
+      .eq("id", id).eq("skus", JSON.stringify(f.skus));
   }
   await rememberBarcodes(supabase, [{ barcode: parseBarcode(text(form, "barcode")) ?? "", sku, description }]);
   await after(id, null, "SKU added.");

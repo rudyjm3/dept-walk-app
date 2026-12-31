@@ -86,6 +86,9 @@ declare
 begin
   f := public.associate_flag(l.associate_id, p_flag);
   if f.id is null or f.fixed_at is not null then return 'gone'; end if;
+  -- Locked and read again, so a count being changed back at the same moment is not undone.
+  select * into f from public.flags where id = f.id and fixed_at is null for update;
+  if not found then return 'gone'; end if;
   if v_sku !~ '^([0-9]{6}|[0-9]{10})?$' then return 'sku'; end if;
   -- A clip strip or wing stack already says what it holds, and one already out may have its SKU.
   if v_sku = '' and f.place !~ '^(strip|stack):|^walk:(clip_strips|wing_stacks)$'
