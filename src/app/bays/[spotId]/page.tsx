@@ -35,7 +35,7 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
   if (loadError) throw new Error(loadError.message);
   const flags = (data ?? []) as Flag[];
   const loaded = serverNow();
-  const { place: raw, error, saved } = await searchParams;
+  const { place: raw, error, saved, edit } = await searchParams;
   const place = typeof raw === "string" ? raw : "";
 
   const desk = isDesk(spot.aisles);
@@ -133,7 +133,7 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
         </section>
       ) : null}
       {stands ? editor : (
-        <BaySpots key={`${spot.id}:${place}:${saved ?? ""}`} spot={spot} strips={strips} stacks={stacks} types={types} flags={flags} place={place} front={front}>
+        <BaySpots key={`${spot.id}:${place}:${saved ?? ""}:${edit ?? ""}`} spot={spot} strips={strips} stacks={stacks} types={types} flags={flags} place={place} front={front}>
           {editor}
         </BaySpots>
       )}
@@ -144,7 +144,7 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
           <h2>Still open here</h2>
           {flags.map((f) => (
             <ItemCard key={f.id} tags={f.issues.map(issueName)} post={/^(strip|stack):|^walk:(clip_strips|wing_stacks)$/.test(f.place)} id={f.id} loaded={loaded} label={describe(f.place)?.where ?? "Removed item"}
-              edit={!f.place.startsWith("walk:") && describe(f.place) ? `/bays/${spot.id}?place=${encodeURIComponent(f.place)}#edit` : undefined}>
+              edit={!f.place.startsWith("walk:") && describe(f.place) ? `/bays/${spot.id}?place=${encodeURIComponent(f.place)}&edit=${encodeURIComponent(String(loaded))}#edit` : undefined}>
               <strong>{describe(f.place)?.where ?? "Removed item"}</strong>
               <span className="mt-1 flex flex-wrap items-center gap-1.5">
                 <Tags tags={[carriedAt(f.open_since ?? f.created_at), ...new Set(f.issues.map(issueName))].filter((t) => t !== undefined)} />
