@@ -22,7 +22,9 @@ create unique index onhands_changes_one_waiting on public.onhands_changes (flag_
 
 alter table public.onhands_changes enable row level security;
 create policy owner_only on public.onhands_changes for all to authenticated
-  using (owner_id = (select auth.uid())) with check (owner_id = (select auth.uid()));
+  using (owner_id = (select auth.uid()))
+  -- Only onto one's own item. The inner read is itself limited to the caller's flags.
+  with check (owner_id = (select auth.uid()) and exists (select 1 from public.flags f where f.id = flag_id));
 create policy not_while_locked on public.onhands_changes as restrictive for all
   to authenticated using (not public.session_locked()) with check (not public.session_locked());
 grant select, insert, update, delete on public.onhands_changes to authenticated;
@@ -156,3 +158,21 @@ begin
   end if;
   return 'ok';
 end $$;
+
+-- The supervisor changes a count back: the change and the item's SKU list move together, or not at all.
+-- False when the counts were sent again, or the item changed, since they were read. Runs as the caller.
+create function public.onhands_change_back(
+  p_flag uuid, p_change uuid, p_seen timestamptz, p_to integer, p_note text, p_was_skus jsonb, p_skus jsonb, p_issues text[]
+) returns boolean language plpgsql set search_path = '' as $$
+declare f public.flags;
+begin
+  select * into f from public.flags where id = p_flag and fixed_at is null for update;
+  if not found or f.skus is distinct from p_was_skus then return false; end if;
+  update public.onhands_changes set status = 'changed_back', back_to = p_to, back_note = left(coalesce(p_note, ''), 500), reviewed_at = now()
+  where id = p_change and flag_id = p_flag and status = 'pending' and created_at = p_seen;
+  if not found then return false; end if;
+  update public.flags set skus = p_skus, sku = coalesce(p_skus->0->>'sku', ''), issues = p_issues where id = p_flag;
+  return true;
+end $$;
+revoke execute on function public.onhands_change_back(uuid, uuid, timestamptz, integer, text, jsonb, jsonb, text[]) from public, anon;
+grant execute on function public.onhands_change_back(uuid, uuid, timestamptz, integer, text, jsonb, jsonb, text[]) to authenticated;
