@@ -15,7 +15,7 @@ export type Stack = {
   location: "home" | "secondary" | "none"; start_date: string | null; end_date: string | null;
   wing_stack_skus: StackSku[];
 };
-export type Flag = { id: string; spot_id: string; place: string; issues: string[]; sku: string; skus: FlagSku[]; note: string; created_at: string; open_since: string | null };
+export type Flag = { id: string; spot_id: string; place: string; issues: string[]; sku: string; skus: FlagSku[]; note: string; created_at: string; open_since: string | null; stock_due: string | null; stock_no_due: boolean; stock_comment: string };
 
 export const DEFAULT_TYPES = [
   { name: "Regional", color: "#c2410c" },
@@ -27,7 +27,7 @@ export const DEFAULT_TYPES = [
 
 export const STRIP_COLUMNS = "id, spot_id, post, type_id, mapped, cs_number, location, start_date, end_date, sku, item, other_department, more_skus";
 export const STACK_COLUMNS = "id, spot_id, type_id, map_code, side, stand, line_no, location, start_date, end_date, wing_stack_skus(sku, description, other_department)";
-export const FLAG_COLUMNS = "id, spot_id, place, issues, sku, skus, note, created_at, open_since";
+export const FLAG_COLUMNS = "id, spot_id, place, issues, sku, skus, note, created_at, open_since, stock_due, stock_no_due, stock_comment";
 
 /** Everything on a clip strip. It normally holds one product. */
 export const stripSkus = (s: Pick<Strip, "sku" | "item" | "other_department" | "more_skus">): StackSku[] =>

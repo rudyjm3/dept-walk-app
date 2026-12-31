@@ -17,9 +17,10 @@ import { loadBay } from "@/lib/bay-data";
 import { FLAG_COLUMNS, fixtureConflicts, stripLabel, stripSkus, type Flag, type StackSku } from "@/lib/fixtures";
 import { issueName } from "@/lib/tags";
 import { issuesFor, levelName, zoneName } from "@/lib/issues";
-import { AUDIT_PLACE, carriedAt, loadDoneItems } from "@/lib/open-items";
-import { flagSkus, formatSku, skuText } from "@/lib/sku";
+import { AUDIT_PLACE, carriedAt, loadDoneItems, skuLine, stockText } from "@/lib/open-items";
+import { flagSkus, formatSku } from "@/lib/sku";
 import { FlagSkus } from "@/components/FlagSkus";
+import { skuStock, stockSkus } from "@/lib/stock-info";
 import { spotCode } from "@/lib/spots";
 import { pageUser } from "@/lib/supabase/server";
 import { fixFlag, saveFlag } from "../actions";
@@ -79,7 +80,7 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
               </label>
             ))}
           </div>
-          <FlagSkus initial={flagSkus(item ?? {})} />
+          <FlagSkus initial={stockSkus(item ?? {})} whole={item && skuStock(item)} />
           <label className="field">Note<textarea className="input py-2" name="note" rows={2} maxLength={1000} defaultValue={item?.note} /></label>
           <SubmitButton className="btn">Save flag</SubmitButton>
           {item && <SubmitButton className="btn-light" formAction={fixFlag}>Fixed</SubmitButton>}
@@ -150,13 +151,13 @@ export default async function BayView({ params, searchParams }: PageProps<"/bays
         <section className="card">
           <h2>Still open here</h2>
           {flags.map((f) => (
-            <ItemCard key={f.id} tags={f.issues.map(issueName)} post={/^(strip|stack):|^walk:(clip_strips|wing_stacks)$/.test(f.place)} id={f.id} loaded={loaded} label={describe(f.place)?.where ?? "Removed item"}
+            <ItemCard key={f.id} tags={f.issues.map(issueName)} post={/^(strip|stack):|^walk:(clip_strips|wing_stacks)$/.test(f.place)} id={f.id} stock={f} loaded={loaded} label={describe(f.place)?.where ?? "Removed item"}
               edit={!f.place.startsWith("walk:") && describe(f.place) ? `/bays/${spot.id}?place=${encodeURIComponent(f.place)}&edit=${encodeURIComponent(String(loaded))}#edit` : undefined}>
               <strong>{describe(f.place)?.where ?? "Removed item"}</strong>
               <span className="mt-1 flex flex-wrap items-center gap-1.5">
                 <Tags tags={[carriedAt(f.open_since ?? f.created_at), ...new Set(f.issues.map(issueName))].filter((t) => t !== undefined)} />
               </span>
-              {[...flagSkus(f).map(skuText), f.note].some(Boolean) && <p className="mt-1.5 break-words leading-snug">{[...flagSkus(f).map(skuText), f.note].filter(Boolean).join(" · ")}</p>}
+              {[...flagSkus(f).map(skuLine), f.note, stockText(f)].some(Boolean) && <p className="mt-1.5 break-words leading-snug">{[...flagSkus(f).map(skuLine), f.note, stockText(f)].filter(Boolean).join(" · ")}</p>}
             </ItemCard>
           ))}
         </section>

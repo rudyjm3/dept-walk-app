@@ -1,3 +1,4 @@
+import { hasOwnStock, ownStock, stockWords } from "./stock-info";
 import { CHECKS } from "./checks";
 import { addDays, today, workWeek } from "./dates";
 import { inPeriod } from "./periods";
@@ -75,7 +76,9 @@ export function onHands(flags: TrendFlag[]) {
       // 000-123 and the 0000-000-123 of its shelf label are one item.
       const key = k.sku.length === 10 && k.sku.startsWith("0000") ? k.sku.slice(4) : k.sku;
       const it = skus.get(key) ?? { sku: key, description: "", places: new Set<string>(), notes: new Set<string>() };
-      if (f.stock) it.notes.add(`${code}: ${f.stock}`);
+      // A SKU with its own date and comment says those, not what goes for the whole item.
+      const said = "comment" in k && hasOwnStock(k as FlagSku) ? stockWords(ownStock(k as FlagSku)) : f.stock;
+      if (said) it.notes.add(`${code}: ${said}`);
       it.description ||= k.description || f.holds?.find((h) => skuForms(h.sku).includes(key))?.description || "";
       it.places.add(code);
       skus.set(key, it);

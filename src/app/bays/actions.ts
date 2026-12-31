@@ -1,5 +1,6 @@
 "use server";
 
+import { readStock, stockRow, stockSaid, stockSkus, withOwnStock } from "@/lib/stock-info";
 import { redirect } from "next/navigation";
 import { today } from "@/lib/dates";
 import { startDayWalk } from "@/lib/day-walk";
@@ -10,11 +11,30 @@ import { issuesFor, levelName, zoneName } from "@/lib/issues";
 import { mergeMark } from "@/lib/spot-pick";
 import { issueName } from "@/lib/tags";
 import { rememberBarcodes } from "@/lib/barcode-memory";
-import { flagSkus, parseSku } from "@/lib/sku";
+import { parseSku } from "@/lib/sku";
 import { flash } from "@/lib/flash";
 import { requireUser } from "@/lib/supabase/server";
 
 const DUPLICATE = "23505";
+
+/** The SKU rows of a flag form, each with its date and comment if it is out of stock. */
+function readProducts(form: FormData) {
+  const rows = form.getAll("row").map(String);
+  return form.getAll("sku").map((value, i) => ({
+    sku: parseSku(String(value)), description: String(form.getAll("description")[i] ?? "").trim().slice(0, 120), barcode: String(form.getAll("barcode")[i] ?? ""),
+    stock: readStock(form.get(`due_${rows[i]}`), form.get(`no_due_${rows[i]}`), form.get(`comment_${rows[i]}`)),
+  })).filter((k) => k.sku !== "" || k.description || stockSaid(k.stock)).slice(0, 20);
+}
+
+/** What to save: the SKUs, and for the item as a whole the first thing said about one. */
+function stockOfForm(products: ReturnType<typeof readProducts>, out: boolean) {
+  const said = out ? products.find((k) => stockSaid(k.stock))?.stock : undefined;
+  const skus = products.filter((k) => k.sku || k.description).map((k) => {
+    const entry = { sku: k.sku ?? "", description: k.description };
+    return said ? withOwnStock(entry, k.stock) : entry;
+  });
+  return { skus, whole: said ?? (out ? products[0]?.stock : undefined) ?? readStock("", false, "") };
+}
 
 export async function saveFlag(form: FormData) {
   const supabase = await requireUser();
@@ -29,14 +49,12 @@ export async function saveFlag(form: FormData) {
   const id = was && !was.fixed_at ? opened : "";
   const allowed = [...issuesFor(place), ...((was?.issues ?? []) as string[]).map(issueName)];
   const issues = form.getAll("issue").map(String).filter((i) => allowed.includes(i));
-  const products = form.getAll("sku").map((value, i) => ({
-    sku: parseSku(String(value)), description: String(form.getAll("description")[i] ?? "").trim().slice(0, 120), barcode: String(form.getAll("barcode")[i] ?? ""),
-  })).filter((k) => k.sku !== "" || k.description).slice(0, 20);
+  const products = readProducts(form);
   if (!issues.length) fail(path, "Pick at least one problem, or tap Fixed.");
   if (products.some((k) => k.sku === null)) fail(path, "A SKU is 6 or 10 digits.");
   if (place.startsWith("shelf:") && issues.includes("Out of stock") && !products.some((k) => k.sku)) fail(path, "Add the SKU that is out of stock.");
-  const skus = products.map((k) => ({ sku: k.sku ?? "", description: k.description }));
-  const row = { issues, sku: skus[0]?.sku ?? "", skus, note: text(form, "note").slice(0, 1000) };
+  const { skus, whole } = stockOfForm(products, issues.includes("Out of stock"));
+  const row = { issues, sku: skus[0]?.sku ?? "", skus, note: text(form, "note").slice(0, 1000), ...stockRow(whole) };
   // A clip strip or wing stack may have been moved since this form opened: flag it where it is now.
   let flagSpot = spot;
   const [kind, fixtureId] = place.split(":");
@@ -71,16 +89,14 @@ export async function saveSpots(form: FormData) {
   });
   if (!places.length) fail(path, "Pick at least one spot.");
 
-  const { data, error: readError } = await supabase.from("flags").select("id, place, issues, sku, skus, note")
+  const { data, error: readError } = await supabase.from("flags").select("id, place, issues, sku, skus, note, stock_due, stock_no_due, stock_comment")
     .eq("spot_id", spot).in("place", places).is("fixed_at", null);
   if (readError) fail(path, "The flags did not save. Try again.");
   const open = new Map((data ?? []).map((f) => [f.place as string, f]));
 
-  const products = form.getAll("sku").map((value, i) => ({
-    sku: parseSku(String(value)), description: String(form.getAll("description")[i] ?? "").trim().slice(0, 120), barcode: String(form.getAll("barcode")[i] ?? ""),
-  })).filter((k) => k.sku !== "" || k.description).slice(0, 20);
+  const products = readProducts(form);
   if (products.some((k) => k.sku === null)) fail(path, "A SKU is 6 or 10 digits.");
-  const skus = products.map((k) => ({ sku: k.sku ?? "", description: k.description }));
+  const { skus, whole: stock } = stockOfForm(products, true);
   const note = text(form, "note").slice(0, 1000);
   const replace = places.length === 1;
 
@@ -99,7 +115,7 @@ export async function saveSpots(form: FormData) {
   const writes = marks.map(({ place, was, issues }) => {
     const next = replace || !was
       ? { issues, skus, note }
-      : mergeMark({ issues: was.issues, skus: flagSkus(was), note: was.note }, { issues, skus, note });
+      : mergeMark({ issues: was.issues, skus: stockSkus(was), note: was.note }, { issues, skus, note });
     if (next.skus.length > 20 || next.note.length > 1000) {
       const [, level, zone] = place.split(":");
       fail(path, `${levelName(level)}, ${zoneName(level, zone)} has no room for more ${next.skus.length > 20 ? "SKUs" : "note"}. Nothing was saved.`);
@@ -110,7 +126,10 @@ export async function saveSpots(form: FormData) {
   let done = 0;
   // One at a time: each may take over part of the same walk item.
   for (const { place, was, next } of writes) {
-    const row = { issues: next.issues, sku: next.skus[0]?.sku ?? "", skus: next.skus, note: next.note };
+    // With several spots, one already flagged keeps what was said unless something new was.
+    const out = next.issues.includes("Out of stock");
+    const said = out && (replace || stockSaid(stock)) ? stockRow(stock) : replace ? stockRow(readStock("", false, "")) : {};
+    const row = { issues: next.issues, sku: next.skus[0]?.sku ?? "", skus: next.skus, note: next.note, ...said };
     const { data: saved, error } = await (was
       ? supabase.from("flags").update(row).eq("id", was.id)
       : supabase.from("flags").insert({ ...row, spot_id: spot, place })).select("id, spot_id").maybeSingle();

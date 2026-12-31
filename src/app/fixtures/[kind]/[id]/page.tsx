@@ -18,6 +18,8 @@ import { flagSkus } from "@/lib/sku";
 import { spotCode } from "@/lib/spots";
 import { pageUser } from "@/lib/supabase/server";
 import { saveFlag } from "@/app/bays/actions";
+import { skuLine, stockText } from "@/lib/open-items";
+import { skuStock, stockSkus } from "@/lib/stock-info";
 
 /** One clip strip or wing stack: its details, flagging a problem with it, and removing it. */
 export default async function FixturePage({ params, searchParams }: PageProps<"/fixtures/[kind]/[id]">) {
@@ -65,10 +67,10 @@ export default async function FixturePage({ params, searchParams }: PageProps<"/
 
       {current && (
         <section className="card !gap-0">
-          <ItemCard id={current.id} loaded={serverNow()} label={title}>
+          <ItemCard id={current.id} tags={current.issues.map(issueName)} post stock={current} loaded={serverNow()} label={title}>
             <strong>Open problem</strong>
             <span className="mt-1 flex flex-wrap gap-1.5"><Tags tags={current.issues.map(issueName)} /></span>
-            {current.note && <p className="mt-1.5 break-words leading-snug">{current.note}</p>}
+            {[...flagSkus(current).map(skuLine), current.note, stockText(current)].some(Boolean) && <p className="mt-1.5 break-words leading-snug">{[...flagSkus(current).map(skuLine), current.note, stockText(current)].filter(Boolean).join(" · ")}</p>}
           </ItemCard>
         </section>
       )}
@@ -87,7 +89,7 @@ export default async function FixturePage({ params, searchParams }: PageProps<"/
           ))}
         </div>
         <p className="muted">Only add a SKU if it is different from the item.</p>
-        <FlagSkus initial={flagSkus(current ?? {})} />
+        <FlagSkus initial={stockSkus(current ?? {})} whole={current && skuStock(current)} />
         <label className="field">Note<textarea className="input py-2" name="note" rows={2} maxLength={1000} defaultValue={current?.note} /></label>
         <SubmitButton className="btn">Save flag</SubmitButton>
       </form>

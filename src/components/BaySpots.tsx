@@ -5,11 +5,12 @@ import { fixFlag, saveSpots } from "@/app/bays/actions";
 import type { Flag, Stack, Strip, WingType } from "@/lib/fixtures";
 import { useGone } from "@/lib/handled";
 import { issuesFor, levelName, zoneName } from "@/lib/issues";
-import { flagSkus, parseSku } from "@/lib/sku";
+import { parseSku } from "@/lib/sku";
 import { togglePick } from "@/lib/spot-pick";
 import type { Spot } from "@/lib/spots";
 import { issueName } from "@/lib/tags";
 import { BayDiagram } from "./BayDiagram";
+import { skuStock, stockSkus } from "@/lib/stock-info";
 import { FlagSkus } from "./FlagSkus";
 import { SubmitButton } from "./SubmitButton";
 
@@ -113,7 +114,7 @@ export function BaySpots({ spot, strips, stacks, types, flags: drawn, loaded, pl
               </div>
             </fieldset>
           ))}
-          <FlagSkus initial={flagSkus(current ?? {})} />
+          <FlagSkus initial={stockSkus(current ?? {})} whole={current && skuStock(current)} />
           <label className="field">Note<textarea className="input py-2" name="note" rows={2} maxLength={1000} defaultValue={current?.note} /></label>
           {problem && <p role="alert" className="error">{problem}</p>}
           <SubmitButton className="btn">{one ? "Save flag" : `Save ${picked.length} spots`}</SubmitButton>

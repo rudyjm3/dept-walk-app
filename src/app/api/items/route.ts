@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { AWAKE_COOKIE, AWAKE_OPTIONS } from "@/lib/env";
-import { deleteItem, finishItem, noStock, restoreItem, undoItem } from "@/lib/item-work";
+import { deleteItem, finishItem, noStock, restoreItem, saveStock, undoItem } from "@/lib/item-work";
+import { readStock } from "@/lib/stock-info";
 import { apiAccess, ownPost } from "@/lib/supabase/api";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -17,7 +18,11 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   if (!body || !UUID.test(body.id)) return new Response(null, { status: 400 });
   if (body.do === "finish") return Response.json(await finishItem(supabase, body.id, body.by));
-  if (body.do === "nostock") return Response.json(await noStock(supabase, body.id, body.sku));
+  if (body.do === "nostock") return Response.json(await noStock(supabase, body.id, body.sku, readStock(body.due, body.noDue, body.comment)));
+  if (body.do === "stock") {
+    const rows = (Array.isArray(body.rows) ? body.rows : []).slice(0, 20) as Record<string, unknown>[];
+    return Response.json(await saveStock(supabase, body.id, rows.map((r) => ({ sku: String(r?.sku ?? ""), info: readStock(r?.due, r?.noDue, r?.comment) }))));
+  }
   if (body.do === "undo") return Response.json(await undoItem(supabase, body.id));
   if (body.do === "delete") return Response.json(await deleteItem(supabase, body.id));
   if (body.do === "restore" && body.removed?.flag) return Response.json(await restoreItem(supabase, body.removed));
