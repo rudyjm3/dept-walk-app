@@ -1,6 +1,6 @@
 import { flagSkus, formatSku, type FlagSku } from "@/lib/sku";
 import { counts, skuChange, withWaiting, type OnHandsChange } from "@/lib/onhands";
-import { skuStock, stockWords } from "@/lib/stock-info";
+import { hasOwnStock, ownStock, skuStock, stockWords } from "@/lib/stock-info";
 
 type Stock = { sku?: string; skus?: FlagSku[]; stock_due?: string | null; stock_no_due?: boolean; stock_comment?: string; onhands_changes?: OnHandsChange[] };
 
@@ -17,10 +17,21 @@ export function SkuFacts({ stock, sku }: { stock: Stock; sku: FlagSku }) {
   );
 }
 
+/** Products on the item known only by their description, which have no on-hands to count. */
+export function Unnumbered({ stock }: { stock: Stock }) {
+  return flagSkus(stock).filter((k) => !k.sku).map((k, i) => (
+    <div key={i} className="min-w-0 break-words rounded-lg border-[1.5px] border-line p-3">
+      <p className="text-lg font-bold">{k.description}</p>
+      <p className="muted">No SKU number. It closes with the item.</p>
+      {hasOwnStock(k) && <p className="mt-1 font-semibold">{stockWords(ownStock(k))}</p>}
+    </div>
+  ));
+}
+
 /** An out of stock item's SKUs as cards, with where each one's on-hands stand. */
 export function StockSkuList({ stock }: { stock: Stock }) {
   const skus = withWaiting(flagSkus(stock).filter((k) => k.sku), stock.onhands_changes);
-  return skus.map((k) => {
+  const cards = skus.map((k) => {
     const change = skuChange(stock.onhands_changes, k.sku);
     return (
       <div key={k.sku} className="min-w-0 break-words rounded-lg border-[1.5px] border-line p-3">
@@ -32,4 +43,5 @@ export function StockSkuList({ stock }: { stock: Stock }) {
       </div>
     );
   });
+  return <>{cards}<Unnumbered stock={stock} /></>;
 }

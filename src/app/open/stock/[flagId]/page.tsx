@@ -4,7 +4,7 @@ import { Link } from "@/components/Link";
 import { Notice } from "@/components/Notice";
 import { ScanRow } from "@/components/ScanRow";
 import { StockFields } from "@/components/StockFields";
-import { SkuFacts } from "@/components/StockSkuList";
+import { SkuFacts, Unnumbered } from "@/components/StockSkuList";
 import { SubmitButton } from "@/components/SubmitButton";
 import { stamp } from "@/lib/dates";
 import { changedBack, counts, skuChange, withWaiting } from "@/lib/onhands";
@@ -106,6 +106,7 @@ export default async function OutOfStock({ params, searchParams }: PageProps<"/o
             </div>
           );
         })}
+        <Unnumbered stock={flag} />
         {picked !== "new" && <Link href={`${at}?sku=new`} className="btn-light">Add another SKU</Link>}
       </section>
 

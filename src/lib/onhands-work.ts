@@ -91,16 +91,19 @@ export async function changeBack(supabase: SupabaseClient, id: string, change: s
   const f = await openFlag(supabase, id);
   const was = f?.onhands_changes.find((c) => c.id === change && c.status === "pending" && c.created_at === seen);
   if (!f || !was) return CHANGED;
+  // Claimed first, so counts sent again in the meantime are not marked as looked at.
+  const claimed = await supabase.from("onhands_changes")
+    .update({ status: "changed_back", back_to: to, back_note: note.slice(0, 500), reviewed_at: new Date().toISOString() })
+    .eq("id", change).eq("status", "pending").eq("created_at", seen).select("id");
+  if (claimed.error) return FAILED;
+  if (!claimed.data?.length) return CHANGED;
   // Each one left keeps what it showed, which may have come from the one going.
   const skus = stockSkus(f).filter((k) => k.sku !== was.sku).map((k) => withOwnStock(k, skuStock(f, k.sku)));
   const issues = packDown ? [...new Set([...f.issues, "Needs pack down"])] : f.issues;
   const taken = await supabase.from("flags").update({ skus, sku: skus[0]?.sku ?? "", issues }).eq("id", id);
-  if (taken.error) return FAILED;
-  const { error } = await supabase.from("onhands_changes")
-    .update({ status: "changed_back", back_to: to, back_note: note.slice(0, 500), reviewed_at: new Date().toISOString() }).eq("id", change);
-  if (error) {
-    // The SKU goes back on, so the change is still there to try again.
-    await supabase.from("flags").update({ skus: f.skus, sku: f.sku, issues: f.issues }).eq("id", id);
+  if (taken.error) {
+    // Put back to waiting, so it can be tried again.
+    await supabase.from("onhands_changes").update({ status: "pending", back_to: null, back_note: "", reviewed_at: null }).eq("id", change);
     return FAILED;
   }
   return settle(supabase, id);
