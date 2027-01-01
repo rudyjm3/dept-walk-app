@@ -19,8 +19,8 @@ type Props = {
   flags: MapFlag[];
   /** "Walked, 3 open" for each aisle. */
   status: Record<string, string>;
-  /** For an associate: taps only look, and their main aisle is filled in. The supervisor's map has none. */
-  view?: { hrefs: MapHrefs; aisle: (id: string) => string; mine: string[] };
+  /** For an associate: taps only look, their main aisle is filled in and the ones they support are outlined. The supervisor's map has none. */
+  view?: { hrefs: MapHrefs; aisle: (id: string) => string; mine: string[]; support: string[] };
 };
 
 /** Feet in front of the desk for what stands there, and behind it for the way through to the racks. */
@@ -34,6 +34,8 @@ export function DepartmentMap({ blocks, desk, strips, stacks, types, flags, stat
   const hrefs = view?.hrefs ?? EDIT_HREFS;
   const aisleHref = view?.aisle ?? ((id: string) => `/aisles/${id}`);
   const theirs = (aisle?: string) => !!aisle && !!view?.mine.includes(aisle);
+  /** How a bay with nothing open shows that it is theirs, or one they support. */
+  const yours = (aisle: string) => (theirs(aisle) ? "border-brand bg-brand text-white" : view?.support.includes(aisle) ? "!border-2 border-brand bg-white text-brand" : "");
   const ring = (place: string) => (flags.some((f) => f.place === place) ? "0 0 0 2px #c0271f" : undefined);
   const stripDot = (s: Strip) => {
     const bg = stripType(s, types)?.color ?? "#ffffff";
@@ -73,7 +75,7 @@ export function DepartmentMap({ blocks, desk, strips, stacks, types, flags, stat
     return (
       <Link key={spot.id} href={hrefs.bay(spot.id)}
         aria-label={`${spotCode(aisle.label, spot.kind, spot.num)}${spot.cap_number ? `, EC number ${spot.cap_number}` : ""}${open ? `, ${open} open` : ""}${mine.length ? `, ${mine.length} clip strips` : ""}${standing.length ? ", wing stack" : ""}`}
-        className={`relative flex ${size} flex-col items-center justify-center gap-0.5 border font-display text-[16px] font-semibold leading-none ${!open && spot.kind === "bay" && theirs(aisle.id) ? "border-brand bg-brand text-white" : tone} ${className}`}>
+        className={`relative flex ${size} flex-col items-center justify-center gap-0.5 border font-display text-[16px] font-semibold leading-none ${(!open && spot.kind === "bay" && yours(aisle.id)) || tone} ${className}`}>
         <span className={`flex items-center gap-1 ${spot.kind === "end_cap" ? "flex-col" : ""}`}>
           {text}
           <CapTag number={spot.cap_number} />
@@ -224,7 +226,7 @@ export function DepartmentMap({ blocks, desk, strips, stacks, types, flags, stat
     );
   };
 
-  const key = [...(view ? [["bg-brand", "Your aisle"]] : []), ["bg-amber", "Open item"], ["bg-danger", "Safety"], ["rounded-full border-2 border-muted", "Clip strip"], ["border-2 border-muted", "Wing stack"], ["bg-ink", "End cap"], ["border-[1.5px] border-ink bg-white", "Side cap"],
+  const key = [...(view ? [["bg-brand", "Your aisle"], ["border-2 border-brand", "You support"]] : []), ["bg-amber", "Open item"], ["bg-danger", "Safety"], ["rounded-full border-2 border-muted", "Clip strip"], ["border-2 border-muted", "Wing stack"], ["bg-ink", "End cap"], ["border-[1.5px] border-ink bg-white", "Side cap"],
     ...(desk ? [["!h-[18px] border-2 border-muted", "Stack-out"]] : [])];
   return (
     <>

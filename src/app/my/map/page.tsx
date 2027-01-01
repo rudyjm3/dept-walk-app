@@ -14,6 +14,7 @@ export default async function Map({ searchParams }: PageProps<"/my/map">) {
     ?? map.departments.find((d) => d.id === map.aisles.find((a) => a.id === main?.aisle_id)?.department_id)
     ?? map.departments[0];
   const aisles = map.aisles.filter((a) => a.department_id === current?.id);
+  const ids = (role: "main" | "support") => map.mine.filter((m) => m.role === role).map((m) => m.aisle_id);
   const status = Object.fromEntries(aisles.map((a) => {
     const role = map.mine.find((m) => m.aisle_id === a.id)?.role;
     const open = map.flags.filter((f) => a.spots.some((s) => s.id === f.spot_id)).length;
@@ -40,7 +41,7 @@ export default async function Map({ searchParams }: PageProps<"/my/map">) {
         <div className="min-w-0">
           <DepartmentMap blocks={departmentMap(aisles.map((a) => shareWalkthroughs(a, aisles)))} desk={aisles.find(isDesk)}
             strips={map.strips} stacks={map.stacks} types={map.types} flags={map.flags} status={status}
-            view={{ hrefs: mapHrefs, aisle: (id) => `/my/map/${id}`, mine: map.mine.filter((m) => m.role === "main").map((m) => m.aisle_id) }} />
+            view={{ hrefs: mapHrefs, aisle: (id) => `/my/map/${id}`, mine: ids("main"), support: ids("support") }} />
         </div>
       )}
     </main>
