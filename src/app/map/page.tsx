@@ -2,6 +2,7 @@ import { loadOpenItems, mapFlags } from "@/lib/open-items";
 import { walkedThisWeek } from "@/lib/week-walks";
 import { redirect } from "next/navigation";
 import { DepartmentMap } from "@/components/DepartmentMap";
+import { QuickEdit } from "@/components/QuickEdit";
 import { DepartmentSwitcher } from "@/components/DepartmentSwitcher";
 import { getDepartments } from "@/lib/department";
 import { isDesk } from "@/lib/desk";
@@ -11,7 +12,8 @@ import type { Spot } from "@/lib/spots";
 import { SHAPE_COLUMNS, shareWalkthroughs } from "@/lib/layout";
 import { pageUser } from "@/lib/supabase/server";
 
-export default async function WideMap() {
+export default async function WideMap({ searchParams }: PageProps<"/map">) {
+  const { edit } = await searchParams;
   const supabase = await pageUser();
   const { list, current } = await getDepartments(supabase);
   if (!current) redirect("/setup");
@@ -51,6 +53,7 @@ export default async function WideMap() {
         : <DepartmentMap blocks={departmentMap(aisles.map((a) => shareWalkthroughs(a, aisles)))} desk={aisles.find(isDesk)} strips={(strips.data ?? []) as Strip[]} stacks={(stacks.data ?? []) as Stack[]}
             types={wingTypes} flags={mapFlags(items)}
             status={Object.fromEntries(aisles.map((a) => [a.id, `${walked.has(a.id) ? "Walked" : "Not walked"}, ${items.filter((i) => i.aisleId === a.id).length} open`]))} />}
+      {typeof edit === "string" && <QuickEdit supabase={supabase} edit={edit} map="/map" />}
     </main>
   );
 }

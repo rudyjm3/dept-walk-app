@@ -1,5 +1,6 @@
 "use server";
 
+import { markReviewed } from "@/lib/quarter-mark";
 import { readStock, stockRow, stockSaid, stockSkus, withOwnStock } from "@/lib/stock-info";
 import { redirect } from "next/navigation";
 import { today } from "@/lib/dates";
@@ -204,7 +205,12 @@ export async function saveFixture(form: FormData): Promise<SaveResult> {
   }
   const remembered = await rememberBarcodes(supabase, rows.map((k) => ({ ...k, sku: k.sku ?? "" })));
   const moved = from !== to;
+  // Saved from the quarterly list or a map: that counts as looking at it this quarter.
+  const quarter = text(form, "quarter");
+  if (quarter) await markReviewed(supabase, strip ? "strip" : "stack", data as string, quarter);
   await flash(`${name} ${!id ? "added" : moved ? "moved" : "saved"}.${remembered}`);
+  const after = text(form, "after");
+  if (/^\/(map|quarter|aisles\/[0-9a-f-]+)$/.test(after)) redirect(after);
   return { id: data as string, moved };
 }
 

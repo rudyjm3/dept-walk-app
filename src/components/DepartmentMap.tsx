@@ -31,14 +31,14 @@ export function DepartmentMap({ blocks, desk, strips, stacks, types, flags, stat
   const stripDot = (s: Strip) => {
     const bg = stripType(s, types)?.color ?? "#ffffff";
     return (
-      <Link key={s.id} href={`/fixtures/strip/${s.id}`} aria-label="Clip strip" className="flex size-[18px] flex-none items-center justify-center rounded-full border-2 text-[8px] font-bold leading-none"
+      <Link key={s.id} href={`?edit=strip:${s.id}`} scroll={false} aria-label="Clip strip" className="flex size-[18px] flex-none items-center justify-center rounded-full border-2 text-[8px] font-bold leading-none"
         style={{ background: bg, color: textOn(bg), borderColor: bg === "#ffffff" ? "#48607a" : bg, boxShadow: ring(`strip:${s.id}`) }}>CS</Link>
     );
   };
   const stackSquare = (s: Stack) => {
     const bg = types.find((t) => t.id === s.type_id)?.color ?? "#ffffff";
     return (
-      <Link key={s.id} href={`/fixtures/stack/${s.id}`} aria-label="Wing stack" className="flex size-[18px] flex-none items-center justify-center rounded-sm border-2 text-[8px] font-bold leading-none"
+      <Link key={s.id} href={`?edit=stack:${s.id}`} scroll={false} aria-label="Wing stack" className="flex size-[18px] flex-none items-center justify-center rounded-sm border-2 text-[8px] font-bold leading-none"
         style={{ background: bg, color: textOn(bg), borderColor: bg === "#ffffff" ? "#48607a" : bg, boxShadow: ring(`stack:${s.id}`) }}>WS</Link>
     );
   };

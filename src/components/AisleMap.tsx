@@ -60,12 +60,12 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, nextRack,
   };
 
   const stripLink = (s: Strip, className = "", size = 28) => (
-    <Link key={s.id} href={`/fixtures/strip/${s.id}`} aria-label={`Clip strip ${stripLabel(s)}`} className={className}>
+    <Link key={s.id} href={`?edit=strip:${s.id}`} scroll={false} aria-label={`Clip strip ${stripLabel(s)}`} className={className}>
       <StripMark strip={s} types={types} flagged={flagged(`strip:${s.id}`)} size={size} />
     </Link>
   );
   const stackLink = (stack: Stack, size: number) => (
-    <Link key={stack.id} href={`/fixtures/stack/${stack.id}`} aria-label="Wing stack" className="flex">
+    <Link key={stack.id} href={`?edit=stack:${stack.id}`} scroll={false} aria-label="Wing stack" className="flex">
       <StackMark size={size} type={types.find((t) => t.id === stack.type_id)} code={stack.map_code}
         department={stack.wing_stack_skus.find((k) => k.other_department)?.other_department ?? ""}
         flagged={flagged(`stack:${stack.id}`)} />

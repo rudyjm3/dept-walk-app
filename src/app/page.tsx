@@ -8,6 +8,8 @@ import { shortDate, today, workWeek, monthName } from "@/lib/dates";
 import { inAisle, isDesk } from "@/lib/desk";
 import { previousFiscalMonth, salesDue } from "@/lib/fiscal";
 import { sectionsDone } from "@/lib/sales";
+import { reviewQuarter } from "@/lib/quarter";
+import { loadQuarter } from "@/lib/quarter-data";
 import { getDepartments } from "@/lib/department";
 import { loadAudit } from "@/lib/audit-data";
 import { loadAuditItems, loadOnHands, loadOpenItems, mapFlags, type OpenItem } from "@/lib/open-items";
@@ -52,6 +54,12 @@ export default async function Dashboard() {
     tagProblems = tags.length;
     reviewed = new Set((reviews.data ?? []).filter((r) => sectionsDone(r.sales_bays, r.sales_skus) === 4).map((r) => r.aisle_id as string));
   }
+
+  const quarter = reviewQuarter(now);
+  const mapped = quarter.remind
+    ? (await Promise.all(list.map(async (d) => ({ d, data: await loadQuarter(supabase, d.id, quarter.start) }))))
+      .flatMap(({ d, data }) => (data?.items.length ? [{ d, total: data.items.length, done: data.items.filter((i) => i.reviewed).length }] : []))
+    : [];
 
   const toWalk = aisles.filter((a) => !walked.has(a.id));
   const safety = items.filter((i) => i.safety);
@@ -99,6 +107,14 @@ export default async function Dashboard() {
               </span>
               <Icon name="right" size={20} />
             </Link>
+          )}
+          {mapped.some((m) => m.done < m.total) && (
+            <section className={`card border-t-[6px] ${now > quarter.due ? "border-danger" : "border-amber"}`}>
+              <h2>{quarter.ahead ? `New quarter starts ${shortDate(quarter.start)}` : "Review quarterly mapped items"}</h2>
+              <p className="muted">Check end caps, wing stacks, stack-outs and clip strips, then update the maps. {now > quarter.due ? "Overdue, was due" : "Finish by"} {shortDate(quarter.due)}.</p>
+              {mapped.map(({ d, done, total }) => <p key={d.id} className="font-semibold">{d.number} {d.name}: {done} of {total} reviewed</p>)}
+              <Link href="/quarter" className="btn">Open quarterly list</Link>
+            </section>
           )}
           <OnHandsCard stock={stock} />
           <div className="flex gap-3">
