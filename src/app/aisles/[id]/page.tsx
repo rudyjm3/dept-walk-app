@@ -10,6 +10,7 @@ import { PaintDesk } from "@/components/PaintDesk";
 import { aisleName, isDesk } from "@/lib/desk";
 import { aisleNeighbors } from "@/lib/aisle-neighbors";
 import { aisleFeet } from "@/lib/dept-map";
+import { addCapNumbers } from "@/lib/cap-numbers";
 import { SHAPE_COLUMNS, shareWalkthroughs } from "@/lib/layout";
 import { loadWalkthroughs } from "@/lib/walkthroughs";
 import { QuickEdit } from "@/components/QuickEdit";
@@ -48,6 +49,7 @@ export default async function MapPage({ params, searchParams }: PageProps<"/aisl
     ? (next.spots as (Spot & { active: boolean })[]).filter((s) => s.kind === "end_cap" && s.active)
     : [];
 
+  await addCapNumbers(supabase, [...spots, ...nextCaps]);
   // The next rack's end caps are drawn here too, so their clip strips and wing stacks are needed.
   const ids = [...spots, ...nextCaps].map((s) => s.id);
   const [strips, stacks, flags] = await Promise.all([

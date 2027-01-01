@@ -7,6 +7,7 @@ import { Notice } from "@/components/Notice";
 import { SubmitButton } from "@/components/SubmitButton";
 import { loadBay, loadPlaces } from "@/lib/bay-data";
 import { today } from "@/lib/dates";
+import { fiscalMonth } from "@/lib/fiscal";
 import { reviewQuarter } from "@/lib/quarter";
 import { spotCode } from "@/lib/spots";
 import { pageUser } from "@/lib/supabase/server";
@@ -39,12 +40,17 @@ export default async function QuarterItem({ params, searchParams }: PageProps<"/
   if (kind === "cap") {
     if (spot.kind !== "end_cap") notFound();
     const { data: cap, error: missing } = await supabase.from("spots").select("quarterly, cap_skus").eq("id", id).single();
+    const { data: numbered } = await supabase.from("spots").select("cap_number").eq("id", id).maybeSingle();
     body = missing ? <p className="card">This needs a database update that has not been applied yet.</p> : (
       <>
         <form action={saveCap} className="card">
           <input type="hidden" name="id" value={id} />
           <input type="hidden" name="quarter" value={quarter} />
           <label className="chip pick !justify-start gap-2 !px-3"><input type="checkbox" name="quarterly" defaultChecked />Quarterly mapped (CMAP)</label>
+          {numbered && (
+            <label className="field"><span>EC number<span className="font-medium text-muted"> from the Q{fiscalMonth(quarter).quarter} map, if it has one</span></span>
+              <input className="input" type="number" name="code" min={1} max={999} defaultValue={numbered.cap_number ?? ""} /></label>
+          )}
           <CapSkus initial={cap.cap_skus as { sku: string; description: string }[]} />
           <SubmitButton className="btn">Save and mark reviewed</SubmitButton>
         </form>

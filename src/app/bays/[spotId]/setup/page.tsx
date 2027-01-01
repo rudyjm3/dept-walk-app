@@ -2,6 +2,7 @@ import { Back } from "@/components/Back";
 import { CountField } from "@/components/CountField";
 import { DeskStacks } from "@/components/DeskStacks";
 import { FixtureSetup } from "@/components/FixtureSetup";
+import { Link } from "@/components/Link";
 import { Notice } from "@/components/Notice";
 import { SubmitButton } from "@/components/SubmitButton";
 import { loadBay, loadPlaces } from "@/lib/bay-data";
@@ -37,6 +38,10 @@ export default async function BaySetup({ params, searchParams }: PageProps<"/bay
       ))}
 
       {places && desk && <DeskStacks spot={spot.id} stacks={stacks} types={types} places={places} back={`/bays/${spot.id}/setup`} />}
+      {spot.kind === "end_cap" && !desk && (
+        <Link href={`/quarter/cap/${spot.id}`} className="btn-light">EC number and quarterly products</Link>
+      )}
+
       {places && !desk && (
         <FixtureSetup spot={{ id: spot.id, overhead: spot.overhead_shelves, selling: spot.selling_shelves }}
           strips={spot.aisles.has_clip_strips || strips.length ? strips : null} stacks={stacks} types={types} places={places} back={`/bays/${spot.id}/setup`} />

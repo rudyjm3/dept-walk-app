@@ -34,11 +34,16 @@ export async function loadQuarter(supabase: SupabaseClient, departmentId: string
   const spots = aisles.flatMap((a) => a.spots.filter((s) => s.active && !s.other_department).sort(compareSpots)
     .map((s) => ({ ...s, aisleId: a.id, aisle: a.label, code: spotCode(a.label, s.kind, s.num), desk: isDesk(a) })));
   const ids = spots.map((s) => s.id);
-  const [strips, stacks] = await Promise.all([
+  const [strips, stacks, caps] = await Promise.all([
     supabase.from("clip_strips").select(STRIP_COLUMNS).in("spot_id", ids).eq("active", true).order("id"),
     supabase.from("wing_stacks").select(STACK_COLUMNS).in("spot_id", ids).eq("active", true).order("id"),
+    // Asked for on its own, so the list still opens before the database has the column.
+    supabase.from("spots").select("id, cap_number").in("id", ids).not("cap_number", "is", null),
   ]);
   if (strips.error || stacks.error) throw new Error((strips.error ?? stacks.error)!.message);
+
+  if (caps.error && !NOT_READY.includes(caps.error.code)) throw new Error(caps.error.message);
+  const capNumbers = new Map((caps.data ?? []).map((c) => [c.id as string, c.cap_number as number]));
 
   const types = (typeRes.data ?? []) as WingType[];
   const quarterly = (name?: string) => /^cmap/i.test(name ?? "");
@@ -49,7 +54,7 @@ export async function loadQuarter(supabase: SupabaseClient, departmentId: string
     const item = (kind: QuarterItem["kind"], id: string, rest: Pick<QuarterItem, "mark" | "skus" | "location" | "number">) =>
       ({ ...at, ...rest, kind, id, reviewed: done.has(`${kind}:${id}`) });
     return [
-      ...(s.kind === "end_cap" && s.quarterly ? [item("cap", s.id, { mark: "EC", skus: digits(s.cap_skus), location: null, number: null })] : []),
+      ...(s.kind === "end_cap" && s.quarterly ? [item("cap", s.id, { mark: "EC", skus: digits(s.cap_skus), location: null, number: capNumbers.get(s.id) ?? null })] : []),
       ...((stacks.data ?? []) as Stack[]).filter((x) => x.spot_id === s.id && quarterly(types.find((t) => t.id === x.type_id)?.name))
         .map((x) => item("stack", x.id, { mark: x.stand === "stack_out" ? "SO" : "WS", skus: digits(x.wing_stack_skus), location: x.location, number: x.map_code })),
       ...((strips.data ?? []) as Strip[]).filter((x) => x.spot_id === s.id && (x.mapped || quarterly(stripType(x, types)?.name)))
