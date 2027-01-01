@@ -47,7 +47,7 @@ const Group = ({ title, children }: { title: string; children: React.ReactNode }
  * The one form for a clip strip or a wing stack, new or saved: what is on it, where it goes, and its type
  * and dates. Naming another place moves it. A post should hold one of each, so a second asks first.
  */
-export function FixtureForm({ kind, it, types, places, spot, side, line, back, onSaved, children }: Fixture & {
+export function FixtureForm({ kind, it, types, places, spot, side, line, back, onSaved, children, quarter, after }: Fixture & {
   types: WingType[]; places: Places;
   /** The bay or end cap it is on, or that is being filled in. */
   spot: string;
@@ -59,6 +59,10 @@ export function FixtureForm({ kind, it, types, places, spot, side, line, back, o
   back: string;
   onSaved?: (id: string, moved: boolean) => void;
   children?: React.ReactNode;
+  /** Saving marks it reviewed for the fiscal quarter starting then. */
+  quarter?: string;
+  /** The map or list to go back to once it is saved. */
+  after?: string;
 }) {
   const strip = kind === "strip";
   const wasOut = !strip && (it as Stack | undefined)?.stand === "stack_out";
@@ -126,6 +130,8 @@ export function FixtureForm({ kind, it, types, places, spot, side, line, back, o
         <input type="hidden" name="kind" value={kind} />
         <input type="hidden" name="id" value={it?.id ?? ""} />
         <input type="hidden" name="from" value={spot} />
+        {quarter && <input type="hidden" name="quarter" value={quarter} />}
+        {after && <input type="hidden" name="after" value={after} />}
 
         <Group title="Products">
           {rows.map((k, i) => (

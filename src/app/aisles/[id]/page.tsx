@@ -12,6 +12,7 @@ import { aisleNeighbors } from "@/lib/aisle-neighbors";
 import { aisleFeet } from "@/lib/dept-map";
 import { SHAPE_COLUMNS, shareWalkthroughs } from "@/lib/layout";
 import { loadWalkthroughs } from "@/lib/walkthroughs";
+import { QuickEdit } from "@/components/QuickEdit";
 import { OpenList } from "@/components/OpenList";
 import { STACK_COLUMNS, STRIP_COLUMNS, type Stack, type Strip, type WingType } from "@/lib/fixtures";
 import { AUDIT_PLACE, loadDoneItems, loadOpenItems } from "@/lib/open-items";
@@ -61,7 +62,7 @@ export default async function MapPage({ params, searchParams }: PageProps<"/aisl
   const backs = (step: number) => aisle.layout === "odd_even" && /^\d+$/.test(aisle.label)
     ? all.find((a) => a.label === String(Number(aisle.label) + step))?.label : undefined;
   const desk = isDesk(aisle);
-  const { error: problem } = await searchParams;
+  const { error: problem, edit } = await searchParams;
 
   return (
     <main className="page">
@@ -94,6 +95,7 @@ export default async function MapPage({ params, searchParams }: PageProps<"/aisl
       </section>
       <DoneList done={done} back={`/aisles/${aisle.id}`} />
       <Link href={`/walk/${aisle.id}`} className="btn">{desk ? "Walk the paint desk" : "Walk this aisle"}</Link>
+      {typeof edit === "string" && <QuickEdit supabase={supabase} edit={edit} map={`/aisles/${aisle.id}`} />}
     </main>
   );
 }

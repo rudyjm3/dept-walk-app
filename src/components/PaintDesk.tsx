@@ -38,7 +38,7 @@ export function PaintDesk({ spots, stacks, types, flags, large = false }: {
   const outside = spots.find((s) => s.num === DESK_STACKS);
   const line = inLine(stacks.filter((s) => s.spot_id === outside?.id));
   const mark = (s: Stack) => (
-    <Link key={s.id} href={`/fixtures/stack/${s.id}`} aria-label={`${s.stand === "stack_out" ? "Stack-out" : "Wing stack"}${s.wing_stack_skus[0]?.description ? `, ${s.wing_stack_skus[0].description}` : ""}`} className="flex flex-none">
+    <Link key={s.id} href={`?edit=stack:${s.id}`} scroll={false} aria-label={`${s.stand === "stack_out" ? "Stack-out" : "Wing stack"}${s.wing_stack_skus[0]?.description ? `, ${s.wing_stack_skus[0].description}` : ""}`} className="flex flex-none">
       <StackMark type={types.find((t) => t.id === s.type_id)} code={large ? s.map_code : null} out={s.stand === "stack_out"}
         department={large ? s.wing_stack_skus.find((k) => k.other_department)?.other_department ?? "" : ""}
         flagged={flags.some((f) => f.place === `stack:${s.id}`)} size={large ? 34 : 18} />

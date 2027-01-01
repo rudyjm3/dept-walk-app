@@ -19,6 +19,7 @@ const WALK = [
   ["Start aisle walk", "/walk"],
   ["Bear tag audit", "/audit"],
   ["Sales review", "/sales"],
+  ["Quarterly review", "/quarter"],
   ["Enter weekly stats", "/stats"],
 ];
 
