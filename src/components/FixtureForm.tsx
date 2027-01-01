@@ -10,7 +10,10 @@ import { ScanRow } from "@/components/ScanRow";
 import { SubmitButton } from "@/components/SubmitButton";
 import { aisleName, DESK_SIDES } from "@/lib/desk";
 import type { Places } from "@/lib/bay-data";
+import { today } from "@/lib/dates";
+import { fiscalMonth } from "@/lib/fiscal";
 import { choiceType, stripSkus, stripType, type Stack, type StackSku, type Strip, type WingType } from "@/lib/fixtures";
+import { reviewQuarter } from "@/lib/quarter";
 import { formatSku } from "@/lib/sku";
 
 export type Side = "left" | "right";
@@ -67,6 +70,8 @@ export function FixtureForm({ kind, it, types, places, spot, side, line, back, o
   const strip = kind === "strip";
   const wasOut = !strip && (it as Stack | undefined)?.stand === "stack_out";
   const name = wasOut ? "Stack-out" : NAME[kind];
+  // Map numbers are given out by fiscal quarter, so the field says which quarter's map to read.
+  const mapQuarter = fiscalMonth(quarter ?? reviewQuarter(today()).start).quarter;
   const here = places.aisles.find((a) => a.spots.some((s) => s.id === spot));
   const saved = strip ? (it ? stripSkus(it as Strip) : []) : (it as Stack | undefined)?.wing_stack_skus ?? [];
   const wasSide = (strip ? (it as Strip | undefined)?.post : (it as Stack | undefined)?.side) ?? side;
@@ -214,7 +219,7 @@ export function FixtureForm({ kind, it, types, places, spot, side, line, back, o
               ))}
             </fieldset>
           ) : <Link href="/setup/wing-types" className="btn-light">Add types first</Link>}
-          <label className="field"><span>{strip ? "CS" : "WS"} number<span className="font-medium text-muted"> from the map, if it has one</span></span>
+          <label className="field"><span>{strip ? "CS" : wasOut ? "Stack-out" : "WS"} number<span className="font-medium text-muted"> from the Q{mapQuarter} map, if it has one</span></span>
             <input className="input" type="number" name="code" min={1} max={999} defaultValue={code ?? ""} /></label>
           <div className="grid grid-cols-2 gap-2.5">
             <label className="field min-w-0">Start<input className="input" type="date" name="start" defaultValue={it?.start_date ?? ""} /></label>
