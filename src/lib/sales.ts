@@ -53,7 +53,7 @@ export function checkDraft(draft: Draft) {
   const bays: Record<string, unknown>[] = [];
   const skus: Record<string, unknown>[] = [];
   const figures = (line: BayLine) => Object.fromEntries(NUMBERS.map((k) => [k, toNumber(line[k])]));
-  const bad = (row: object) => Object.values(row).some((v) => Number.isNaN(v));
+  const bad = (row: object) => Object.values(row).some((v) => v === null || Number.isNaN(v)); // "-" or "." alone is no figure
   const blank = (line: BayLine) => NUMBERS.filter((k) => !line[k].trim()).map((k) => FIGURE_NAMES[k]);
   const partial = (section: string, add: string[]) =>
     ({ error: `${section} is only partly filled in. Add ${listed(add)}, or clear what you started.` });

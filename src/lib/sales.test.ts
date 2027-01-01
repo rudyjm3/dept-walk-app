@@ -32,6 +32,8 @@ describe("sales review", () => {
   });
   it("blocks a line that is only partly filled in", () => {
     const half = { ...EMPTY_BAY, spot: "a", sales: "10" };
+    for (const comp of ["-", "."])
+      expect(checkDraft({ ...draft, bays: { ...draft.bays, top: [{ ...bay("a"), comp }] } }).error).toMatch(/Check the numbers/);
     expect(checkDraft({ ...draft, bays: { ...draft.bays, top: [half] } }).error).toMatch(/Top bay 1 .*Comp \$, Units and Unit comp/);
     expect(checkDraft({ ...draft, bays: { ...draft.bays, top: [{ ...bay("a"), spot: "" }] } }).error).toMatch(/the bay/);
     expect(checkDraft({ ...draft, skus: { ...none, top: [{ ...EMPTY_SKU, sku: "456987" }] } }).error).toMatch(/Top SKU 1 /);
