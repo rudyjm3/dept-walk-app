@@ -4,6 +4,7 @@ import { DESK_STACKS, inLine } from "@/lib/desk";
 import type { Stack, WingType } from "@/lib/fixtures";
 import { spotCode, type Spot } from "@/lib/spots";
 import { spotTone, type MapFlag } from "@/lib/spot-tone";
+import { EDIT_HREFS, type MapHrefs } from "./AisleMap";
 import { StackMark } from "./Marks";
 
 const box = (left: number, top: number, width: number, height: number): CSSProperties =>
@@ -30,15 +31,16 @@ export function DeskShape({ tile }: { tile: (num: number, arm: boolean, classNam
 }
 
 /** The desk on a map, with its wing stacks and stack-outs standing along the front and right side. */
-export function PaintDesk({ spots, stacks, types, flags, large = false }: {
+export function PaintDesk({ spots, stacks, types, flags, large = false, hrefs = EDIT_HREFS }: {
   spots: Spot[]; stacks: Stack[]; types: WingType[]; flags: MapFlag[];
   /** On its own page rather than on the department map. */
   large?: boolean;
+  hrefs?: MapHrefs;
 }) {
   const outside = spots.find((s) => s.num === DESK_STACKS);
   const line = inLine(stacks.filter((s) => s.spot_id === outside?.id));
   const mark = (s: Stack) => (
-    <Link key={s.id} href={`?edit=stack:${s.id}`} scroll={false} aria-label={`${s.stand === "stack_out" ? "Stack-out" : "Wing stack"}${s.wing_stack_skus[0]?.description ? `, ${s.wing_stack_skus[0].description}` : ""}`} className="flex flex-none">
+    <Link key={s.id} href={hrefs.stack(s.id, s.spot_id)} scroll={false} aria-label={`${s.stand === "stack_out" ? "Stack-out" : "Wing stack"}${s.wing_stack_skus[0]?.description ? `, ${s.wing_stack_skus[0].description}` : ""}`} className="flex flex-none">
       <StackMark type={types.find((t) => t.id === s.type_id)} code={large ? s.map_code : null} out={s.stand === "stack_out"}
         department={large ? s.wing_stack_skus.find((k) => k.other_department)?.other_department ?? "" : ""}
         flagged={flags.some((f) => f.place === `stack:${s.id}`)} size={large ? 34 : 18} />
@@ -55,7 +57,7 @@ export function PaintDesk({ spots, stacks, types, flags, large = false }: {
         const { open, tile, count } = spotTone(flags, spot);
         const code = spotCode("PD", "bay", num);
         return (
-          <Link key={`${num}${arm}`} href={`/bays/${spot.id}`} aria-hidden={arm || undefined} tabIndex={arm ? -1 : undefined}
+          <Link key={`${num}${arm}`} href={hrefs.bay(spot.id)} aria-hidden={arm || undefined} tabIndex={arm ? -1 : undefined}
             aria-label={arm ? undefined : `${code}${open ? `, ${open} open` : ""}`} style={style}
             className={`flex items-center justify-center gap-0.5 border font-display font-bold leading-none ${open ? tile : "border-brand bg-[#cfe0f7] text-ink"} ${large ? "text-[20px]" : num === 1 ? "text-[16px]" : "text-[13px]"} ${className}`}>
             {!arm && (large || num === 1 ? code : code.slice(3))}

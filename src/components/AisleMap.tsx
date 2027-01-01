@@ -9,6 +9,15 @@ import { spotTone, type MapFlag } from "@/lib/spot-tone";
 import { CapTag } from "./CapTag";
 import { StackMark, StripMark } from "./Marks";
 
+export type MapHrefs = {
+  bay: (spot: string) => string;
+  strip: (id: string, spot: string) => string;
+  stack: (id: string, spot: string) => string;
+};
+
+/** The supervisor's: a bay opens, and a marker is edited over the map. */
+export const EDIT_HREFS: MapHrefs = { bay: (spot) => `/bays/${spot}`, strip: (id) => `?edit=strip:${id}`, stack: (id) => `?edit=stack:${id}` };
+
 type Props = {
   aisle: AisleShape & { label: string };
   spots: Spot[];
@@ -23,6 +32,8 @@ type Props = {
   floor?: string;
   /** The aisles backing onto each side. */
   behind: Partial<Record<"odd" | "even", string>>;
+  /** Where a tap goes, for someone who only looks. */
+  hrefs?: MapHrefs;
 };
 
 /** Screen pixels to a foot of store. */
@@ -33,7 +44,7 @@ const px = (feet: number) => feet * PX;
  * Drawn to scale, as you walk it: bay 1 is at the bottom, odd bays on the right. A bay is 8 ft
  * along the aisle and 4 ft deep; an end cap is 4 ft deep and spans its whole 8 ft rack.
  */
-export function AisleMap({ aisle, spots, strips, stacks, types, flags, nextRack, feet, behind, floor = "" }: Props) {
+export function AisleMap({ aisle, spots, strips, stacks, types, flags, nextRack, feet, behind, floor = "", hrefs = EDIT_HREFS }: Props) {
   const find = (kind: Spot["kind"], num: number) => spots.find((s) => s.kind === kind && s.num === num);
   const flagged = (place: string) => flags.some((f) => f.place === place);
 
@@ -51,7 +62,7 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, nextRack,
     const { open: n, tile: tone, count } = spotTone(flags, spot);
     const warn = fixtureConflicts(strips.filter((s) => s.spot_id === spot.id), stacks.filter((s) => s.spot_id === spot.id));
     return (
-      <Link key={spot.id} href={`/bays/${spot.id}`} aria-label={`${spotCode(label, spot.kind, spot.num)}${spot.cap_number ? `, EC number ${spot.cap_number}` : ""}${n ? `, ${n} open` : ""}`}
+      <Link key={spot.id} href={hrefs.bay(spot.id)} aria-label={`${spotCode(label, spot.kind, spot.num)}${spot.cap_number ? `, EC number ${spot.cap_number}` : ""}${n ? `, ${n} open` : ""}`}
         className={`relative flex h-full min-w-0 items-center justify-center gap-1 rounded-lg border font-display text-[18px] font-bold leading-none ${tone} ${className}`}>
         {text ?? spotCode(label, spot.kind, spot.num)}
         <CapTag number={spot.cap_number} />
@@ -62,12 +73,12 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, nextRack,
   };
 
   const stripLink = (s: Strip, className = "", size = 28) => (
-    <Link key={s.id} href={`?edit=strip:${s.id}`} scroll={false} aria-label={`Clip strip ${stripLabel(s)}`} className={className}>
+    <Link key={s.id} href={hrefs.strip(s.id, s.spot_id)} scroll={false} aria-label={`Clip strip ${stripLabel(s)}`} className={className}>
       <StripMark strip={s} types={types} flagged={flagged(`strip:${s.id}`)} size={size} />
     </Link>
   );
   const stackLink = (stack: Stack, size: number) => (
-    <Link key={stack.id} href={`?edit=stack:${stack.id}`} scroll={false} aria-label="Wing stack" className="flex">
+    <Link key={stack.id} href={hrefs.stack(stack.id, stack.spot_id)} scroll={false} aria-label="Wing stack" className="flex">
       <StackMark size={size} type={types.find((t) => t.id === stack.type_id)} code={stack.map_code}
         department={stack.wing_stack_skus.find((k) => k.other_department)?.other_department ?? ""}
         flagged={flagged(`stack:${stack.id}`)} />

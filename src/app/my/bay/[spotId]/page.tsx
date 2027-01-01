@@ -2,41 +2,40 @@ import { notFound } from "next/navigation";
 import { BayMarks } from "@/components/associate/BayMarks";
 import { MyItemCard } from "@/components/associate/MyItemCard";
 import { Back } from "@/components/Back";
+import { isId, loadBay } from "@/lib/associate/bay";
 import { loadMine } from "@/lib/associate/data";
-import { mine } from "@/lib/associate/session";
+import { bayItems } from "@/lib/associate/view";
 import { aisleName } from "@/lib/desk";
-import { spotCode, type SpotKind } from "@/lib/spots";
+import { spotCode } from "@/lib/spots";
 
-type Bay = {
-  spot: { id: string; kind: SpotKind; num: number; overhead_shelves: number; selling_shelves: number; aisle: string };
-  strips: { id: string; post: "left" | "right" }[];
-  stacks: { id: string; side: "left" | "right" }[];
-};
-
-export default async function BayFlags({ params }: PageProps<"/my/bay/[spotId]">) {
+export default async function BayFlags({ params, searchParams }: PageProps<"/my/bay/[spotId]">) {
   const { spotId } = await params;
-  if (!/^[0-9a-f-]{36}$/i.test(spotId)) notFound();
-  const [bay, { aisles }] = await Promise.all([mine<Bay | null>("associate_bay", { p_spot: spotId }), loadMine()]);
+  const { from } = await searchParams;
+  if (!isId(spotId)) notFound();
+  const [bay, { me }] = await Promise.all([loadBay(spotId), loadMine()]);
   if (!bay) notFound();
-  const items = aisles.flatMap((a) => a.items).filter((i) => i.spotId === spotId && i.flagId);
+  const items = bayItems(bay, me.id);
   // Numbered in list order; done ones keep their number but come off the drawing.
   const marks = new Map<string, { n: number; safety: boolean }>();
   items.forEach((i, n) => { if (!i.done && i.flagPlace) marks.set(i.flagPlace, { n: n + 1, safety: i.safety }); });
   const open = items.filter((i) => !i.done).length;
-  // A bay of the aisle they support goes back to that list.
-  const support = aisles.some((a) => a.role === "support" && a.items.some((i) => i.spotId === spotId));
+  // Back to where this bay was most likely opened from: the map, or the list it is on.
+  const toMap = from === "map" || !bay.role;
+  const back = toMap ? { href: `/my/map/${bay.spot.aisle_id}`, label: aisleName(bay.spot.aisle) }
+    : bay.role === "support" ? { href: "/my/list?help=1", label: "Helping out" } : { href: "/my/list", label: "My list" };
 
   return (
     <main className="page">
       <header className="band">
-        <Back href={support ? "/my/list?help=1" : "/my/list"} label={support ? "Helping out" : "My list"} />
+        <Back {...back} />
         <div>
           <h1>{spotCode(bay.spot.aisle, bay.spot.kind, bay.spot.num)}</h1>
-          <p className="text-[#c6d5e4]">{aisleName(bay.spot.aisle)} · {open} {open === 1 ? "flag" : "flags"}</p>
+          <p className="text-[#c6d5e4]">{aisleName(bay.spot.aisle)} · {open} to fix{items.length > open && `, ${items.length - open} done`}</p>
         </div>
       </header>
-      <BayMarks overhead={bay.spot.overhead_shelves} selling={bay.spot.selling_shelves} strips={bay.strips} stacks={bay.stacks} marks={marks} />
-      {items.length > 0 && (
+      <BayMarks overhead={bay.spot.overhead_shelves} selling={bay.spot.selling_shelves} strips={bay.strips} stacks={bay.stacks} marks={marks}
+        open={(place) => `/my/map/fixture/${spotId}?id=${place}`} />
+      {items.length > 0 ? (
         <div className="card !gap-3">
           {items.map((i, n) => (
             <div key={i.key} className="flex gap-2.5">
@@ -45,7 +44,7 @@ export default async function BayFlags({ params }: PageProps<"/my/bay/[spotId]">
             </div>
           ))}
         </div>
-      )}
+      ) : <p className="card muted">Nothing to fix here.</p>}
     </main>
   );
 }

@@ -3,13 +3,13 @@
 import { usePathname } from "next/navigation";
 import { Link } from "@/components/Link";
 
-const TABS = [["Home", "/my"], ["My list", "/my/list"], ["Top/Bottom", "/my/sales"], ["Numbers", "/my/numbers"]];
+const TABS = [["Home", "/my"], ["My list", "/my/list"], ["Map", "/my/map"], ["Top/Bottom", "/my/sales"], ["Numbers", "/my/numbers"]];
 
 export function AssociateNav() {
   const path = usePathname();
   if (path === "/my/pin") return null;
   return (
-    <nav aria-label="Main" className="sticky bottom-0 z-40 mt-auto grid grid-cols-4 border-t border-line bg-white text-center text-[15px] font-semibold print:hidden">
+    <nav aria-label="Main" className="sticky bottom-0 z-40 mt-auto grid grid-cols-5 border-t border-line bg-white text-center text-[14px] font-semibold print:hidden">
       {TABS.map(([label, href]) => {
         const on = href === "/my" ? path === href : path.startsWith(href);
         return (
