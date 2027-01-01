@@ -26,7 +26,11 @@ export async function saveCap(form: FormData) {
     .filter((k) => k.sku !== "" || k.description).slice(0, 20);
   if (skus.some((k) => !k.sku)) fail(path, "A SKU is 6 or 10 digits. Nothing was saved.");
   const quarterly = !!form.get("quarterly");
-  const { error } = await supabase.from("spots").update({ quarterly, cap_skus: skus }).eq("id", id).eq("kind", "end_cap");
+  // The field is only there once the database has the column.
+  const typed = form.get("code");
+  const number = Number(typed);
+  if (typed && !(Number.isInteger(number) && number >= 1 && number <= 999)) fail(path, "An EC number is 1 to 999. Nothing was saved.");
+  const { error } = await supabase.from("spots").update({ quarterly, cap_skus: skus, ...(typed === null ? {} : { cap_number: typed ? number : null }) }).eq("id", id).eq("kind", "end_cap");
   if (error || (quarterly && !(await markReviewed(supabase, "cap", id, text(form, "quarter"))))) fail(path, "Could not save the end cap.");
   await flash("End cap saved.");
   redirect("/quarter");

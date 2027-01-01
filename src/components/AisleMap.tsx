@@ -6,6 +6,7 @@ import { CUT_FEET, FEET } from "@/lib/dept-map";
 import { byPost } from "@/lib/posts";
 import { spotCode, type Spot } from "@/lib/spots";
 import { spotTone, type MapFlag } from "@/lib/spot-tone";
+import { CapTag } from "./CapTag";
 import { StackMark, StripMark } from "./Marks";
 
 type Props = {
@@ -50,9 +51,10 @@ export function AisleMap({ aisle, spots, strips, stacks, types, flags, nextRack,
     const { open: n, tile: tone, count } = spotTone(flags, spot);
     const warn = fixtureConflicts(strips.filter((s) => s.spot_id === spot.id), stacks.filter((s) => s.spot_id === spot.id));
     return (
-      <Link key={spot.id} href={`/bays/${spot.id}`} aria-label={`${spotCode(label, spot.kind, spot.num)}${n ? `, ${n} open` : ""}`}
+      <Link key={spot.id} href={`/bays/${spot.id}`} aria-label={`${spotCode(label, spot.kind, spot.num)}${spot.cap_number ? `, EC number ${spot.cap_number}` : ""}${n ? `, ${n} open` : ""}`}
         className={`relative flex h-full min-w-0 items-center justify-center gap-1 rounded-lg border font-display text-[18px] font-bold leading-none ${tone} ${className}`}>
         {text ?? spotCode(label, spot.kind, spot.num)}
+        <CapTag number={spot.cap_number} />
         {n > 0 && <span className={`rounded-sm px-1 font-sans text-[11px] leading-4 ${count} ${spot.kind === "side_cap" ? "absolute -right-1 -top-2" : ""}`}>{n}</span>}
         {warn.length > 0 && <span role="img" aria-label={warn.join(". ")} className="rounded bg-danger px-1 text-[10px] text-white">!</span>}
       </Link>

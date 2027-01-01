@@ -8,6 +8,8 @@ export type Spot = {
   selling_shelves: number;
   /** Set when another department owns this spot: it shows on the maps but is not ours to walk or audit. */
   other_department?: string;
+  /** An end cap's number on the quarter's map. */
+  cap_number?: number | null;
 };
 
 export const isOurs = (s: { other_department?: string }) => !s.other_department;

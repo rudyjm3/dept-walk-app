@@ -5,6 +5,7 @@ import { fixtureConflicts, stripSkus, stripType, textOn, type Stack, type Strip,
 import { byPost } from "@/lib/posts";
 import { spotCode, type Spot } from "@/lib/spots";
 import { spotTone, type MapFlag } from "@/lib/spot-tone";
+import { CapTag } from "./CapTag";
 import { PaintDesk } from "./PaintDesk";
 
 type Props = {
@@ -65,10 +66,11 @@ export function DepartmentMap({ blocks, desk, strips, stacks, types, flags, stat
     const others = [...new Set([...mine.flatMap(stripSkus), ...standing.flatMap((s) => s.wing_stack_skus)].map((k) => k.other_department).filter(Boolean))];
     return (
       <Link key={spot.id} href={`/bays/${spot.id}`}
-        aria-label={`${spotCode(aisle.label, spot.kind, spot.num)}${open ? `, ${open} open` : ""}${mine.length ? `, ${mine.length} clip strips` : ""}${standing.length ? ", wing stack" : ""}`}
+        aria-label={`${spotCode(aisle.label, spot.kind, spot.num)}${spot.cap_number ? `, EC number ${spot.cap_number}` : ""}${open ? `, ${open} open` : ""}${mine.length ? `, ${mine.length} clip strips` : ""}${standing.length ? ", wing stack" : ""}`}
         className={`relative flex ${size} flex-col items-center justify-center gap-0.5 border font-display text-[16px] font-semibold leading-none ${tone} ${className}`}>
         <span className={`flex items-center gap-1 ${spot.kind === "end_cap" ? "flex-col" : ""}`}>
           {text}
+          <CapTag number={spot.cap_number} />
           {open > 0 && <span className={`rounded-sm px-1 font-sans text-[11px] font-bold leading-4 ${count} ${spot.kind === "side_cap" ? "absolute -right-1.5 -top-1.5" : ""}`}>{open}</span>}
         </span>
         {others.length > 0 && <span className="rounded px-0.5 text-[10px] font-bold leading-3" style={{ background: "#12283d", color: textOn("#12283d") }} aria-hidden>{others.join(" ")}</span>}

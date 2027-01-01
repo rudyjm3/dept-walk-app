@@ -1,6 +1,7 @@
 import { loadOpenItems, mapFlags } from "@/lib/open-items";
 import { walkedThisWeek } from "@/lib/week-walks";
 import { redirect } from "next/navigation";
+import { addCapNumbers } from "@/lib/cap-numbers";
 import { DepartmentMap } from "@/components/DepartmentMap";
 import { QuickEdit } from "@/components/QuickEdit";
 import { DepartmentSwitcher } from "@/components/DepartmentSwitcher";
@@ -28,6 +29,7 @@ export default async function WideMap({ searchParams }: PageProps<"/map">) {
   if (error) throw new Error(error.message);
   const aisles = ((data ?? []) as unknown as (Omit<MapAisle, "spots"> & { spots: (Spot & { active: boolean })[] })[])
     .map((a) => ({ ...a, spots: a.spots.filter((s) => s.active) }));
+  await addCapNumbers(supabase, aisles.flatMap((a) => a.spots));
   const ids = aisles.flatMap((a) => a.spots.map((s) => s.id));
   const [strips, stacks] = await Promise.all([
     supabase.from("clip_strips").select(STRIP_COLUMNS).in("spot_id", ids).eq("active", true).order("id"),
