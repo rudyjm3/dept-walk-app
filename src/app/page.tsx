@@ -4,8 +4,9 @@ import { Link } from "@/components/Link";
 import { MiniAisle } from "@/components/MiniAisle";
 import { OnHandsCard } from "@/components/OnHandsCard";
 import { ProgressTile } from "@/components/ProgressTile";
-import { shortDate, today, workWeek, lastMonth, monthName } from "@/lib/dates";
+import { shortDate, today, workWeek, monthName } from "@/lib/dates";
 import { inAisle, isDesk } from "@/lib/desk";
+import { previousFiscalMonth, salesDue } from "@/lib/fiscal";
 import { getDepartments } from "@/lib/department";
 import { loadAudit } from "@/lib/audit-data";
 import { loadAuditItems, loadOnHands, loadOpenItems, mapFlags, type OpenItem } from "@/lib/open-items";
@@ -19,7 +20,7 @@ export default async function Dashboard() {
   const supabase = await pageUser();
   const [{ list, current }, { data: hasPin }] = await Promise.all([getDepartments(supabase), supabase.rpc("has_pin")]);
   const now = today();
-  const month = lastMonth(now);
+  const month = previousFiscalMonth(now).key;
 
   let aisles: Row[] = [];
   let items: OpenItem[] = [];
@@ -57,7 +58,7 @@ export default async function Dashboard() {
   const audited = audit.filter((a) => a.checked === a.total).length;
   const unreviewed = aisles.filter((a) => !reviewed.has(a.id));
   const reviewNote = !unreviewed.length ? `${monthName(month)}, all done`
-    : `${monthName(month)}, ${Number(now.slice(8)) > 7 ? "overdue" : "due this week"}`;
+    : `${monthName(month)}, ${now > salesDue(now) ? "overdue" : "due this week"}`;
 
   return (
     <main className="page">

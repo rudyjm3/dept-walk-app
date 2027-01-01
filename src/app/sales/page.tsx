@@ -3,7 +3,8 @@ import { Link } from "@/components/Link";
 import { Back } from "@/components/Back";
 import { Icon } from "@/components/Icon";
 import { DepartmentSwitcher } from "@/components/DepartmentSwitcher";
-import { lastMonth, monthName, today } from "@/lib/dates";
+import { monthName, shortDate, today } from "@/lib/dates";
+import { previousFiscalMonth, salesDue } from "@/lib/fiscal";
 import { getDepartments } from "@/lib/department";
 import { sortAisles } from "@/lib/spots";
 import { pageUser } from "@/lib/supabase/server";
@@ -14,7 +15,7 @@ export default async function Sales() {
   const supabase = await pageUser();
   const { list, current } = await getDepartments(supabase);
   const now = today();
-  const month = lastMonth(now);
+  const month = previousFiscalMonth(now).key;
   let aisles: Row[] = [];
   if (current) {
     const { data, error } = await supabase.from("aisles").select("id, label, sales_reviews(id)")
@@ -23,7 +24,8 @@ export default async function Sales() {
     if (error) throw new Error(error.message);
     aisles = sortAisles((data ?? []) as unknown as Row[]);
   }
-  const late = Number(now.slice(8)) > 7;
+  const due = salesDue(now);
+  const late = now > due;
 
   return (
     <main className="page">
@@ -31,7 +33,7 @@ export default async function Sales() {
         <Back />
         <div>
           <h1>Sales review</h1>
-          <p className="muted">{monthName(month)} is due in the first week of {monthName(now)}. Weekly reviews are optional.</p>
+          <p className="muted">{monthName(month)} is due by {shortDate(due)}. Weekly reviews are optional.</p>
         </div>
         {current && <DepartmentSwitcher list={list} currentId={current.id} back="/sales" />}
       </header>

@@ -5,7 +5,7 @@ import { loadMine } from "@/lib/associate/data";
 import { mine } from "@/lib/associate/session";
 import { today } from "@/lib/dates";
 import { aisleName } from "@/lib/desk";
-import { draftFrom, periodLabel, reviewPeriod, type SavedReview } from "@/lib/sales";
+import { draftFrom, periodLabel, periodTitle, reviewPeriod, type SavedReview } from "@/lib/sales";
 import { sortSpots, spotCode, type Spot } from "@/lib/spots";
 import { saveMyReview } from "../actions";
 
@@ -41,7 +41,7 @@ export default async function MySales({ searchParams }: PageProps<"/my/sales">) 
           <Tabs label="Which review" tabs={choices.map((c) => ({
             href: link(aisle.id, c.kind), label: `${c.kind === "monthly" ? "Monthly" : "Weekly"}, ${c.note}`, sub: periodLabel(c.kind, c.start), on: c.kind === kind,
           }))} />
-          <p className="muted">{data.review ? "Saved for " : "New for "}{periodLabel(kind, due)}.</p>
+          <p className="muted">{data.review ? "Saved for " : "New for "}{periodTitle(kind, due)}.</p>
           <SalesForm key={`${aisle.id}:${kind}:${due}`} aisle={{ id: aisle.id, label: aisle.label }} kind={kind} start={due}
             bays={sortSpots(data.spots).filter((s) => s.kind === "bay").map((s) => ({ id: s.id, code: spotCode(aisle.label, s.kind, s.num) }))}
             known={data.known} initial={draftFrom(data.review, data.known, now)} saved={!!query.saved && start === due} save={saveMyReview} />
