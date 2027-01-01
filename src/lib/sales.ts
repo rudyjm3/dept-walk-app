@@ -1,4 +1,5 @@
-import { addDays, lastMonth, monthName, shortDate, workWeek } from "./dates";
+import { fiscalMonthOf, previousFiscalMonth } from "./fiscal";
+import { addDays, dayName, monthName, shortDate, workWeek } from "./dates";
 import { formatSku, parseSku } from "./sku";
 
 export type Kind = "monthly" | "weekly";
@@ -15,6 +16,13 @@ export const EMPTY_SKU: SkuLine = { ...EMPTY_BAY, sku: "", description: "" };
 
 export const periodLabel = (kind: Kind, start: string) =>
   kind === "monthly" ? monthName(start) : `${shortDate(start)} to ${shortDate(addDays(start, 6))}`;
+
+/** "December 2026 (Nov 30 to Jan 3)": a fiscal month rarely matches the calendar, so its dates are shown. */
+export function periodTitle(kind: Kind, start: string) {
+  if (kind === "weekly") return periodLabel(kind, start);
+  const { start: from, end } = fiscalMonthOf(start);
+  return `${monthName(start)} (${dayName(from)} to ${dayName(end)})`;
+}
 
 /** Adds commas as you type: 32698 shows as 32,698. A leading minus stays. */
 export function commas(input: string): string {
@@ -96,7 +104,7 @@ export function draftFrom(found: SavedReview | null, known: Record<string, strin
 export function reviewPeriod(query: { kind?: string | string[]; start?: string | string[] }, now: string) {
   const kind: Kind = query.kind === "weekly" ? "weekly" : "monthly";
   const choices = [
-    { kind: "monthly" as Kind, start: lastMonth(now), note: "required" },
+    { kind: "monthly" as Kind, start: previousFiscalMonth(now).key, note: "required" },
     { kind: "weekly" as Kind, start: addDays(workWeek(now).start, -7), note: "optional" },
   ];
   const asked = typeof query.start === "string" && /^\d{4}-\d{2}-\d{2}$/.test(query.start) ? query.start : choices[kind === "weekly" ? 1 : 0].start;

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lastMonth } from "./dates";
-import { checkDraft, commas, EMPTY_BAY, EMPTY_SKU, type Draft } from "./sales";
+import { checkDraft, commas, EMPTY_BAY, EMPTY_SKU, reviewPeriod, type Draft } from "./sales";
 
 const draft: Draft = {
   asOf: "2026-12-11",
@@ -33,7 +32,8 @@ describe("sales review", () => {
     const stray = { ...draft.bays, top: [...draft.bays.top, { ...EMPTY_BAY, sales: "10" }] };
     expect(checkDraft({ ...draft, bays: stray }).error).toMatch(/Pick the bay/);
   });
-  it("finds last month across a new year", () => {
-    expect(lastMonth("2027-01-05")).toBe("2026-12-01");
+  it("asks for the fiscal month that just ended", () => {
+    expect(reviewPeriod({}, "2027-01-05").start).toBe("2026-12-01");
+    expect(reviewPeriod({}, "2027-01-03").start).toBe("2026-11-01");
   });
 });

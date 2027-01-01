@@ -5,7 +5,7 @@ import { Back } from "@/components/Back";
 import { Tabs } from "@/components/Tabs";
 import { SalesForm } from "@/components/SalesForm";
 import { today } from "@/lib/dates";
-import { draftFrom, periodLabel, reviewPeriod, type Kind, type SavedReview } from "@/lib/sales";
+import { draftFrom, periodLabel, periodTitle, reviewPeriod, type Kind, type SavedReview } from "@/lib/sales";
 import { sortSpots, spotCode, type Spot } from "@/lib/spots";
 import { pageUser } from "@/lib/supabase/server";
 
@@ -52,7 +52,7 @@ export default async function Review({ params, searchParams }: PageProps<"/sales
       <Tabs label="Which review" tabs={choices.map((c) => ({
         href: link(c.kind, c.start), label: `${c.kind === "monthly" ? "Monthly" : "Weekly"}, ${c.note}`, sub: periodLabel(c.kind, c.start), on: c.kind === kind && c.start === start,
       }))} />
-      <p className="muted">{found ? "Saved review for " : "New review for "}{periodLabel(kind, start)}.</p>
+      <p className="muted">{found ? "Saved review for " : "New review for "}{periodTitle(kind, start)}.</p>
       <SalesForm key={`${kind}:${start}`} aisle={{ id: aisle.id, label: aisle.label }} kind={kind} start={start}
         bays={sortSpots((spotRows.data ?? []) as Spot[]).filter((s) => s.kind === "bay").map((s) => ({ id: s.id, code: spotCode(aisle.label, s.kind, s.num) }))}
         known={known} initial={initial} saved={!!query.saved} />
