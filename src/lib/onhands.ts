@@ -8,10 +8,11 @@ export type OnHandsChange = {
   back_to: number | null; back_note: string; created_at: string;
   /** Changed back because stock was found, which still has to be packed down. */
   pack_down?: boolean;
+  by_associate?: string | null;
   associates?: { name: string } | null;
 };
 
-export const ONHANDS_COLUMNS = "onhands_changes(id, sku, was, became, note, status, back_to, back_note, created_at, pack_down, associates(name))";
+export const ONHANDS_COLUMNS = "onhands_changes(id, sku, was, became, note, status, back_to, back_note, created_at, pack_down, by_associate, associates(name))";
 
 const newestFirst = (a: OnHandsChange, b: OnHandsChange) => b.created_at.localeCompare(a.created_at);
 
@@ -20,6 +21,10 @@ export function skuChange(changes: OnHandsChange[] = [], sku: string) {
   const own = changes.filter((c) => c.sku === sku).sort(newestFirst);
   return own.find((c) => c.status === "pending") ?? own.find((c) => c.status === "ok");
 }
+
+/** The counts an associate sent that the supervisor found right, newest first. */
+export const approved = (changes: OnHandsChange[] = []) =>
+  changes.filter((c) => c.status === "ok" && c.was !== null).sort(newestFirst);
 
 export const waiting = (changes: OnHandsChange[] = []) => changes.filter((c) => c.status === "pending");
 /** The SKUs to show: those on the item, and any with a change still to check that an edit has since taken off. */

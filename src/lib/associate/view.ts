@@ -1,4 +1,5 @@
 import { aisleNotes, carriedAt, fromFlag, inBayOrder, productMap, type AisleWalks, type FlagRow, type OpenItem } from "@/lib/open-items";
+import { approved } from "@/lib/onhands";
 import { issueName } from "@/lib/tags";
 
 export type Me = { id: string; name: string; ldap: string; temporary: boolean; own: boolean };
@@ -31,13 +32,15 @@ export type MyAisle = Data["aisles"][number] & {
 function item(f: Flag, products: ReturnType<typeof productMap>, me: string): MyItem {
   const carried = !f.fixed_at && f.created_at && carriedAt(f.open_since ?? f.created_at);
   const by = f.by_name ?? (f.fixed_by === "walk" ? "a walk" : f.fixed_by === "associate" ? "an associate" : "your supervisor");
+  // Their count, checked by the supervisor. It is no longer theirs to undo.
+  const checked = !!f.by_name && approved(f.onhands_changes).length > 0;
   return {
     ...fromFlag(f, products.get(f.place)),
     out: f.issues.map(issueName).includes("Out of stock"),
     ...(carried && { carried }),
     // Kept even when not out yet, to start the form from.
     stock: { sku: f.sku, skus: f.skus, stock_due: f.stock_due, stock_no_due: f.stock_no_due, stock_comment: f.stock_comment, onhands_changes: f.onhands_changes },
-    ...(f.fixed_at && { done: { by, at: f.fixed_at, mine: f.fixed_by_associate === me } }),
+    ...(f.fixed_at && { done: { by: checked ? `${by}, approved by your supervisor` : by, at: f.fixed_at, mine: !checked && f.fixed_by_associate === me } }),
   };
 }
 

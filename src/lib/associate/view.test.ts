@@ -38,6 +38,15 @@ describe("myAisles", () => {
     expect(main.items.map((i) => i.done && [i.done.by, i.done.mine])).toEqual([["Alex Test", true], undefined, ["your supervisor", false]]);
   });
 
+  it("keeps the associate's name on an approved count, with no undo", () => {
+    const change = { id: "c", sku: "1010123456", was: 10, became: 5, note: "", status: "ok" as const, back_to: null, back_note: "", created_at: new Date().toISOString() };
+    const [main] = myAisles(data([flag("1", "a", 1, {
+      issues: ["Out of stock"], fixed_at: new Date().toISOString(), fixed_by: "associate",
+      fixed_by_associate: "me", by_name: "Alex Test", onhands_changes: [change],
+    })]));
+    expect(main.items[0].done).toMatchObject({ by: "Alex Test, approved by your supervisor", mine: false });
+  });
+
   it("says when more of an out of stock item is due", () => {
     const [main] = myAisles(data([flag("1", "a", 1, { issues: ["Out of stock"], stock_no_due: true, stock_comment: "called it in" })]));
     expect(main.items[0].out).toBe(true);
