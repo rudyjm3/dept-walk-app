@@ -122,6 +122,32 @@ export function draftFrom(found: SavedReview | null, known: Record<string, strin
   };
 }
 
+/** Months from before this are not chased: it is when saving a section at a time began. */
+const FIRST_MONTH = "2026-12-01";
+
+/**
+ * Months older than last month, newest first, going back at most a year. Only last month is ever due or
+ * overdue; anything here that is not finished is caught up on whenever there is time.
+ */
+export function pastMonths(today: string): string[] {
+  const months: string[] = [];
+  let month = previousFiscalMonth(previousFiscalMonth(today).start);
+  while (month.key >= FIRST_MONTH && months.length < 12) {
+    months.push(month.key);
+    month = previousFiscalMonth(month.start);
+  }
+  return months;
+}
+
+/** "January 2027" */
+export const monthTitle = (key: string) => `${monthName(key)} ${key.slice(0, 4)}`;
+
+/** "Jan 4 to Jan 31" */
+export function monthDates(key: string) {
+  const { start, end } = fiscalMonthOf(key);
+  return `${dayName(start)} to ${dayName(end)}`;
+}
+
 /** The month or week being asked for, and the two that are due: last month, and last week. */
 export function reviewPeriod(query: { kind?: string | string[]; start?: string | string[] }, now: string) {
   const kind: Kind = query.kind === "weekly" ? "weekly" : "monthly";

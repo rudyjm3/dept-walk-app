@@ -4,9 +4,10 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { Tags } from "@/components/Tags";
 import { TopBottomCard } from "@/components/TopBottomCard";
 import { loadMine } from "@/lib/associate/data";
+import { loadMyPast } from "@/lib/associate/past";
 import type { MyAisle } from "@/lib/associate/view";
 import { mine } from "@/lib/associate/session";
-import { today } from "@/lib/dates";
+import { monthName, today } from "@/lib/dates";
 import { aisleName } from "@/lib/desk";
 import { previousFiscalMonth, salesDue } from "@/lib/fiscal";
 import { sections, type SavedReview } from "@/lib/sales";
@@ -50,6 +51,8 @@ export default async function Home({ searchParams }: PageProps<"/my">) {
   const support = aisles.filter((a) => a.role === "support");
   const helpers = [...new Set(main.flatMap((a) => a.supports))];
   const department = aisles[0]?.department;
+  const past = await loadMyPast(main, now);
+  const pastNames = [...new Set(past.map((p) => monthName(p.month)))];
   return (
     <main className="page">
       <header className="band">
@@ -63,6 +66,15 @@ export default async function Home({ searchParams }: PageProps<"/my">) {
         <TopBottomCard key={a.id} month={month} due={due} late={now > due} parts={parts}
           aisle={aisleName(a.label)} href={`/my/sales?aisle=${a.id}&kind=monthly`} />
       ))}
+      {past.length > 0 && (
+        <Link href="/my/past" className="card press !flex-row items-center justify-between">
+          <span className="flex min-w-0 flex-col">
+            <span className="text-[17px] font-bold">{past.length} past {past.length === 1 ? "month" : "months"} to finish</span>
+            <span className="muted">{pastNames.length > 3 ? `${pastNames.slice(0, 3).join(", ")} and more` : pastNames.join(", ")}</span>
+          </span>
+          <span aria-hidden className="text-2xl text-muted">›</span>
+        </Link>
+      )}
       {aisles.length === 0 && <p className="card">No aisle is assigned to you yet. Ask your supervisor.</p>}
       {main.map((a) => <AisleCard key={a.id} aisle={a} />)}
       {main.length > 0 && (

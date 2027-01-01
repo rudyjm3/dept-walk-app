@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkDraft, commas, EMPTY_BAY, EMPTY_SKU, reviewPeriod, sectionsDone, type Draft } from "./sales";
+import { checkDraft, commas, EMPTY_BAY, EMPTY_SKU, pastMonths, reviewPeriod, sectionsDone, type Draft } from "./sales";
 
 const full = { sales: "4,753", comp: "-167", units: "20", unit_comp: "-2" };
 const bay = (spot: string) => ({ ...EMPTY_BAY, ...full, spot });
@@ -43,6 +43,11 @@ describe("sales review", () => {
     expect(out.bays).toHaveLength(4);
     expect(checkDraft({ ...draft, bays: { ...draft.bays, top: [bay("a"), bay("a")] } }).error).toMatch(/twice/);
     expect(checkDraft({ ...draft, skus: { ...none, top: [item("z", "456987")] } }).error).toMatch(/which of your bays/);
+  });
+  it("lists months older than last month, from December 2026", () => {
+    expect(pastMonths("2027-01-05")).toEqual([]);
+    expect(pastMonths("2027-03-10")).toEqual(["2027-01-01", "2026-12-01"]);
+    expect(pastMonths("2029-03-10")).toHaveLength(12);
   });
   it("asks for the fiscal month that just ended", () => {
     expect(reviewPeriod({}, "2027-01-05").start).toBe("2026-12-01");

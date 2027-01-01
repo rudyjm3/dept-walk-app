@@ -5,7 +5,7 @@ import { Back } from "@/components/Back";
 import { Tabs } from "@/components/Tabs";
 import { SalesForm } from "@/components/SalesForm";
 import { today } from "@/lib/dates";
-import { draftFrom, periodLabel, periodTitle, reviewPeriod, type Kind, type SavedReview } from "@/lib/sales";
+import { draftFrom, pastMonths, periodLabel, periodTitle, reviewPeriod, type Kind, type SavedReview } from "@/lib/sales";
 import { sortSpots, spotCode, type Spot } from "@/lib/spots";
 import { pageUser } from "@/lib/supabase/server";
 
@@ -43,7 +43,9 @@ export default async function Review({ params, searchParams }: PageProps<"/sales
   return (
     <main className="page">
       <header className="band">
-        <Back href="/sales" label="Sales review" />
+        {kind === "monthly" && pastMonths(now).includes(start)
+          ? <Back href="/sales/past" label="Past months" />
+          : <Back href="/sales" label="Sales review" />}
         <div>
           <h1>Sales review, {inAisle(aisle.label)}</h1>
           <p className="muted">Main: {main?.associates.name ?? "none"}</p>

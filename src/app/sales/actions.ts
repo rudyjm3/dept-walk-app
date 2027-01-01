@@ -1,7 +1,8 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { checkDraft, type Draft, type Kind } from "@/lib/sales";
+import { today } from "@/lib/dates";
+import { checkDraft, pastMonths, type Draft, type Kind } from "@/lib/sales";
 import { text } from "@/lib/form";
 import { flash } from "@/lib/flash";
 import { requireUser } from "@/lib/supabase/server";
@@ -24,5 +25,7 @@ export async function saveReview(_: { error: string }, form: FormData) {
   });
   if (error) return { error: "The review did not save. Your entries are still here; try again." };
   await flash("Sales review saved.");
+  // A past month was opened from the list of them, so go back to it.
+  if (kind === "monthly" && pastMonths(today()).includes(start)) redirect(`/sales/past?saved=${aisle}:${kind}:${start}`);
   redirect(`/sales/${aisle}?kind=${kind}&start=${start}&saved=1`);
 }

@@ -12,7 +12,7 @@ import { flash } from "@/lib/flash";
 import { fail, text } from "@/lib/form";
 import { today } from "@/lib/dates";
 import { previousFiscalMonth } from "@/lib/fiscal";
-import { checkDraft, sectionsDone, type Draft, type Kind } from "@/lib/sales";
+import { checkDraft, monthTitle, pastMonths, sectionsDone, type Draft, type Kind } from "@/lib/sales";
 import { parseSku, skuForms } from "@/lib/sku";
 import { createClient } from "@/lib/supabase/server";
 
@@ -137,6 +137,10 @@ export async function saveMyReview(_: { error: string }, form: FormData) {
   if (result !== "ok") return { error: "The review did not save. Your entries are still here; try again." };
   // Last month's review that is still missing a part goes back to the home card, which lists what is left.
   const left = 4 - sectionsDone(checked.bays, checked.skus);
+  if (kind === "monthly" && pastMonths(today()).includes(start)) {
+    await flash(left ? `Saved. ${left} ${left === 1 ? "section" : "sections"} left for ${monthTitle(start)}.` : `${monthTitle(start)} saved.`);
+    redirect(`/my/past?saved=${aisle}:${kind}:${start}`);
+  }
   if (left && kind === "monthly" && start === previousFiscalMonth(today()).key) {
     await flash(`Saved. ${left} ${left === 1 ? "section" : "sections"} left to finish.`);
     redirect(`/my?saved=${aisle}:${kind}:${start}`);
