@@ -75,7 +75,17 @@ export function AssociateDeptMap({ aisles, mine, flags }: Props) {
             <div className="flex gap-px" style={n === sections - 1
               ? { height: Math.max(px(FEET.bay), px(length - b.indent * FEET.bay - 2 * FEET.cap - (sections - 1) * CUT_FEET - Array.from({ length: n }, (_, k) => sectionFeet(b, k)).reduce((x, y) => x + y, 0))) }
               : { height: px(sectionFeet(b, n)) }}>
-              {b.rows.map((r) => <div key={r.side + r.aisle.id} className="flex min-w-0 flex-1 flex-col-reverse gap-px">{bays(r, n)}</div>)}
+              {b.rows.map((r) => (
+                <div key={r.side + r.aisle.id} className="flex min-w-0 flex-1 flex-col-reverse gap-px">
+                  {/* The space before a row's first bay, with its landmark (the color wall). */}
+                  {n === 0 && r.gap > 0 && (
+                    <span style={{ flexGrow: r.gap }} className={`flex min-h-0 basis-0 items-center justify-center overflow-hidden ${r.space ? "border border-edge bg-shade" : ""}`}>
+                      {r.space && <span className="rotate-180 whitespace-nowrap font-display text-[12px] font-semibold [writing-mode:vertical-rl]">{r.space}</span>}
+                    </span>
+                  )}
+                  {bays(r, n)}
+                </div>
+              ))}
             </div>
           </Fragment>
         ))}
