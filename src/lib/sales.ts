@@ -40,42 +40,64 @@ const toNumber = (text: string) => {
   return Number.isFinite(n) && Math.abs(n) < 1e9 ? n : NaN;
 };
 
-/** Turns what was typed into rows to save, or says what needs fixing. */
+const FIGURE_NAMES = { sales: "Sales $", comp: "Comp $", units: "Units", unit_comp: "Unit comp" };
+const title = (rank: Rank) => (rank === "top" ? "Top" : "Bottom");
+const listed = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]);
+
+/**
+ * Turns what was typed into rows to save, or says what needs fixing. Whole sections (top bays, bottom bays,
+ * top SKUs, bottom SKUs) can be left for later, but a line that has been started has to be finished.
+ */
 export function checkDraft(draft: Draft) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.asOf)) return { error: "Enter the date the data is as of." };
   const bays: Record<string, unknown>[] = [];
   const skus: Record<string, unknown>[] = [];
   const figures = (line: BayLine) => Object.fromEntries(NUMBERS.map((k) => [k, toNumber(line[k])]));
-  const bad = (row: object) => Object.values(row).some((v) => Number.isNaN(v));
+  const bad = (row: object) => Object.values(row).some((v) => v === null || Number.isNaN(v)); // "-" or "." alone is no figure
+  const blank = (line: BayLine) => NUMBERS.filter((k) => !line[k].trim()).map((k) => FIGURE_NAMES[k]);
+  const partial = (section: string, add: string[]) =>
+    ({ error: `${section} is only partly filled in. Add ${listed(add)}, or clear what you started.` });
 
   for (const rank of RANKS) {
-    // Typed figures must not be dropped just because the bay was not picked.
-    if (draft.bays[rank].some((b) => !b.spot && NUMBERS.some((k) => b[k].trim())))
-      return { error: `Pick the bay for each ${rank} bay line with numbers.` };
-    const picked = draft.bays[rank].filter((b) => b.spot);
-    if (!picked.length) return { error: `Pick at least one ${rank} bay.` };
-    if (new Set(picked.map((b) => b.spot)).size !== picked.length) return { error: `A ${rank} bay is listed twice.` };
-    for (const [i, b] of picked.slice(0, 3).entries()) {
+    const typed = draft.bays[rank].filter((b) => b.spot || NUMBERS.some((k) => b[k].trim())).slice(0, 3);
+    for (const [i, b] of typed.entries()) {
+      const add = [...(b.spot ? [] : ["the bay"]), ...blank(b)];
+      if (add.length) return partial(`${title(rank)} bay ${i + 1}`, add);
       const row = figures(b);
       if (bad(row)) return { error: `Check the numbers on ${rank} bay ${i + 1}.` };
       bays.push({ rank, position: i + 1, spot: b.spot, ...row });
     }
+    if (new Set(typed.map((b) => b.spot)).size !== typed.length) return { error: `A ${rank} bay is listed twice.` };
   }
   const chosen = new Set(bays.map((b) => b.spot));
   for (const rank of RANKS) {
-    const typed = draft.skus[rank].filter((s) => s.sku.trim() || s.description.trim() || NUMBERS.some((k) => s[k].trim()));
-    if (!typed.length) return { error: `Add at least one ${rank} SKU.` };
-    for (const [i, s] of typed.slice(0, 3).entries()) {
+    const typed = draft.skus[rank]
+      .filter((s) => s.spot || s.sku.trim() || s.description.trim() || NUMBERS.some((k) => s[k].trim())).slice(0, 3);
+    for (const [i, s] of typed.entries()) {
+      const add = [...(s.sku.trim() ? [] : ["the SKU"]), ...(s.spot ? [] : ["the bay it is in"]), ...blank(s)];
+      if (add.length) return partial(`${title(rank)} SKU ${i + 1}`, add);
       const sku = parseSku(s.sku);
-      if (!sku) return { error: `${rank === "top" ? "Top" : "Bottom"} SKU ${i + 1} needs 6 or 10 digits.` };
+      if (!sku) return { error: `${title(rank)} SKU ${i + 1} needs 6 or 10 digits.` };
       if (!chosen.has(s.spot)) return { error: `Pick which of your bays ${rank} SKU ${i + 1} is in.` };
       const row = figures(s);
       if (bad(row)) return { error: `Check the numbers on ${rank} SKU ${i + 1}.` };
       skus.push({ rank, position: i + 1, spot: s.spot, sku, description: s.description.trim().slice(0, 120), ...row });
     }
   }
+  if (!bays.length && !skus.length) return { error: "Fill in at least one bay or SKU before saving." };
   return { bays, skus };
 }
+
+/** The four parts of a review and how many lines of each are saved (or about to be). */
+export function sections(bays: { rank?: unknown }[] = [], skus: { rank?: unknown }[] = []) {
+  const count = (rows: { rank?: unknown }[], rank: Rank) => rows.filter((r) => r.rank === rank).length;
+  return [
+    ...RANKS.map((rank) => ({ name: `${title(rank)} bays`, count: count(bays, rank) })),
+    ...RANKS.map((rank) => ({ name: `${title(rank)} SKUs`, count: count(skus, rank) })),
+  ];
+}
+export const sectionsDone = (bays?: { rank?: unknown }[], skus?: { rank?: unknown }[]) =>
+  sections(bays, skus).filter((s) => s.count > 0).length;
 
 export type ReviewLine = { rank: Rank; position: number; spot_id: string; sku?: string } & Record<(typeof NUMBERS)[number], number | null>;
 export type SavedReview = { data_as_of: string; sales_bays: ReviewLine[]; sales_skus: ReviewLine[] };

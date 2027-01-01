@@ -8,7 +8,7 @@ import { formatSku } from "@/lib/sku";
 const LABEL = { sales: "Sales $", comp: "Comp $", units: "Units", unit_comp: "Unit comp" };
 export const salesDraftKey = (aisle: string, kind: string, start: string) => `sales-draft:${aisle}:${kind}:${start}`;
 
-const Required = () => <small className="whitespace-nowrap font-sans text-[13px] font-normal normal-case text-muted">*At least one is required</small>;
+const Required = () => <small className="whitespace-nowrap font-sans text-[13px] font-normal normal-case text-muted">*Need at least one</small>;
 
 function Figures({ line, set }: { line: BayLine; set: (patch: Partial<BayLine>) => void }) {
   return (
@@ -139,6 +139,7 @@ export function SalesForm({ aisle, kind, start, bays, known, initial, saved, sav
         </section>
       ))}
 
+      <p className="muted">You can save now and fill in a whole section later.</p>
       {state.error && <p role="alert" className="card !border-2 !border-danger">{state.error}</p>}
       <button className="btn" disabled={pending}>{pending ? "Saving…" : "Save review"}</button>
     </form>
