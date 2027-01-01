@@ -51,7 +51,7 @@ function DoneRow({ item: i, back }: { item: DoneItem; back: string }) {
       <span className="my-1 flex flex-wrap items-center gap-1.5">
         <Tags tags={i.tags} />
         {(i.place || i.note) && <span className="muted">{[i.place, i.note].filter(Boolean).join(" · ")}</span>}
-      </span><span className="muted">{i.byName ? `Done by ${i.byName}` : WHO[i.by ?? ""] ?? "Marked fixed"} · {stamp(i.at)}</span>
+      </span><span className="muted">{i.byName ? `Done by ${i.byName}${i.approved ? ", approved by you" : ""}` : WHO[i.by ?? ""] ?? "Marked fixed"} · {stamp(i.at)}</span>
     </>
   );
   return (

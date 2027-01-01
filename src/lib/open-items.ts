@@ -1,5 +1,5 @@
 import { hasOwnStock, ownStock, stockWords } from "./stock-info";
-import { bySku, changedBack, counts, ONHANDS_COLUMNS, toPack, waiting, type OnHandsChange } from "./onhands";
+import { approved, bySku, changedBack, counts, ONHANDS_COLUMNS, toPack, waiting, type OnHandsChange } from "./onhands";
 import { onHands, type TrendFlag } from "./trends";
 import { aisleName } from "./desk";
 import { stripSkus, type StackSku, type Strip } from "./fixtures";
@@ -333,14 +333,15 @@ export async function loadFixedOnWalk(supabase: SupabaseClient, aisle: string, a
 
 export const DONE_LIMIT = 50;
 export type DoneItem = OpenItem & { at: string; by: string | null;
-  /** The associate who marked it done in their own view. */ byName?: string;
+  /** The associate who marked it done in their own view, or whose count closed it. */ byName?: string;
+  /** Closed by the supervisor approving that count. */ approved?: boolean;
   /** A bay or cap since taken off the aisle, which has no bay view. */ retired: boolean;
   canUndo: boolean };
 /** This week's completed items, and where to find the weeks before. */
 export type DoneItems = { total: number; items: DoneItem[]; lastWeek: number; earlier: number; history: string };
 export type DoneScope = { department: string } | { aisle: string } | { spot: string };
 
-const DONE_COLUMNS = "id, place, issues, note, sku, skus, stock_due, stock_no_due, stock_comment, fixed_at, fixed_by, associates(name), spots!inner(id, kind, num, active, other_department, aisles!inner(id, label, department_id))";
+const DONE_COLUMNS = `id, place, issues, note, sku, skus, stock_due, stock_no_due, stock_comment, fixed_at, fixed_by, associates(name), ${ONHANDS_COLUMNS}, spots!inner(id, kind, num, active, other_department, aisles!inner(id, label, department_id))`;
 type DoneRow = FlagRow & { fixed_at: string; fixed_by: string | null; associates?: { name: string } | null; spots: { other_department: string } };
 
 const scopeOf = (where: DoneScope): [string, string] => "spot" in where ? ["spots.id", where.spot]
@@ -350,7 +351,7 @@ const scopeOf = (where: DoneScope): [string, string] => "spot" in where ? ["spot
 async function doneItems(supabase: SupabaseClient, rows: DoneRow[]): Promise<DoneItem[]> {
   const products = await loadProducts(supabase, rows);
   return rows.map((f) => ({
-    ...fromFlag(f, products.get(f.place)), at: f.fixed_at, by: f.fixed_by, ...(f.associates && { byName: f.associates.name }), retired: !f.spots.active,
+    ...fromFlag(f, products.get(f.place)), at: f.fixed_at, by: f.fixed_by, ...(f.associates && { byName: f.associates.name }), approved: !!f.associates && approved(f.onhands_changes).length > 0, retired: !f.spots.active,
     // A strip or stack may have moved since: what counts is where it is now, not where it was done.
     canUndo: /^(strip|stack):/.test(f.place) ? !!products.get(f.place)?.live : f.spots.active && !f.spots.other_department,
   }));
