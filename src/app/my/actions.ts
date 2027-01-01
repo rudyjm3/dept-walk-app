@@ -10,7 +10,9 @@ import { parseBarcode } from "@/lib/barcode";
 import { AWAKE_COOKIE } from "@/lib/env";
 import { flash } from "@/lib/flash";
 import { fail, text } from "@/lib/form";
-import { checkDraft, type Draft, type Kind } from "@/lib/sales";
+import { today } from "@/lib/dates";
+import { previousFiscalMonth } from "@/lib/fiscal";
+import { checkDraft, sectionsDone, type Draft, type Kind } from "@/lib/sales";
 import { parseSku, skuForms } from "@/lib/sku";
 import { createClient } from "@/lib/supabase/server";
 
@@ -133,6 +135,12 @@ export async function saveMyReview(_: { error: string }, form: FormData) {
     p_aisle: aisle, p_kind: kind, p_start: start, p_as_of: draft.asOf, p_bays: checked.bays, p_skus: checked.skus,
   });
   if (result !== "ok") return { error: "The review did not save. Your entries are still here; try again." };
+  // Last month's review that is still missing a part goes back to the home card, which lists what is left.
+  const left = 4 - sectionsDone(checked.bays, checked.skus);
+  if (left && kind === "monthly" && start === previousFiscalMonth(today()).key) {
+    await flash(`Saved. ${left} ${left === 1 ? "section" : "sections"} left to finish.`);
+    redirect(`/my?saved=${aisle}:${kind}:${start}`);
+  }
   await flash("Sales review saved.");
   redirect(`/my/sales?aisle=${aisle}&kind=${kind}&start=${start}&saved=1`);
 }

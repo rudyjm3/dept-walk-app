@@ -1,9 +1,15 @@
 import { Link } from "@/components/Link";
+import { ClearSalesDraft } from "@/components/ClearSalesDraft";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Tags } from "@/components/Tags";
+import { TopBottomCard } from "@/components/TopBottomCard";
 import { loadMine } from "@/lib/associate/data";
 import type { MyAisle } from "@/lib/associate/view";
+import { mine } from "@/lib/associate/session";
+import { today } from "@/lib/dates";
 import { aisleName } from "@/lib/desk";
+import { previousFiscalMonth, salesDue } from "@/lib/fiscal";
+import { sections, type SavedReview } from "@/lib/sales";
 import { associateSignOut } from "./actions";
 
 const HANDFUL = 3;
@@ -29,9 +35,18 @@ function AisleCard({ aisle: a }: { aisle: MyAisle }) {
   );
 }
 
-export default async function Home() {
+export default async function Home({ searchParams }: PageProps<"/my">) {
+  const { saved } = await searchParams;
   const { me, aisles } = await loadMine();
   const main = aisles.filter((a) => a.role === "main");
+  const now = today();
+  const month = previousFiscalMonth(now).key;
+  const due = salesDue(now);
+  const unfinished = (await Promise.all(main.map(async (a) => {
+    const data = await mine<{ review: SavedReview | null } | null>("associate_review", { p_aisle: a.id, p_kind: "monthly", p_start: month });
+    const parts = sections(data?.review?.sales_bays, data?.review?.sales_skus);
+    return data && parts.some((p) => !p.count) ? { aisle: a, parts } : null;
+  }))).filter((x) => x !== null);
   const support = aisles.filter((a) => a.role === "support");
   const helpers = [...new Set(main.flatMap((a) => a.supports))];
   const department = aisles[0]?.department;
@@ -43,6 +58,11 @@ export default async function Home() {
           {department && <p className="text-[#c6d5e4]">{department.name} {department.number}</p>}
         </div>
       </header>
+      {typeof saved === "string" && <ClearSalesDraft saved={saved} />}
+      {unfinished.map(({ aisle: a, parts }) => (
+        <TopBottomCard key={a.id} month={month} due={due} late={now > due} parts={parts}
+          aisle={aisleName(a.label)} href={`/my/sales?aisle=${a.id}&kind=monthly`} />
+      ))}
       {aisles.length === 0 && <p className="card">No aisle is assigned to you yet. Ask your supervisor.</p>}
       {main.map((a) => <AisleCard key={a.id} aisle={a} />)}
       {main.length > 0 && (

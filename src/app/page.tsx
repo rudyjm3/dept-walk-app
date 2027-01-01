@@ -7,6 +7,7 @@ import { ProgressTile } from "@/components/ProgressTile";
 import { shortDate, today, workWeek, monthName } from "@/lib/dates";
 import { inAisle, isDesk } from "@/lib/desk";
 import { previousFiscalMonth, salesDue } from "@/lib/fiscal";
+import { sectionsDone } from "@/lib/sales";
 import { getDepartments } from "@/lib/department";
 import { loadAudit } from "@/lib/audit-data";
 import { loadAuditItems, loadOnHands, loadOpenItems, mapFlags, type OpenItem } from "@/lib/open-items";
@@ -38,7 +39,7 @@ export default async function Dashboard() {
       walkedThisWeek(supabase, current.id),
       loadAudit(supabase, current.id, workWeek(now).start),
       loadAuditItems(supabase, current.id),
-      supabase.from("sales_reviews").select("aisle_id").eq("kind", "monthly").eq("period_start", month),
+      supabase.from("sales_reviews").select("aisle_id, sales_bays(rank), sales_skus(rank)").eq("kind", "monthly").eq("period_start", month),
       loadOnHands(supabase, current.id),
     ]);
     const failed = aisleRows.error ?? reviews.error;
@@ -49,7 +50,7 @@ export default async function Dashboard() {
     walked = walks;
     audit = marks;
     tagProblems = tags.length;
-    reviewed = new Set((reviews.data ?? []).map((r) => r.aisle_id as string));
+    reviewed = new Set((reviews.data ?? []).filter((r) => sectionsDone(r.sales_bays, r.sales_skus) === 4).map((r) => r.aisle_id as string));
   }
 
   const toWalk = aisles.filter((a) => !walked.has(a.id));
