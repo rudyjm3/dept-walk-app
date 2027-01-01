@@ -6,7 +6,10 @@ import { SkuFacts } from "@/components/StockSkuList";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Back } from "@/components/Back";
 import { Link } from "@/components/Link";
+import { loadBay, isId } from "@/lib/associate/bay";
 import { loadMine } from "@/lib/associate/data";
+import { mine } from "@/lib/associate/session";
+import { bayItems } from "@/lib/associate/view";
 import { keptFlag, returnTo } from "@/lib/associate/return";
 import { formatSku } from "@/lib/sku";
 import { counts, openSkus, skuChange, toPack } from "@/lib/onhands";
@@ -15,11 +18,15 @@ import { skuStock, stockSkus } from "@/lib/stock-info";
 export default async function NoStock({ params, searchParams }: PageProps<"/my/stock/[flagId]">) {
   const { flagId } = await params;
   const query = await searchParams;
-  const fromBay = query.from === "bay";
-  const { aisles } = await loadMine();
+  const { me, aisles } = await loadMine();
   const aisle = aisles.find((a) => a.items.some((i) => i.flagId === flagId && !i.done));
-  const item = aisle?.items.find((i) => i.flagId === flagId && !i.done);
-  if (!aisle || !item) notFound();
+  // Not on one of their lists: an item on another aisle of the department, opened from its bay.
+  const spot = aisle || !isId(flagId) ? null : await mine<string | null>("associate_flag_spot", { p_flag: flagId });
+  const bay = spot ? await loadBay(spot) : null;
+  const items = aisle ? aisles.flatMap((a) => a.items) : bay ? bayItems(bay, me.id) : [];
+  const item = items.find((i) => i.flagId === flagId && !i.done);
+  if (!item) notFound();
+  const fromBay = query.from === "bay" || !aisle;
   // A clip strip or wing stack already says what it holds, and one already out may have its SKU.
   const needsSku = !item.out && !/^(strip|stack):|^walk:(clip_strips|wing_stacks)$/.test(item.flagPlace ?? "");
 
@@ -31,9 +38,9 @@ export default async function NoStock({ params, searchParams }: PageProps<"/my/s
   const counting = !!query.onhands && typeof query.sku === "string";
   const edit = counting ? undefined : skus.find((k) => k.sku === picked);
   const found = item.stock ? toPack(changes, stockSkus(item.stock)) : [];
-  const support = aisle.role === "support";
+  const support = aisle?.role === "support";
   const list = returnTo(flagId, { fromBay, spotId: item.spotId, support });
-  const kept = keptFlag(item, aisles.flatMap((a) => a.items)) ?? flagId;
+  const kept = keptFlag(item, items) ?? flagId;
   const afterSave = returnTo(kept, { fromBay, spotId: item.spotId, support });
   const here = `/my/stock/${flagId}`;
   const at = (sku: string) => `${here}?sku=${sku}${fromBay ? "&from=bay" : ""}`;

@@ -44,6 +44,12 @@ function item(f: Flag, products: ReturnType<typeof productMap>, me: string): MyI
   };
 }
 
+/** One bay's items, whoever's aisle it is: safety first, then the order they were marked. */
+export function bayItems(bay: Pick<Data, "flags" | "strips" | "stacks">, me: string): MyItem[] {
+  const products = productMap(bay.strips, bay.stacks);
+  return bay.flags.map((f) => item(f, products, me)).sort((x, y) => Number(y.safety) - Number(x.safety));
+}
+
 /** Their aisles, main first, each with its list. */
 export function myAisles(data: Data): MyAisle[] {
   const products = productMap(data.strips, data.stacks);

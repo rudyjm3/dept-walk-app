@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import { Link } from "@/components/Link";
 import { levelName, levels, WHOLE, ZONES } from "@/lib/issues";
 
 type Props = {
@@ -8,10 +9,12 @@ type Props = {
   stacks: { id: string; side: "left" | "right" }[];
   /** The number to show at each flagged place, and whether it is a safety issue. */
   marks: Map<string, { n: number; safety: boolean }>;
+  /** The page for a clip strip or wing stack, by place. */
+  open?: (place: string) => string;
 };
 
-/** A bay drawn with a number on each spot that has something to fix. Looking only. */
-export function BayMarks({ overhead, selling, strips, stacks, marks }: Props) {
+/** A bay drawn with a number on each spot that has something to fix. */
+export function BayMarks({ overhead, selling, strips, stacks, marks, open }: Props) {
   const rows = levels(overhead, selling);
   const stripRow = rows.find((l) => l.startsWith("s")) ?? rows[rows.length - 1];
   const stackRow = rows[rows.length - 1];
@@ -19,11 +22,11 @@ export function BayMarks({ overhead, selling, strips, stacks, marks }: Props) {
 
   const fixture = (place: string, label: string) => {
     const m = marks.get(place);
-    return (
-      <span key={place} className={`flex min-h-11 w-full flex-col items-center justify-center rounded-md border text-[11px] font-semibold ${look(m)}`}>
-        {label}{m && <strong className="text-base">{m.n}</strong>}
-      </span>
-    );
+    const className = `flex min-h-11 w-full flex-col items-center justify-center rounded-md border text-[11px] font-semibold ${look(m)}`;
+    const inside = <>{label}{m && <strong className="text-base">{m.n}</strong>}</>;
+    return open
+      ? <Link key={place} href={open(place)} className={`press underline ${className}`}>{inside}</Link>
+      : <span key={place} className={className}>{inside}</span>;
   };
   const post = (side: "left" | "right", level: string) => (
     <div className="flex flex-col justify-end gap-1 pb-1">
