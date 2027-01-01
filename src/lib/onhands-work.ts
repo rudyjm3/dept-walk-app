@@ -39,9 +39,9 @@ async function settle(supabase: SupabaseClient, id: string): Promise<string | nu
   const nothingLeft = !skus.length && f.onhands_changes.some((c) => c.status === "changed_back");
   if (!nothingLeft && !allCorrected(skus, f.onhands_changes)) return null;
   if (!packDown) {
-    const byAssociate = f.onhands_changes.some((c) => c.status === "ok" && c.was !== null);
+    // Closed by the supervisor's check, even when the count was the associate's.
     const { error } = await supabase.from("flags")
-      .update({ fixed_at: new Date().toISOString(), fixed_by: byAssociate ? "associate" : "me" }).eq("id", id).eq("skus", checked);
+      .update({ fixed_at: new Date().toISOString(), fixed_by: "me" }).eq("id", id).eq("skus", checked);
     return error ? FAILED : null;
   }
   // Out of stock again later, each SKU needs correcting afresh. Only once the item has stopped being so.
