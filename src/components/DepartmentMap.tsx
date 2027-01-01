@@ -217,9 +217,11 @@ export function DepartmentMap({ blocks, desk, strips, stacks, types, flags, stat
     const beside = Math.max(0, ...[blocks[i - 1], blocks[i + 1]].map((n) => (n?.type === "rack" ? n.indent : 0)));
     return (
       <div key={i} className="flex h-[54px] items-center gap-3 text-[15px]" style={{ paddingRight: `calc(${wide(FEET.cap).width} + 12px)`, paddingLeft: `calc(${wide(FEET.cap + beside * FEET.bay).width} + 12px)` }}>
-        <Link href={aisleHref(b.aisle.id)} className="press flex min-h-11 items-center font-display text-[22px] font-bold">Aisle {b.aisle.label}</Link>
-        {/* An associate reads it beside the name, where it shows without scrolling on a phone. */}
-        {view && <span className="font-semibold">{status[b.aisle.id]}</span>}
+        {/* An associate reads the line under the name, where it shows without scrolling on a phone. */}
+        <Link href={aisleHref(b.aisle.id)} className="press flex min-h-11 flex-col justify-center font-display text-[22px] font-bold leading-6">
+          Aisle {b.aisle.label}
+          {view && <span className="font-sans text-[13px] font-semibold leading-4">{status[b.aisle.id]}</span>}
+        </Link>
         <span className="flex-1 border-t-2 border-dashed border-[#9db4c9]" />
         {!view && <span className="font-semibold">{status[b.aisle.id]}</span>}
       </div>
