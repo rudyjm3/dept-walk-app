@@ -31,11 +31,13 @@ export function DeskShape({ tile }: { tile: (num: number, arm: boolean, classNam
 }
 
 /** The desk on a map, with its wing stacks and stack-outs standing along the front and right side. */
-export function PaintDesk({ spots, stacks, types, flags, large = false, hrefs = EDIT_HREFS }: {
+export function PaintDesk({ spots, stacks, types, flags, large = false, hrefs = EDIT_HREFS, mine = false }: {
   spots: Spot[]; stacks: Stack[]; types: WingType[]; flags: MapFlag[];
   /** On its own page rather than on the department map. */
   large?: boolean;
   hrefs?: MapHrefs;
+  /** The desk is the main aisle of the associate looking. */
+  mine?: boolean;
 }) {
   const outside = spots.find((s) => s.num === DESK_STACKS);
   const line = inLine(stacks.filter((s) => s.spot_id === outside?.id));
@@ -59,7 +61,7 @@ export function PaintDesk({ spots, stacks, types, flags, large = false, hrefs = 
         return (
           <Link key={`${num}${arm}`} href={hrefs.bay(spot.id)} aria-hidden={arm || undefined} tabIndex={arm ? -1 : undefined}
             aria-label={arm ? undefined : `${code}${open ? `, ${open} open` : ""}`} style={style}
-            className={`flex items-center justify-center gap-0.5 border font-display font-bold leading-none ${open ? tile : "border-brand bg-[#cfe0f7] text-ink"} ${large ? "text-[20px]" : num === 1 ? "text-[16px]" : "text-[13px]"} ${className}`}>
+            className={`flex items-center justify-center gap-0.5 border font-display font-bold leading-none ${open ? tile : mine ? "border-brand bg-brand text-white" : "border-brand bg-[#cfe0f7] text-ink"} ${large ? "text-[20px]" : num === 1 ? "text-[16px]" : "text-[13px]"} ${className}`}>
             {!arm && (large || num === 1 ? code : code.slice(3))}
             {!arm && open > 0 && <span className={`rounded-sm px-1 font-sans text-[11px] leading-4 [writing-mode:horizontal-tb] ${count} ${num === 2 ? "absolute -right-1 -top-1" : ""}`}>{open}</span>}
           </Link>

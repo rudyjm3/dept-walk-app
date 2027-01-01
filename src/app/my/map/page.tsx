@@ -1,6 +1,9 @@
 import { Link } from "@/components/Link";
-import { AssociateDeptMap } from "@/components/associate/AssociateDeptMap";
-import { loadMap } from "@/lib/associate/map";
+import { DepartmentMap } from "@/components/DepartmentMap";
+import { loadMap, mapHrefs } from "@/lib/associate/map";
+import { departmentMap } from "@/lib/dept-map";
+import { isDesk } from "@/lib/desk";
+import { shareWalkthroughs } from "@/lib/layout";
 
 export default async function Map({ searchParams }: PageProps<"/my/map">) {
   const { dept } = await searchParams;
@@ -11,13 +14,18 @@ export default async function Map({ searchParams }: PageProps<"/my/map">) {
     ?? map.departments.find((d) => d.id === map.aisles.find((a) => a.id === main?.aisle_id)?.department_id)
     ?? map.departments[0];
   const aisles = map.aisles.filter((a) => a.department_id === current?.id);
+  const status = Object.fromEntries(aisles.map((a) => {
+    const role = map.mine.find((m) => m.aisle_id === a.id)?.role;
+    const open = map.flags.filter((f) => a.spots.some((s) => s.id === f.spot_id)).length;
+    return [a.id, `${role === "main" ? "Your aisle, " : role === "support" ? "You support, " : ""}${open} to fix`];
+  }));
 
   return (
     <main className="page">
       <header className="band">
         <div>
           <h1>Department map</h1>
-          {current && <p className="text-[#c6d5e4]">{current.name} {current.number} · front of store at the bottom</p>}
+          {current && <p className="text-[#c6d5e4]">{current.name} {current.number}, front of the aisles on the left</p>}
         </div>
       </header>
       {map.departments.length > 1 && (
@@ -28,8 +36,13 @@ export default async function Map({ searchParams }: PageProps<"/my/map">) {
           ))}
         </nav>
       )}
-      {aisles.length === 0 ? <p className="card">No aisles set up yet.</p>
-        : <AssociateDeptMap aisles={aisles} mine={map.mine} flags={map.flags} />}
+      {aisles.length === 0 ? <p className="card">No aisles set up yet.</p> : (
+        <div className="min-w-0">
+          <DepartmentMap blocks={departmentMap(aisles.map((a) => shareWalkthroughs(a, aisles)))} desk={aisles.find(isDesk)}
+            strips={map.strips} stacks={map.stacks} types={map.types} flags={map.flags} status={status}
+            view={{ hrefs: mapHrefs, aisle: (id) => `/my/map/${id}`, mine: map.mine.filter((m) => m.role === "main").map((m) => m.aisle_id) }} />
+        </div>
+      )}
     </main>
   );
 }
