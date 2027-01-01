@@ -5,6 +5,7 @@ import { fixtureConflicts, stripSkus, stripType, textOn, type Stack, type Strip,
 import { byPost } from "@/lib/posts";
 import { spotCode, type Spot } from "@/lib/spots";
 import { spotTone, type MapFlag } from "@/lib/spot-tone";
+import { EDIT_HREFS, type MapHrefs } from "./AisleMap";
 import { CapTag } from "./CapTag";
 import { PaintDesk } from "./PaintDesk";
 
@@ -18,6 +19,8 @@ type Props = {
   flags: MapFlag[];
   /** "Walked, 3 open" for each aisle. */
   status: Record<string, string>;
+  /** For an associate: taps only look, their main aisle is filled in and the ones they support are outlined. The supervisor's map has none. */
+  view?: { hrefs: MapHrefs; aisle: (id: string) => string; mine: string[]; support: string[] };
 };
 
 /** Feet in front of the desk for what stands there, and behind it for the way through to the racks. */
@@ -27,19 +30,24 @@ const DESK_FEET = { stacks: 2.8, walkway: 5.5 };
 const PX = 7.9;
 
 /** The whole department at once. It fits a tablet held upright, and scrolls sideways on a phone. */
-export function DepartmentMap({ blocks, desk, strips, stacks, types, flags, status }: Props) {
+export function DepartmentMap({ blocks, desk, strips, stacks, types, flags, status, view }: Props) {
+  const hrefs = view?.hrefs ?? EDIT_HREFS;
+  const aisleHref = view?.aisle ?? ((id: string) => `/aisles/${id}`);
+  const theirs = (aisle?: string) => !!aisle && !!view?.mine.includes(aisle);
+  /** How a bay with nothing open shows that it is theirs, or one they support. */
+  const yours = (aisle: string) => (theirs(aisle) ? "border-brand bg-brand text-white" : view?.support.includes(aisle) ? "!border-2 border-brand bg-white text-brand" : "");
   const ring = (place: string) => (flags.some((f) => f.place === place) ? "0 0 0 2px #c0271f" : undefined);
   const stripDot = (s: Strip) => {
     const bg = stripType(s, types)?.color ?? "#ffffff";
     return (
-      <Link key={s.id} href={`?edit=strip:${s.id}`} scroll={false} aria-label="Clip strip" className="flex size-[18px] flex-none items-center justify-center rounded-full border-2 text-[8px] font-bold leading-none"
+      <Link key={s.id} href={hrefs.strip(s.id, s.spot_id)} scroll={false} aria-label="Clip strip" className="flex size-[18px] flex-none items-center justify-center rounded-full border-2 text-[8px] font-bold leading-none"
         style={{ background: bg, color: textOn(bg), borderColor: bg === "#ffffff" ? "#48607a" : bg, boxShadow: ring(`strip:${s.id}`) }}>CS</Link>
     );
   };
   const stackSquare = (s: Stack) => {
     const bg = types.find((t) => t.id === s.type_id)?.color ?? "#ffffff";
     return (
-      <Link key={s.id} href={`?edit=stack:${s.id}`} scroll={false} aria-label="Wing stack" className="flex size-[18px] flex-none items-center justify-center rounded-sm border-2 text-[8px] font-bold leading-none"
+      <Link key={s.id} href={hrefs.stack(s.id, s.spot_id)} scroll={false} aria-label="Wing stack" className="flex size-[18px] flex-none items-center justify-center rounded-sm border-2 text-[8px] font-bold leading-none"
         style={{ background: bg, color: textOn(bg), borderColor: bg === "#ffffff" ? "#48607a" : bg, boxShadow: ring(`stack:${s.id}`) }}>WS</Link>
     );
   };
@@ -65,9 +73,9 @@ export function DepartmentMap({ blocks, desk, strips, stacks, types, flags, stat
     const warn = fixtureConflicts(mine, standing);
     const others = [...new Set([...mine.flatMap(stripSkus), ...standing.flatMap((s) => s.wing_stack_skus)].map((k) => k.other_department).filter(Boolean))];
     return (
-      <Link key={spot.id} href={`/bays/${spot.id}`}
+      <Link key={spot.id} href={hrefs.bay(spot.id)}
         aria-label={`${spotCode(aisle.label, spot.kind, spot.num)}${spot.cap_number ? `, EC number ${spot.cap_number}` : ""}${open ? `, ${open} open` : ""}${mine.length ? `, ${mine.length} clip strips` : ""}${standing.length ? ", wing stack" : ""}`}
-        className={`relative flex ${size} flex-col items-center justify-center gap-0.5 border font-display text-[16px] font-semibold leading-none ${tone} ${className}`}>
+        className={`relative flex ${size} flex-col items-center justify-center gap-0.5 border font-display text-[16px] font-semibold leading-none ${(!open && spot.kind === "bay" && yours(aisle.id)) || tone} ${className}`}>
         <span className={`flex items-center gap-1 ${spot.kind === "end_cap" ? "flex-col" : ""}`}>
           {text}
           <CapTag number={spot.cap_number} />
@@ -209,19 +217,23 @@ export function DepartmentMap({ blocks, desk, strips, stacks, types, flags, stat
     const beside = Math.max(0, ...[blocks[i - 1], blocks[i + 1]].map((n) => (n?.type === "rack" ? n.indent : 0)));
     return (
       <div key={i} className="flex h-[54px] items-center gap-3 text-[15px]" style={{ paddingRight: `calc(${wide(FEET.cap).width} + 12px)`, paddingLeft: `calc(${wide(FEET.cap + beside * FEET.bay).width} + 12px)` }}>
-        <Link href={`/aisles/${b.aisle.id}`} className="press flex min-h-11 items-center font-display text-[22px] font-bold">Aisle {b.aisle.label}</Link>
+        {/* An associate reads the line under the name, where it shows without scrolling on a phone. */}
+        <Link href={aisleHref(b.aisle.id)} className="press flex min-h-11 flex-col justify-center font-display text-[22px] font-bold leading-6">
+          Aisle {b.aisle.label}
+          {view && <span className="font-sans text-[13px] font-semibold leading-4">{status[b.aisle.id]}</span>}
+        </Link>
         <span className="flex-1 border-t-2 border-dashed border-[#9db4c9]" />
-        <span className="font-semibold">{status[b.aisle.id]}</span>
+        {!view && <span className="font-semibold">{status[b.aisle.id]}</span>}
       </div>
     );
   };
 
-  const key = [["bg-amber", "Open item"], ["bg-danger", "Safety"], ["rounded-full border-2 border-muted", "Clip strip"], ["border-2 border-muted", "Wing stack"], ["bg-ink", "End cap"], ["border-[1.5px] border-ink bg-white", "Side cap"],
+  const key = [...(view ? [["bg-brand", "Your aisle"], ["border-2 border-brand", "You support"]] : []), ["bg-amber", "Open item"], ["bg-danger", "Safety"], ["rounded-full border-2 border-muted", "Clip strip"], ["border-2 border-muted", "Wing stack"], ["bg-ink", "End cap"], ["border-[1.5px] border-ink bg-white", "Side cap"],
     ...(desk ? [["!h-[18px] border-2 border-muted", "Stack-out"]] : [])];
   return (
     <>
       <p className="flex flex-wrap gap-x-5 gap-y-1 pt-1 text-[15px]">
-        {desk && <Link href={`/aisles/${desk.id}`} className="font-semibold text-brand">Paint desk: {status[desk.id]}</Link>}
+        {desk && <Link href={aisleHref(desk.id)} className="font-semibold text-brand">Paint desk: {status[desk.id]}</Link>}
         {key.map(([look, name]) => <span key={name} className="flex items-center gap-1.5"><span className={`size-3 ${look}`} />{name}</span>)}
       </p>
       <div className="relative -mx-3 overflow-x-auto px-3 pb-3 pt-1">
@@ -232,14 +244,14 @@ export function DepartmentMap({ blocks, desk, strips, stacks, types, flags, stat
               {around.map((b, i) => block(b, i + first))}
               {desk && fits && (
                 <div role="group" aria-label="Paint desk" className="absolute inset-y-0" style={{ left: wide(DESK_FEET.stacks).width, ...wide(back * FEET.bay - DESK_FEET.stacks - DESK_FEET.walkway) }}>
-                  <PaintDesk spots={desk.spots} stacks={stacks} types={types} flags={flags} />
+                  <PaintDesk spots={desk.spots} stacks={stacks} types={types} flags={flags} hrefs={hrefs} mine={theirs(desk.id)} />
                 </div>
               )}
             </div>
           )}
           {after.map((b, i) => block(b, i + first + around.length))}
           {desk && !fits && (
-            <div className="relative ml-7 mb-6 mt-4 h-[242px] w-[130px]"><PaintDesk spots={desk.spots} stacks={stacks} types={types} flags={flags} /></div>
+            <div className="relative ml-7 mb-6 mt-4 h-[242px] w-[130px]"><PaintDesk spots={desk.spots} stacks={stacks} types={types} flags={flags} hrefs={hrefs} mine={theirs(desk.id)} /></div>
           )}
         </div>
       </div>
