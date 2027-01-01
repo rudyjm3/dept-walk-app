@@ -6,6 +6,7 @@ import { DepartmentSwitcher } from "@/components/DepartmentSwitcher";
 import { monthName, shortDate, today } from "@/lib/dates";
 import { previousFiscalMonth, salesDue } from "@/lib/fiscal";
 import { sectionsDone } from "@/lib/sales";
+import { loadPastReviews } from "@/lib/past-reviews";
 import { getDepartments } from "@/lib/department";
 import { sortAisles } from "@/lib/spots";
 import { pageUser } from "@/lib/supabase/server";
@@ -25,6 +26,8 @@ export default async function Sales() {
     if (error) throw new Error(error.message);
     aisles = sortAisles((data ?? []) as unknown as Row[]);
   }
+  const past = current ? await loadPastReviews(supabase, current.id, now) : [];
+  const pastCount = past.reduce((n, a) => n + a.months.length, 0);
   const due = salesDue(now);
   const late = now > due;
 
@@ -53,6 +56,15 @@ export default async function Sales() {
           );
         })}
       </div>
+      {pastCount > 0 && (
+        <Link href="/sales/past" className="card press !flex-row items-center justify-between">
+          <span className="flex min-w-0 flex-col">
+            <span className="text-[17px] font-bold">Past months to finish: {pastCount}</span>
+            <span className="muted">{past.length} {past.length === 1 ? "aisle" : "aisles"}</span>
+          </span>
+          <Icon name="right" size={20} />
+        </Link>
+      )}
     </main>
   );
 }

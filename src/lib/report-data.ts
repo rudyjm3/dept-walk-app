@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { fiscalMonthOf } from "./fiscal";
 import { allRows } from "./all-rows";
 import { addDays, today } from "./dates";
 import { AUDIT_PLACE, loadNoteDays, loadOpenItems } from "./open-items";
@@ -54,7 +55,7 @@ export async function loadReport(supabase: SupabaseClient, department: { id: str
       .in("aisle_id", ids).gte("walked_on", addDays(today(), -27)),
     supabase.from("sales_reviews")
       .select("aisle_id, kind, period_start, data_as_of, sales_bays(rank, position, sales, comp, units, unit_comp, spots(kind, num)), sales_skus(rank, position, sku, sales, comp, units, unit_comp, spots(kind, num))")
-      .in("aisle_id", needed).order("data_as_of", { ascending: false }).order("period_start", { ascending: false }),
+      .in("aisle_id", needed).order("period_start", { ascending: false }),
     supabase.from("skus").select("sku, description"),
   ]);
   const failed = walkRes.error ?? reviewRes.error ?? skuRes.error;
@@ -81,7 +82,10 @@ export async function loadReport(supabase: SupabaseClient, department: { id: str
     if (f.place.startsWith("walk:") && (marks.get(`${f.spot_id}:${f.place.slice(5)}`) ?? 0) > 1) repeats.add(f.id);
 
   const descriptions = new Map((skuRes.data ?? []).map((s) => [s.sku as string, s.description as string]));
-  const reviews = (reviewRes.data ?? []) as unknown as ReviewRow[];
+  // The newest period, not whatever was typed in last: a past month can be filled in at any time.
+  const ends = (r: ReviewRow) => (r.kind === "monthly" ? fiscalMonthOf(r.period_start).end : addDays(r.period_start, 6));
+  const reviews = ((reviewRes.data ?? []) as unknown as ReviewRow[])
+    .sort((a, b) => ends(b).localeCompare(ends(a)) || b.data_as_of.localeCompare(a.data_as_of));
 
   const data: ReportAisle[] = aisles.map((a) => {
     const review = reviews.find((r) => r.aisle_id === a.id);
