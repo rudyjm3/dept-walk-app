@@ -1,6 +1,7 @@
 import { aisleName } from "@/lib/desk";
 import { Link } from "@/components/Link";
 import { Back } from "@/components/Back";
+import { SalesOff } from "@/components/SalesOff";
 import { Icon } from "@/components/Icon";
 import { DepartmentSwitcher } from "@/components/DepartmentSwitcher";
 import { monthName, shortDate, today } from "@/lib/dates";
@@ -19,14 +20,14 @@ export default async function Sales() {
   const now = today();
   const month = previousFiscalMonth(now).key;
   let aisles: Row[] = [];
-  if (current) {
+  if (current?.sales_on) {
     const { data, error } = await supabase.from("aisles").select("id, label, sales_reviews(sales_bays(rank), sales_skus(rank))")
       .eq("department_id", current.id).eq("active", true)
       .eq("sales_reviews.kind", "monthly").eq("sales_reviews.period_start", month);
     if (error) throw new Error(error.message);
     aisles = sortAisles((data ?? []) as unknown as Row[]);
   }
-  const past = current ? await loadPastReviews(supabase, current.id, now) : [];
+  const past = current?.sales_on ? await loadPastReviews(supabase, current.id, now) : [];
   const pastCount = past.reduce((n, a) => n + a.months.length, 0);
   const due = salesDue(now);
   const late = now > due;
@@ -37,11 +38,11 @@ export default async function Sales() {
         <Back />
         <div>
           <h1>Sales review</h1>
-          <p className="muted">{monthName(month)} is due by {shortDate(due)}. Weekly reviews are optional.</p>
+          {current?.sales_on !== false && <p className="muted">{monthName(month)} is due by {shortDate(due)}. Weekly reviews are optional.</p>}
         </div>
         {current && <DepartmentSwitcher list={list} currentId={current.id} back="/sales" />}
       </header>
-      {aisles.length === 0 && <p className="card muted">Add aisles first.</p>}
+      {current && !current.sales_on ? <SalesOff /> : aisles.length === 0 && <p className="card muted">Add aisles first.</p>}
       <div className="flex flex-col gap-2.5">
         {[...aisles].reverse().map((a) => {
           const review = a.sales_reviews[0];

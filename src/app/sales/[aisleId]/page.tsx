@@ -1,6 +1,6 @@
 import { inAisle } from "@/lib/desk";
 import { Link } from "@/components/Link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Back } from "@/components/Back";
 import { Tabs } from "@/components/Tabs";
 import { SalesForm } from "@/components/SalesForm";
@@ -13,8 +13,9 @@ export default async function Review({ params, searchParams }: PageProps<"/sales
   const { aisleId } = await params;
   const supabase = await pageUser();
   const { data: aisle } = await supabase.from("aisles")
-    .select("id, label, assignments(role, end_date, associates(name))").eq("id", aisleId).eq("active", true).maybeSingle();
+    .select("id, label, departments(*), assignments(role, end_date, associates(name))").eq("id", aisleId).eq("active", true).maybeSingle();
   if (!aisle) notFound();
+  if ((aisle.departments as unknown as { sales_on?: boolean } | null)?.sales_on === false) redirect("/setup/sales");
 
   const query = await searchParams;
   const now = today();

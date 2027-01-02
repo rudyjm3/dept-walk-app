@@ -8,8 +8,6 @@ import { formatSku } from "@/lib/sku";
 const LABEL = { sales: "Sales $", comp: "Comp $", units: "Units", unit_comp: "Unit comp" };
 export const salesDraftKey = (aisle: string, kind: string, start: string) => `sales-draft:${aisle}:${kind}:${start}`;
 
-const Required = () => <small className="whitespace-nowrap font-sans text-[13px] font-normal normal-case text-muted">*Need at least one</small>;
-
 function Figures({ line, set }: { line: BayLine; set: (patch: Partial<BayLine>) => void }) {
   return (
     <div className="grid grid-cols-2 gap-2">
@@ -70,6 +68,7 @@ export function SalesForm({ aisle, kind, start, bays, known, initial, saved, sav
       <input type="hidden" name="kind" value={kind} />
       <input type="hidden" name="start" value={start} />
       <input type="hidden" name="draft" value={JSON.stringify(draft)} />
+      <p className="muted">Each section needs at least one and takes up to 3.</p>
       <section className="card">
         <label className="field">Data as of
           <input className="input" type="date" value={draft.asOf} onChange={(e) => update((d) => ({ ...d, asOf: e.target.value }))} />
@@ -78,7 +77,7 @@ export function SalesForm({ aisle, kind, start, bays, known, initial, saved, sav
 
       {RANKS.map((rank) => (
         <section key={rank} className="card">
-          <h2>{title(rank)} bays (up to 3)* <Required /></h2>
+          <h2>{title(rank)} bays</h2>
           {draft.bays[rank].map((line, i) => (
             <div key={i} className="flex flex-col gap-2 border-t border-line pt-2">
               <label className="field">Bay
@@ -105,7 +104,7 @@ export function SalesForm({ aisle, kind, start, bays, known, initial, saved, sav
 
       {RANKS.map((rank) => (
         <section key={rank} className="card">
-          <h2>{title(rank)} SKUs (up to 3)* <Required /></h2>
+          <h2>{title(rank)} SKUs</h2>
           {draft.skus[rank].map((line, i) => (
             <div key={i} className="flex flex-col gap-2 border-t border-line pt-2">
               <div className="grid grid-cols-2 gap-2">

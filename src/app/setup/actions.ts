@@ -19,6 +19,15 @@ export async function saveDepartment(form: FormData) {
   redirect("/setup");
 }
 
+export async function setSales(form: FormData) {
+  const supabase = await requireUser();
+  const on = text(form, "on") === "1";
+  const { error } = await supabase.from("departments").update({ sales_on: on }).eq("id", text(form, "id"));
+  if (error) fail("/setup/sales", "Could not save the setting.");
+  await flash(on ? "Sales numbers turned on." : "Sales numbers turned off.");
+  redirect("/setup/sales");
+}
+
 const AISLE = /^\d{1,2}(\/\d{1,2})?$/;
 
 /** Quick add: "10, 11, 28/27" creates three aisles that can then be edited. */

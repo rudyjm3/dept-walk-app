@@ -1,5 +1,6 @@
 import { Back } from "@/components/Back";
 import { ClearSalesDraft } from "@/components/ClearSalesDraft";
+import { SalesOff } from "@/components/SalesOff";
 import { DepartmentSwitcher } from "@/components/DepartmentSwitcher";
 import { Link } from "@/components/Link";
 import { today } from "@/lib/dates";
@@ -13,7 +14,7 @@ export default async function PastSales({ searchParams }: PageProps<"/sales/past
   const { saved } = await searchParams;
   const supabase = await pageUser();
   const { list, current } = await getDepartments(supabase);
-  const aisles = current ? await loadPastReviews(supabase, current.id, today()) : [];
+  const aisles = current?.sales_on ? await loadPastReviews(supabase, current.id, today()) : [];
   return (
     <main className="page">
       <header className="band">
@@ -22,7 +23,7 @@ export default async function PastSales({ searchParams }: PageProps<"/sales/past
         {current && <DepartmentSwitcher list={list} currentId={current.id} back="/sales/past" />}
       </header>
       {typeof saved === "string" && <ClearSalesDraft saved={saved} />}
-      <p className="muted">{aisles.length ? "Older than last month and not finished. No due date." : "Nothing to catch up on."}</p>
+      {current && !current.sales_on ? <SalesOff /> : <p className="muted">{aisles.length ? "Older than last month and not finished. No due date." : "Nothing to catch up on."}</p>}
       {aisles.map((a) => (
         <section key={a.id} className="card !gap-0">
           <h2>{aisleName(a.label)}</h2>

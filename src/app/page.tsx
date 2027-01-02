@@ -117,12 +117,14 @@ export default async function Dashboard() {
             </section>
           )}
           <OnHandsCard stock={stock} />
-          <div className="flex gap-3">
+          <div className="flex gap-3 empty:hidden">
             {audit.length > 0 && (
               <ProgressTile href="/audit" title="Bear tag audit" done={audited} total={audit.length}
                 note={tagProblems ? `${tagProblems} tag ${tagProblems === 1 ? "problem" : "problems"} to fix` : "Aisles done this week"} />
             )}
-            <ProgressTile href="/sales" title="Sales review" done={aisles.length - unreviewed.length} total={aisles.length} note={reviewNote} />
+            {current?.sales_on && (
+              <ProgressTile href="/sales" title="Sales review" done={aisles.length - unreviewed.length} total={aisles.length} note={reviewNote} />
+            )}
           </div>
         </>
       ) : (

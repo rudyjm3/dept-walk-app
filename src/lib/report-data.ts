@@ -28,7 +28,7 @@ export async function reportPeople(supabase: SupabaseClient, department: string)
  * One page per chosen associate. `week` is the Monday of the walk week: the fix list and progress are for that week,
  * while "Your numbers" (assists, pack downs) are the associate's stats entered for the week before it.
  */
-export async function loadReport(supabase: SupabaseClient, department: { id: string; number: string }, week: string, who: string) {
+export async function loadReport(supabase: SupabaseClient, department: { id: string; number: string; sales_on: boolean }, week: string, who: string) {
   const people = (await reportPeople(supabase, department.id)).filter((p) => who === "all" || p.id === who);
   const [aisleRes, numberRes, items, notes] = await Promise.all([
     supabase.from("aisles").select("id, label, assignments(role, end_date, associate_id, associates(name))")
@@ -88,7 +88,7 @@ export async function loadReport(supabase: SupabaseClient, department: { id: str
     .sort((a, b) => ends(b).localeCompare(ends(a)) || b.data_as_of.localeCompare(a.data_as_of));
 
   const data: ReportAisle[] = aisles.map((a) => {
-    const review = reviews.find((r) => r.aisle_id === a.id);
+    const review = department.sales_on ? reviews.find((r) => r.aisle_id === a.id) : undefined;
     const code = (s: SpotRef) => spotCode(a.label, s.kind, s.num);
     return {
       id: a.id, label: a.label,

@@ -34,6 +34,7 @@ const MENU = [
     ["Aisles and bays", "/setup/aisles"],
     ["Wing stack and clip strip types", "/setup/wing-types"],
     ["Departments", "/setup"],
+    ["Sales numbers", "/setup/sales"],
     ["Sign-in and PIN", "/settings"],
   ] },
 ];
@@ -76,7 +77,7 @@ export function NavBar() {
   // Dropped once the next page arrives, so it does not reopen on a later visit to this one.
   if (panel && panel.path !== path) setPanel(null);
   const shown = panel?.path === path ? panel.name : null;
-  const [info, setInfo] = useState({ open: 0, hasPin: false });
+  const [info, setInfo] = useState({ open: 0, hasPin: false, sales: true });
 
   useEffect(() => {
     if (hidden) return;
@@ -136,7 +137,7 @@ export function NavBar() {
               <h2 className="!text-lg">Walk and check</h2>
               {closeButton("Close")}
             </div>
-            <Links links={WALK} onPick={pick} />
+            <Links links={WALK.filter(([, href]) => info.sales || href !== "/sales")} onPick={pick} />
           </div>
         </div>
       )}
