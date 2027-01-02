@@ -28,7 +28,8 @@ export function MyList({ who, aisles }: { who: string; aisles: ListedAisle[] }) 
   }, [picked]);
   return (
     <>
-      {open.length > 0 && <TagFilterBar items={open} picked={picked} onPick={setPicked} strip />}
+      {/* Stays while a tag is picked, so there is a way to clear it once the last open item is done. */}
+      {(open.length > 0 || picked.length > 0) && <TagFilterBar items={open} picked={picked} onPick={setPicked} strip />}
       {picked.length > 0 && shown.every((a) => !a.list.length) && <NothingPicked onClear={() => setPicked([])} />}
       {shown.filter((a) => !picked.length || a.list.length).map((a) => (
         <section key={a.id} className="flex flex-col gap-2">
