@@ -43,7 +43,8 @@ export default async function Home({ searchParams }: PageProps<"/my">) {
   const now = today();
   const month = previousFiscalMonth(now).key;
   const due = salesDue(now);
-  const unfinished = (await Promise.all(main.map(async (a) => {
+  const selling = main.filter((a) => a.salesOn);
+  const unfinished = (await Promise.all(selling.map(async (a) => {
     const data = await mine<{ review: SavedReview | null } | null>("associate_review", { p_aisle: a.id, p_kind: "monthly", p_start: month });
     const parts = sections(data?.review?.sales_bays, data?.review?.sales_skus);
     return data && parts.some((p) => !p.count) ? { aisle: a, parts } : null;
@@ -51,7 +52,7 @@ export default async function Home({ searchParams }: PageProps<"/my">) {
   const support = aisles.filter((a) => a.role === "support");
   const helpers = [...new Set(main.flatMap((a) => a.supports))];
   const department = aisles[0]?.department;
-  const past = await loadMyPast(main, now);
+  const past = await loadMyPast(selling, now);
   const pastNames = [...new Set(past.map((p) => monthName(p.month)))];
   return (
     <main className="page">

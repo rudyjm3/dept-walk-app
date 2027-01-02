@@ -11,7 +11,7 @@ import { monthDates, monthTitle } from "@/lib/sales";
 export default async function PastMonths({ searchParams }: PageProps<"/my/past">) {
   const { saved } = await searchParams;
   const { aisles } = await loadMine();
-  const past = await loadMyPast(aisles.filter((a) => a.role === "main"), today());
+  const past = await loadMyPast(aisles.filter((a) => a.role === "main" && a.salesOn), today());
   return (
     <main className="page">
       <header className="band">

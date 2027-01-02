@@ -15,7 +15,8 @@ type Review = { spots: Spot[]; review: SavedReview | null; known: Record<string,
 export default async function MySales({ searchParams }: PageProps<"/my/sales">) {
   const query = await searchParams;
   const { aisles } = await loadMine();
-  const main = aisles.filter((a) => a.role === "main");
+  const mains = aisles.filter((a) => a.role === "main");
+  const main = mains.filter((a) => a.salesOn);
   const aisle = main.find((a) => a.id === query.aisle) ?? main[0];
   const now = today();
   const { kind, start, choices } = reviewPeriod(query, now);
@@ -35,7 +36,7 @@ export default async function MySales({ searchParams }: PageProps<"/my/sales">) 
           {aisle && <p className="text-[#c6d5e4]">{aisleName(aisle.label)}</p>}
         </div>
       </header>
-      {!aisle || !data ? <p className="card">No aisle is assigned to you as main.</p> : (
+      {!aisle || !data ? <p className="card">{mains.length ? "Sales numbers are turned off for your department." : "No aisle is assigned to you as main."}</p> : (
         <>
           {!past && main.length > 1 && (
             <div className="flex gap-2">
