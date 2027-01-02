@@ -21,7 +21,7 @@ export default async function PickAisle() {
   if (error) throw new Error(error.message);
   const aisles = sortAisles((data ?? []) as { id: string; label: string }[]).reverse();
   return (
-    <main className="page">
+    <main className="page page-wide">
       <header className="band">
         <div>
           <h1>Which aisle?</h1>
@@ -29,7 +29,7 @@ export default async function PickAisle() {
         </div>
         <DepartmentSwitcher list={list} currentId={current.id} back="/walk" />
       </header>
-      <div className="grid grid-cols-2 gap-2.5 pt-1 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-2.5 pt-1 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
         {aisles.map((a) => {
           const done = walked.has(a.id);
           return (

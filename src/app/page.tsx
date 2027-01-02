@@ -70,7 +70,7 @@ export default async function Dashboard() {
     : `${monthName(month)}, ${now > salesDue(now) ? "overdue" : "due this week"}`;
 
   return (
-    <main className="page">
+    <main className="page page-wide">
       <header className="band !gap-4">
         {current && <DepartmentSwitcher list={list} currentId={current.id} back="/" />}
         <div>
@@ -83,7 +83,7 @@ export default async function Dashboard() {
       )}
 
       {aisles.length > 0 ? (
-        <>
+        <div className="cols">
           <section aria-label="Aisles" className="card !gap-1.5">
             {[...aisles].reverse().map((a) => (
               <MiniAisle key={a.id} aisle={a} bays={sortSpots(a.spots)} flags={flags} walked={walked.has(a.id)}
@@ -98,6 +98,7 @@ export default async function Dashboard() {
               ? <Link href={`/walk/${toWalk[0].id}`} className="btn">Walk {inAisle(toWalk[0].label)}</Link>
               : <Link href="/walk" className="btn-light">Walk an aisle again</Link>}
           </section>
+          <div className="flex min-w-0 flex-col gap-3 empty:hidden">
           {safety.length > 0 && (
             <Link href="/open" className="press flex items-center gap-3 rounded-xl bg-danger px-3.5 py-3 leading-snug text-white">
               <Icon name="warn" size={28} />
@@ -126,7 +127,8 @@ export default async function Dashboard() {
               <ProgressTile href="/sales" title="Sales review" done={aisles.length - unreviewed.length} total={aisles.length} note={reviewNote} />
             )}
           </div>
-        </>
+          </div>
+        </div>
       ) : (
         <section className="card">
           <h2>Start with setup</h2>

@@ -33,7 +33,7 @@ export default async function Sales() {
   const late = now > due;
 
   return (
-    <main className="page">
+    <main className="page page-wide">
       <header className="band">
         <Back />
         <div>
@@ -43,7 +43,7 @@ export default async function Sales() {
         {current && <DepartmentSwitcher list={list} currentId={current.id} back="/sales" />}
       </header>
       {current && !current.sales_on ? <SalesOff /> : aisles.length === 0 && <p className="card muted">Add aisles first.</p>}
-      <div className="flex flex-col gap-2.5">
+      <div className="grid gap-2.5 md:grid-cols-2 lg:grid-cols-3">
         {[...aisles].reverse().map((a) => {
           const review = a.sales_reviews[0];
           const parts = sectionsDone(review?.sales_bays, review?.sales_skus);

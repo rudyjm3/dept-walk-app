@@ -29,7 +29,7 @@ const DESK_FEET = { stacks: 2.8, walkway: 5.5 };
 /** The least a foot of store is drawn at. A wider screen stretches the whole map to fill it. */
 const PX = 7.9;
 
-/** The whole department at once. It fits a tablet held upright, and scrolls sideways on a phone. */
+/** The whole department at once. It fills the screen, and scrolls sideways where the screen is narrower than the store at PX a foot. */
 export function DepartmentMap({ blocks, desk, strips, stacks, types, flags, status, view }: Props) {
   const hrefs = view?.hrefs ?? EDIT_HREFS;
   const aisleHref = view?.aisle ?? ((id: string) => `/aisles/${id}`);

@@ -58,7 +58,7 @@ export default async function Results({ searchParams }: PageProps<"/results">) {
   const walks = history.filter((w) => inPeriod(w.walked_on, range)).length;
 
   return (
-    <main className="page">
+    <main className="page page-wide">
       <header className="band">
         <div>
           <h1>Department results</h1>
@@ -68,6 +68,7 @@ export default async function Results({ searchParams }: PageProps<"/results">) {
       </header>
       <Tabs label="Period" tabs={PERIODS.map((p) => ({ href: `/results?period=${p.key}`, label: p.label, on: p.key === range.key }))} />
       <AssistCard range={range} depts={deptWeeks} rows={assocWeeks} names={names} />
+      <div className="cols">
       {unsafe.length > 0 && (
         <section className="rounded-xl border-[1.5px] border-danger bg-danger-soft p-3.5">
           <h2 className="!text-xl text-danger">Safety: {unsafe.length} {unsafe.length === 1 ? "bay" : "bays"} open</h2>
@@ -95,6 +96,7 @@ export default async function Results({ searchParams }: PageProps<"/results">) {
           </div>
         ))}
       </section>
+      </div>
     </main>
   );
 }
