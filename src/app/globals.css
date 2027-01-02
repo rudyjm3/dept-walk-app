@@ -43,6 +43,8 @@ h2 { font-size: 1.375rem; }
   .band { @apply flex flex-col gap-2.5 bg-ink py-4 text-white; margin-inline: calc(50% - 50vw); padding-inline: calc(50vw - 50%); }
   /* Choices along the bottom edge of the navy strip, over the gap below it. */
   .tabs { @apply flex overflow-x-auto border-b border-line bg-white; margin-inline: calc(50% - 50vw); padding-inline: calc(50vw - 50%); margin-top: -0.75rem; scrollbar-width: none; }
+  /* The tag filter under a page header, as wide as the screen like the header. */
+  .filter-strip { @apply border-b border-line py-2.5; margin-inline: calc(50% - 50vw); padding-inline: calc(50vw - 50%); margin-top: -0.75rem; }
   .card { @apply flex flex-col gap-2 rounded-xl bg-white p-3.5; }
   .muted { @apply text-[15px] text-muted; }
   .btn { @apply flex min-h-[52px] cursor-pointer items-center justify-center rounded-lg border border-brand bg-brand px-4 text-[17px] font-bold text-white; }

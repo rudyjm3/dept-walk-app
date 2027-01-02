@@ -7,11 +7,11 @@ import { deleteWalk } from "@/app/walk/actions";
 import { ClearDraft } from "@/components/ClearDraft";
 import { Notice } from "@/components/Notice";
 import { DoneList } from "@/components/DoneList";
-import { OpenList } from "@/components/OpenList";
+import { FilteredOpenList } from "@/components/FilteredOpenList";
 import { Tags } from "@/components/Tags";
 import { tagWords } from "@/lib/bay-walk";
 import { AISLE_NOTE, CHECKS, STATUS_LABEL, type Status } from "@/lib/checks";
-import { shortDate } from "@/lib/dates";
+import { serverNow, shortDate } from "@/lib/dates";
 import { inBayOrder, loadBayViewItems, loadDoneItems, loadEarlierOpen, loadOpenItems } from "@/lib/open-items";
 import { sortSpots, spotCode, type SpotKind } from "@/lib/spots";
 import { pageUser } from "@/lib/supabase/server";
@@ -100,7 +100,7 @@ export default async function WalkSummary({ params, searchParams }: PageProps<"/
       <section className="flex flex-col gap-2.5 pt-1">
         <h2>Open in this aisle now: {items.length}</h2>
         <p className="muted">From this walk, earlier walks and bay view.</p>
-        {items.length > 0 && <OpenList items={items} aisleShown />}
+        {items.length > 0 && <FilteredOpenList items={items} loaded={serverNow()} />}
       </section>
       <DoneList done={done} back={`/walks/${id}`} />
       <h2>What this walk recorded</h2>

@@ -2,16 +2,16 @@ import type { ReactNode } from "react";
 import { ItemCard } from "@/components/ItemCard";
 import { Tags } from "@/components/Tags";
 import { groupByBay } from "@/lib/bay-order";
-import { serverNow } from "@/lib/dates";
 import type { OpenItem } from "@/lib/open-items";
 
 /** Open items beside the bay they are at: each bay's items together, lowest bay first. */
-export function OpenList({ items, aisleShown }: {
+export function OpenList({ items, loaded, aisleShown }: {
   items: OpenItem[];
+  /** When the server drew the list. */
+  loaded: number;
   /** Under a heading for its aisle, a bay needs only its own number. */
   aisleShown?: boolean;
 }) {
-  const loaded = serverNow();
   return (
     <div className="flex flex-col gap-2.5">
       {groupByBay(items).map((g) => (

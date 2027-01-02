@@ -7,6 +7,7 @@ import { Notice } from "@/components/Notice";
 import { CarriedCount } from "@/components/CarriedCount";
 import { DoneList } from "@/components/DoneList";
 import { PaintDesk } from "@/components/PaintDesk";
+import { serverNow } from "@/lib/dates";
 import { aisleName, isDesk } from "@/lib/desk";
 import { aisleNeighbors } from "@/lib/aisle-neighbors";
 import { aisleFeet } from "@/lib/dept-map";
@@ -14,7 +15,7 @@ import { addCapNumbers } from "@/lib/cap-numbers";
 import { SHAPE_COLUMNS, shareWalkthroughs } from "@/lib/layout";
 import { loadWalkthroughs } from "@/lib/walkthroughs";
 import { QuickEdit } from "@/components/QuickEdit";
-import { OpenList } from "@/components/OpenList";
+import { FilteredOpenList } from "@/components/FilteredOpenList";
 import { STACK_COLUMNS, STRIP_COLUMNS, type Stack, type Strip, type WingType } from "@/lib/fixtures";
 import { AUDIT_PLACE, loadDoneItems, loadOpenItems } from "@/lib/open-items";
 import type { MapFlag } from "@/lib/spot-tone";
@@ -95,7 +96,7 @@ export default async function MapPage({ params, searchParams }: PageProps<"/aisl
       <section className="flex flex-col gap-2.5 pt-2">
         <h2>Open items: {items.length}</h2>
         <CarriedCount items={items} />
-        {items.length ? <OpenList items={items} aisleShown /> : <p className="muted">{desk ? "Nothing open at the paint desk." : "Nothing open in this aisle."}</p>}
+        {items.length ? <FilteredOpenList items={items} loaded={serverNow()} /> : <p className="muted">{desk ? "Nothing open at the paint desk." : "Nothing open in this aisle."}</p>}
       </section>
       <DoneList done={done} back={`/aisles/${aisle.id}`} />
       <Link href={`/walk/${aisle.id}`} className="btn">{desk ? "Walk the paint desk" : "Walk this aisle"}</Link>
