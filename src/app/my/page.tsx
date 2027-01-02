@@ -55,7 +55,7 @@ export default async function Home({ searchParams }: PageProps<"/my">) {
   const past = await loadMyPast(selling, now);
   const pastNames = [...new Set(past.map((p) => monthName(p.month)))];
   return (
-    <main className="page">
+    <main className="page page-wide">
       <header className="band">
         <div>
           <h1>Hi {me.name.split(" ")[0]}</h1>
@@ -63,6 +63,7 @@ export default async function Home({ searchParams }: PageProps<"/my">) {
         </div>
       </header>
       {typeof saved === "string" && <ClearSalesDraft saved={saved} />}
+      <div className="cols">
       {unfinished.map(({ aisle: a, parts }) => (
         <TopBottomCard key={a.id} month={month} due={due} late={now > due} parts={parts}
           aisle={aisleName(a.label)} href={`/my/sales?aisle=${a.id}&kind=monthly`} />
@@ -85,6 +86,7 @@ export default async function Home({ searchParams }: PageProps<"/my">) {
         </section>
       )}
       {support.map((a) => <AisleCard key={a.id} aisle={a} />)}
+      </div>
       <Link href="/my/pin" className="btn-light">Change my PIN</Link>
       <form action={associateSignOut} className="grid">
         <SubmitButton busy="Signing out…" className="btn-light">Sign out</SubmitButton>

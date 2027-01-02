@@ -67,7 +67,7 @@ export default async function MapPage({ params, searchParams }: PageProps<"/aisl
   const { error: problem, edit } = await searchParams;
 
   return (
-    <main className="page">
+    <main className="page page-wide">
       <header className="band">
         <Back />
         <div>
@@ -79,6 +79,7 @@ export default async function MapPage({ params, searchParams }: PageProps<"/aisl
         </div>
       </header>
       <Link href="/map" className="btn-light">Department map</Link>
+      <div className="cols">
       {desk ? (
         <div className="card">
           <div className="relative mb-24 ml-24 mt-2 h-[460px] w-[calc(100%-6.5rem)] max-w-[300px]">
@@ -89,6 +90,7 @@ export default async function MapPage({ params, searchParams }: PageProps<"/aisl
         feet={aisleFeet(all)} behind={{ odd: backs(-1), even: backs(1) }}
         nextRack={next ? { label: next.label as string, caps: nextCaps } : null}
         types={wingTypes} flags={(flags.data ?? []) as MapFlag[]} floor={all.some(isDesk) ? "Paint desk" : ""} />}
+      <div className="flex min-w-0 flex-col gap-3">
       <Notice error={problem} />
       <section className="flex flex-col gap-2.5 pt-2">
         <h2>Open items: {items.length}</h2>
@@ -97,6 +99,8 @@ export default async function MapPage({ params, searchParams }: PageProps<"/aisl
       </section>
       <DoneList done={done} back={`/aisles/${aisle.id}`} />
       <Link href={`/walk/${aisle.id}`} className="btn">{desk ? "Walk the paint desk" : "Walk this aisle"}</Link>
+      </div>
+      </div>
       {typeof edit === "string" && <QuickEdit supabase={supabase} edit={edit} map={`/aisles/${aisle.id}`} />}
     </main>
   );

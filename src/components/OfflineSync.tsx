@@ -67,7 +67,7 @@ export function OfflineSync() {
     if (window.confirm(`Discard the ${aisleName(walk.label)} walk from ${walk.on}? It has not been saved anywhere else.`)) dequeue(walk.id);
   };
   return (
-    <div className="mx-auto w-full max-w-xl px-4 pt-3">
+    <div className="mx-auto w-full max-w-xl px-4 pt-3 md:max-w-2xl">
       <div role="status" className="card !border-2 !border-warn">
         <strong>{waiting.length} {waiting.length === 1 ? "walk" : "walks"} waiting to send</strong>
         {waiting.map((w) => (

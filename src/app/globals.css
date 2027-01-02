@@ -32,7 +32,12 @@ h1 { font-size: 2rem; }
 h2 { font-size: 1.375rem; }
 
 @layer components {
-  .page { @apply mx-auto flex w-full max-w-xl flex-col gap-3 px-4 pb-5; }
+  /* One column on a phone, a little roomier on a tablet or bigger screen. */
+  .page { @apply mx-auto flex w-full max-w-xl flex-col gap-3 px-4 pb-5 md:max-w-2xl; }
+  /* For overviews and pick lists, which have something to put beside each other. */
+  .page-wide { @apply md:max-w-3xl lg:max-w-6xl; }
+  /* Cards side by side from a portrait tablet up, filled left to right so their order still reads. */
+  .cols { @apply grid gap-3 md:grid-cols-2 md:items-start; }
   /* The navy strip at the top of a page. It runs the full width of the screen while its
      contents stay in line with the page below. */
   .band { @apply flex flex-col gap-2.5 bg-ink py-4 text-white; margin-inline: calc(50% - 50vw); padding-inline: calc(50vw - 50%); }

@@ -19,19 +19,21 @@ export default async function Aisles({ searchParams }: PageProps<"/setup/aisles"
   if (loadError) throw new Error(loadError.message);
   const { error } = await searchParams;
   return (
-    <main className="page">
+    <main className="page page-wide">
       <header className="band">
         <Back />
         <h1>Aisles, department {current.number}</h1>
         <DepartmentSwitcher list={list} currentId={current.id} back="/setup/aisles" />
       </header>
       <Notice error={error} />
+      <div className="grid gap-3 empty:hidden md:grid-cols-3 lg:grid-cols-4">
       {sortAisles((data ?? []) as unknown as (AisleShape & { id: string; label: string; active: boolean })[]).map((a) => (
         <Link key={a.id} href={`/setup/aisles/${a.id}`} className="card">
           <strong>{aisleName(a.label)}</strong>
           <span className="muted">{isDesk(a) ? "PD-001 to PD-003" : `${columns(a).flatMap((c) => c.sections.flat()).length} bays`}{a.active ? "" : " · deactivated"}</span>
         </Link>
       ))}
+      </div>
       {/paint/i.test(current.name) && !(data ?? []).some(isDesk) && (
         <form action={addPaintDesk} className="card">
           <h2>Paint desk</h2>

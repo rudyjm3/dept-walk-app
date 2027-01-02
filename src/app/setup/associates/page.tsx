@@ -54,7 +54,7 @@ export default async function Associates({ searchParams }: PageProps<"/setup/ass
   };
 
   return (
-    <main className="page">
+    <main className="page page-wide">
       <header className="band">
         <Back />
         <div>
@@ -69,6 +69,7 @@ export default async function Associates({ searchParams }: PageProps<"/setup/ass
         { href: "/setup/associates?tab=inactive", label: "Inactive", sub: String(mine.filter((p) => !p.active).length), on: gone },
       ]} />
       {shown.length === 0 && <p className="muted">{gone ? "No inactive associates." : "No active associates."}</p>}
+      <div className="cols empty:hidden lg:grid-cols-3">
       {shown.map((p) => (
         <Link key={p.id} href={`/setup/associates/${p.id}`} className="press flex items-center gap-3.5 rounded-xl bg-white p-3.5">
           <span className="min-w-0 flex-1 leading-snug">
@@ -79,6 +80,7 @@ export default async function Associates({ searchParams }: PageProps<"/setup/ass
           <Icon name="right" size={18} />
         </Link>
       ))}
+      </div>
       {!gone && shown.length > 0 && <p className="muted">Open items in their main aisles.</p>}
       <Link href="/report" className="btn-light">Associate report (PDF)</Link>
       <Link href="/setup/associates/qr" className="btn-light">Sign-in QR sign</Link>

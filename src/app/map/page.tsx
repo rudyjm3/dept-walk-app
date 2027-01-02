@@ -40,7 +40,7 @@ export default async function WideMap({ searchParams }: PageProps<"/map">) {
   const wingTypes = (types.data ?? []) as WingType[];
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-3 pb-5">
+    <main className="flex w-full flex-col gap-3 px-3 pb-5">
       <header className="band">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>

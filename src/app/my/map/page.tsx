@@ -22,7 +22,7 @@ export default async function Map({ searchParams }: PageProps<"/my/map">) {
   }));
 
   return (
-    <main className="page">
+    <main className="page max-w-none">
       <header className="band">
         <div>
           <h1>Department map</h1>
@@ -30,7 +30,7 @@ export default async function Map({ searchParams }: PageProps<"/my/map">) {
         </div>
       </header>
       {map.departments.length > 1 && (
-        <nav aria-label="Department" className="grid grid-cols-2 gap-2">
+        <nav aria-label="Department" className="grid w-full max-w-xl grid-cols-2 gap-2">
           {map.departments.map((d) => (
             <Link key={d.id} href={`/my/map?dept=${d.id}`} aria-current={d.id === current?.id ? "page" : undefined}
               className={d.id === current?.id ? "btn" : "btn-light"}>{d.name} {d.number}</Link>
